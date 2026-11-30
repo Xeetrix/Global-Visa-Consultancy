@@ -69,6 +69,7 @@ export async function GET(request: Request) {
         socialStatus: getSocialIntegrationStatus(),
         vapidConfigured: isVapidConfigured(),
         subscriberCount: bundle.pushSubscribers.filter((s) => s.status === 'Active').length,
+        syncDiagnostics: bundle.syncDiagnostics,
       },
       data: {
         connected: bundle.connected,

@@ -155,12 +155,43 @@ export function isAppsScriptConnected(): boolean {
   return Boolean(process.env.APPS_SCRIPT_URL?.trim() && process.env.APPS_SCRIPT_SECRET?.trim());
 }
 
-async function callAppsScriptGet<T>(
+export interface SyncDiagnostics {
+  status: 'connected' | 'unauthorized' | 'error' | 'local';
+  message: string;
+  checkedAt: string;
+}
+
+/**
+ * Pure helper: trusts an explicit remote array (even if empty `[]` after Clear Demo Data)
+ * so deleted Google Sheet rows NEVER resurrect local dummy seed data.
+ */
+export function mergeRemoteCollection<T>(
+  remoteVal: unknown,
+  fallback: T[],
+  mapper?: (row: Record<string, unknown>) => T
+): T[] {
+  if (!Array.isArray(remoteVal)) return fallback;
+  return mapper
+    ? (remoteVal as Array<Record<string, unknown>>).map(mapper)
+    : (remoteVal as T[]);
+}
+
+async function callAppsScriptGetWithDiag<T>(
   resource: string,
   extraParams?: Record<string, string>,
   options?: { noStore?: boolean }
-): Promise<T | null> {
-  if (!isAppsScriptConnected()) return null;
+): Promise<{ data: T | null; diagnostics: SyncDiagnostics }> {
+  const checkedAt = new Date().toISOString();
+  if (!isAppsScriptConnected()) {
+    return {
+      data: null,
+      diagnostics: {
+        status: 'local',
+        message: 'APPS_SCRIPT_URL or APPS_SCRIPT_SECRET not configured — using local store.',
+        checkedAt,
+      },
+    };
+  }
   const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
   const secret = process.env.APPS_SCRIPT_SECRET!.trim();
   const url = new URL(baseUrl);
@@ -182,20 +213,66 @@ async function callAppsScriptGet<T>(
           }
     );
     if (!res.ok) {
+      const msg = `Google Apps Script returned HTTP ${res.status} on "${resource}".`;
       console.warn('[AppsScript GET HTTP fallback]', resource, res.status);
-      return null;
+      return { data: null, diagnostics: { status: 'error', message: msg, checkedAt } };
     }
     const text = await res.text();
-    const json = JSON.parse(text) as { ok: boolean; data?: T; error?: string };
-    if (!json.ok) {
-      console.warn('[AppsScript GET fallback]', resource, json.error);
-      return null;
+    let json: { ok: boolean; data?: T; error?: string };
+    try {
+      json = JSON.parse(text) as { ok: boolean; data?: T; error?: string };
+    } catch {
+      const msg =
+        'Apps Script returned HTML instead of JSON. Re-deploy Web App with Execute as: Me, Access: Anyone.';
+      console.warn('[AppsScript GET parse fallback]', resource);
+      return { data: null, diagnostics: { status: 'error', message: msg, checkedAt } };
     }
-    return json.data ?? null;
+    if (!json.ok) {
+      const errText = String(json.error || 'Unknown Apps Script error');
+      console.warn('[AppsScript GET fallback]', resource, errText);
+      const isAuth = errText.toLowerCase().includes('unauthorized');
+      return {
+        data: null,
+        diagnostics: {
+          status: isAuth ? 'unauthorized' : 'error',
+          message: isAuth
+            ? 'Apps Script returned Unauthorized — verify APPS_SCRIPT_SECRET matches Script Properties & deploy a New Version.'
+            : errText,
+          checkedAt,
+        },
+      };
+    }
+    return {
+      data: json.data ?? null,
+      diagnostics: {
+        status: 'connected',
+        message: 'Live Google Sheets (VisaConsultancy_MasterDB) & Drive connected.',
+        checkedAt,
+      },
+    };
   } catch (err) {
-    console.warn('[AppsScript GET fallback]', resource, err instanceof Error ? err.message : err);
-    return null;
+    const msg = err instanceof Error ? err.message : 'Network error connecting to Apps Script.';
+    console.warn('[AppsScript GET fallback]', resource, msg);
+    return { data: null, diagnostics: { status: 'error', message: msg, checkedAt } };
   }
+}
+
+async function callAppsScriptGet<T>(
+  resource: string,
+  extraParams?: Record<string, string>,
+  options?: { noStore?: boolean }
+): Promise<T | null> {
+  const { data } = await callAppsScriptGetWithDiag<T>(resource, extraParams, options);
+  return data;
+}
+
+export async function testSheetsConnection(): Promise<SyncDiagnostics> {
+  const { diagnostics } = await callAppsScriptGetWithDiag<Record<string, unknown>>(
+    'public_bundle',
+    undefined,
+    { noStore: true }
+  );
+  return diagnostics;
 }
 
 /**
@@ -441,22 +518,13 @@ export async function getPublicBundle(): Promise<{
           ? parseSettingsRows(remote.settings)
           : db.settings;
 
-      const countries: CountryProgram[] = Array.isArray(remote.countries) && remote.countries.length > 0
-        ? remote.countries.map(normalizeCountry)
-        : db.countries;
-
-      const notices: NoticeItem[] = Array.isArray(remote.notices)
-        ? (remote.notices as unknown as NoticeItem[])
-        : db.notices;
-
-      const blogs: BlogPost[] = Array.isArray(remote.blogs)
-        ? (remote.blogs as unknown as BlogPost[])
-        : db.blogs;
-
-      const successStories: SuccessStory[] =
-        Array.isArray(remote.successStories) && remote.successStories.length > 0
-          ? (remote.successStories as unknown as SuccessStory[])
-          : db.successStories;
+      const countries = mergeRemoteCollection(remote.countries, db.countries, normalizeCountry);
+      const notices = mergeRemoteCollection<NoticeItem>(remote.notices, db.notices);
+      const blogs = mergeRemoteCollection<BlogPost>(remote.blogs, db.blogs);
+      const successStories = mergeRemoteCollection<SuccessStory>(
+        remote.successStories,
+        db.successStories
+      );
 
       return {
         settings,
@@ -475,66 +543,59 @@ export async function getPublicBundle(): Promise<{
     notices: db.notices.filter((n) => n.status === 'Published'),
     blogs: db.blogs.filter((b) => b.status === 'Published'),
     successStories: db.successStories.filter((s) => s.status !== 'Draft'),
-    connected: isAppsScriptConnected(),
+    connected: false,
   };
 }
 
 export async function getAdminBundle() {
   const db = loadLocalDb();
+  let syncDiagnostics: SyncDiagnostics = {
+    status: 'local',
+    message: 'Persistent local store active (connect APPS_SCRIPT_URL + APPS_SCRIPT_SECRET for Google Sheets sync).',
+    checkedAt: new Date().toISOString(),
+  };
 
   if (isAppsScriptConnected()) {
     // CRITICAL FIX: always cache: 'no-store' for Admin Bundle so edits reflect immediately on Vercel!
-    const remote = await callAppsScriptGet<Record<string, unknown[]>>('admin_bundle', undefined, {
-      noStore: true,
-    });
+    const { data: remote, diagnostics } = await callAppsScriptGetWithDiag<
+      Record<string, unknown[]>
+    >('admin_bundle', undefined, { noStore: true });
+    syncDiagnostics = diagnostics;
+
     if (remote) {
       return {
         connected: true,
+        syncDiagnostics,
         settings:
           remote.settings && remote.settings.length > 0
             ? parseSettingsRows(remote.settings as Array<Record<string, unknown>>)
             : db.settings,
-        countries:
-          Array.isArray(remote.countries) && remote.countries.length > 0
-            ? (remote.countries as Array<Record<string, unknown>>).map(normalizeCountry)
-            : db.countries,
-        leads: Array.isArray(remote.leads)
-          ? (remote.leads as Array<Record<string, unknown>>).map(normalizeLead)
-          : db.leads,
-        students: Array.isArray(remote.students)
-          ? (remote.students as Array<Record<string, unknown>>).map(normalizeStudent)
-          : db.students,
-        partners: Array.isArray(remote.partners)
-          ? (remote.partners as unknown as Partner[])
-          : db.partners,
-        partnerLedger: Array.isArray(remote.partnerLedger)
-          ? (remote.partnerLedger as unknown as PartnerLedgerEntry[])
-          : db.partnerLedger,
-        payments: Array.isArray(remote.payments)
-          ? (remote.payments as unknown as PaymentRecord[])
-          : db.payments,
-        notices: Array.isArray(remote.notices)
-          ? (remote.notices as unknown as NoticeItem[])
-          : db.notices,
-        blogs: Array.isArray(remote.blogs) ? (remote.blogs as unknown as BlogPost[]) : db.blogs,
-        successStories: Array.isArray(remote.successStories)
-          ? (remote.successStories as unknown as SuccessStory[])
-          : db.successStories,
-        employees: Array.isArray(remote.employees) && remote.employees.length > 0
-          ? (remote.employees as Array<Record<string, unknown>>).map(normalizeEmployee)
-          : db.employees.map((e) => normalizeEmployee(e as unknown as Record<string, unknown>)),
-        attendance: Array.isArray(remote.attendance)
-          ? (remote.attendance as unknown as AttendanceLog[])
-          : db.attendance,
-        marketing: Array.isArray(remote.marketing)
-          ? (remote.marketing as unknown as MarketingPost[])
-          : db.marketing,
-        pushSubscribers: Array.isArray(remote.pushSubscribers)
-          ? (remote.pushSubscribers as unknown as PushSubscriptionRecord[])
-          : db.pushSubscribers,
-        auditLogs: Array.isArray(remote.auditLogs)
-          ? (remote.auditLogs as unknown as AuditLogEntry[])
-          : db.auditLogs,
+        countries: mergeRemoteCollection(remote.countries, db.countries, normalizeCountry),
+        leads: mergeRemoteCollection(remote.leads, db.leads, normalizeLead),
+        students: mergeRemoteCollection(remote.students, db.students, normalizeStudent),
+        partners: mergeRemoteCollection<Partner>(remote.partners, db.partners),
+        partnerLedger: mergeRemoteCollection<PartnerLedgerEntry>(
+          remote.partnerLedger,
+          db.partnerLedger
+        ),
+        payments: mergeRemoteCollection<PaymentRecord>(remote.payments, db.payments),
+        notices: mergeRemoteCollection<NoticeItem>(remote.notices, db.notices),
+        blogs: mergeRemoteCollection<BlogPost>(remote.blogs, db.blogs),
+        successStories: mergeRemoteCollection<SuccessStory>(
+          remote.successStories,
+          db.successStories
+        ),
+        employees:
+          Array.isArray(remote.employees) && remote.employees.length > 0
+            ? (remote.employees as Array<Record<string, unknown>>).map(normalizeEmployee)
+            : db.employees.map((e) => normalizeEmployee(e as unknown as Record<string, unknown>)),
+        attendance: mergeRemoteCollection<AttendanceLog>(remote.attendance, db.attendance),
+        marketing: mergeRemoteCollection<MarketingPost>(remote.marketing, db.marketing),
+        pushSubscribers: mergeRemoteCollection<PushSubscriptionRecord>(
+          remote.pushSubscribers,
+          db.pushSubscribers
+        ),
+        auditLogs: mergeRemoteCollection<AuditLogEntry>(remote.auditLogs, db.auditLogs),
         automationLogs: db.automationLogs,
       };
     }
@@ -542,6 +603,7 @@ export async function getAdminBundle() {
 
   return {
     connected: false,
+    syncDiagnostics,
     ...db,
     employees: db.employees.map((e) => normalizeEmployee(e as unknown as Record<string, unknown>)),
   };

@@ -350,7 +350,7 @@ export function PartnersTab({
                 id="pt-country"
                 value={form.country_focus || ''}
                 onChange={(e) => setForm((f) => ({ ...f, country_focus: e.target.value }))}
-                placeholder="South Korea, Germany, UK"
+                placeholder="Target destination countries or regions"
                 className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
             </div>

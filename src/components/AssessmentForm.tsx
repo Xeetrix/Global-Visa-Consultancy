@@ -1,45 +1,61 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, ArrowRight } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Copy, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
-import type { CountryProgram } from '@/lib/types';
-
-interface AssessmentFormProps {
-  countries: CountryProgram[];
-  defaultCountry?: string;
-  compact?: boolean;
-}
+import type { CountryProgram, SiteSettings } from '@/lib/types';
 
 export function AssessmentForm({
   countries,
   defaultCountry = '',
-  compact = false,
-}: AssessmentFormProps) {
-  const { t } = useLanguage();
+  settings,
+}: {
+  countries: CountryProgram[];
+  defaultCountry?: string;
+  settings?: SiteSettings;
+}) {
+  const { lang, t } = useLanguage();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [passportNo, setPassportNo] = useState('');
   const [targetCountry, setTargetCountry] = useState(
-    defaultCountry || countries[0]?.name_en || 'South Korea'
+    defaultCountry || countries[0]?.name_en || 'Other / Consultation Needed'
   );
-  const [visaCategory, setVisaCategory] = useState('Student Visa');
-  const [educationOrProfile, setEducationOrProfile] = useState('');
+  const [visaCategory, setVisaCategory] = useState('Student / University Visa');
+  const [educationProfile, setEducationProfile] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [createdLead, setCreatedLead] = useState<{
-    lead_id: string;
-    full_name: string;
-    target_country: string;
-  } | null>(null);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+
+  // Dynamically derive visa track suggestions from the selected country's live Google Sheet data
+  const visaOptions = useMemo(() => {
+    const selected = countries.find(
+      (c) => c.name_en.toLowerCase() === targetCountry.toLowerCase()
+    );
+    const parsedFromCountry = selected
+      ? selected.visa_types
+          .split(/[\/,|]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const baseOptions = [
+      'Student / University Visa',
+      'Skilled Work / Permit',
+      'Language Program',
+      'Visit / Business / Residency',
+    ];
+    return Array.from(new Set([...parsedFromCountry, ...baseOptions]));
+  }, [countries, targetCountry]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
     setSubmitting(true);
+    setError('');
+
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
@@ -51,20 +67,16 @@ export function AssessmentForm({
           passport_no: passportNo,
           target_country: targetCountry,
           visa_category: visaCategory,
-          education_or_profile: educationOrProfile,
+          education_or_profile: educationProfile,
           notes,
-          source: compact ? 'Home Assessment Form' : 'Apply Page Form',
+          source: 'Website Assessment Form',
         }),
       });
-      const json = (await res.json()) as {
-        ok: boolean;
-        error?: string;
-        data?: { lead_id: string; full_name: string; target_country: string };
-      };
-      if (!json.ok || !json.data) {
-        setError(json.error || t('Submission failed. Please review your details.', 'সাবমিট ব্যর্থ হয়েছে। তথ্য যাচাই করুন।'));
+      const json = (await res.json()) as { ok: boolean; error?: string; data?: { lead_id: string } };
+      if (!res.ok || !json.ok) {
+        setError(json.error || t('Submission failed. Please retry.', 'জমা দেওয়া যায়নি। আবার চেষ্টা করুন।'));
       } else {
-        setCreatedLead(json.data);
+        setSubmittedRef(json.data?.lead_id || 'CONFIRMED');
       }
     } catch {
       setError(t('Network error. Please try again.', 'নেটওয়ার্ক ত্রুটি। আবার চেষ্টা করুন।'));
@@ -73,55 +85,95 @@ export function AssessmentForm({
     }
   };
 
-  if (createdLead) {
+  const copyRefId = async () => {
+    if (!submittedRef || typeof navigator === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(submittedRef);
+      setCopiedRef(true);
+      window.setTimeout(() => setCopiedRef(false), 2500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const waDigits = (settings?.whatsapp_number || settings?.phone || '').replace(/\D+/g, '');
+
+  if (submittedRef) {
     return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-5"
-      >
+      <div className="bg-white border border-slate-200 rounded-xl p-8 sm:p-10 space-y-6 shadow-xs">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="w-6 h-6 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
+          <CheckCircle2 className="w-7 h-7 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <h3 className="text-2xl font-medium text-[#0B1F3A]">
-              {t('Assessment Received', 'আপনার অ্যাসেসমেন্ট জমা হয়েছে')}
-            </h3>
-            <p className="text-sm text-slate-600 mt-1">
-              {t('Tracking Reference:', 'ট্র্যাকিং রেফারেন্স:')}{' '}
-              <span className="font-mono font-semibold text-[#0B1F3A]">{createdLead.lead_id}</span>
+            <h2 className="text-2xl font-medium text-[#0B1F3A]">
+              {t('Assessment Request Logged', 'আপনার অ্যাসেসমেন্ট আবেদন গৃহীত হয়েছে')}
+            </h2>
+            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+              {t(
+                'Our specialist counsellor will review your credentials and reach out via phone or WhatsApp during office hours.',
+                'আমাদের অভিজ্ঞ কাউন্সেলর আপনার তথ্য যাচাই করে অফিস সময়ে ফোন বা হোয়াটসঅ্যাপে যোগাযোগ করবেন।'
+              )}
             </p>
           </div>
         </div>
 
-        <p className="text-sm text-slate-600 leading-relaxed">
-          {t(
-            `Thank you, ${createdLead.full_name}. Your ${createdLead.target_country} inquiry has been logged in our CRM and assigned to a specialist counsellor.`,
-            `ধন্যবাদ, ${createdLead.full_name}। আপনার ${createdLead.target_country} আবেদনটি আমাদের CRM-এ যুক্ত হয়েছে এবং একজন কাউন্সিলর শীঘ্রই যোগাযোগ করবেন।`
-          )}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Link
-            href={`/track?q=${encodeURIComponent(passportNo || phone)}`}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap"
+        <div className="bg-[#F8F9FA] border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs text-slate-500">
+              {t('Your File Reference Number', 'আপনার রেফারেন্স নম্বর')}
+            </p>
+            <p className="font-mono text-2xl font-semibold text-[#0B1F3A] mt-1">{submittedRef}</p>
+          </div>
+          <button
+            type="button"
+            onClick={copyRefId}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
           >
-            {t('Track File Status', 'ফাইল স্ট্যাটাস দেখুন')}
+            {copiedRef ? (
+              <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            {copiedRef ? t('Copied!', 'কপি হয়েছে!') : t('Copy Reference ID', 'আইডি কপি করুন')}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Link
+            href={`/track?q=${encodeURIComponent(submittedRef)}`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md"
+          >
+            {t('Track Status Now', 'এখনই স্ট্যাটাস দেখুন')}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
+
+          {waDigits && (
+            <a
+              href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                `Hello, I just submitted an assessment form. Reference ID: ${submittedRef} (${targetCountry} — ${visaCategory}).`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#16A34A] hover:bg-[#15803D] rounded-md"
+            >
+              <MessageCircle className="w-4 h-4" aria-hidden="true" />
+              {t('Fast-Track on WhatsApp', 'হোয়াটসঅ্যাপে দ্রুত কথা বলুন')}
+            </a>
+          )}
+
           <button
             type="button"
             onClick={() => {
-              setCreatedLead(null);
+              setSubmittedRef(null);
               setFullName('');
               setPhone('');
               setEmail('');
               setPassportNo('');
-              setEducationOrProfile('');
+              setEducationProfile('');
               setNotes('');
             }}
-            className="px-4 py-2 text-sm font-medium text-[#0B1F3A] bg-[#F8F9FA] border border-slate-300 hover:bg-slate-100 rounded-md transition-colors cursor-pointer"
+            className="px-4 py-2.5 text-sm font-medium text-[#0B1F3A] border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
           >
-            {t('Submit Another Assessment', 'আরেকটি আবেদন করুন')}
+            {t('Submit Another Profile', 'আরেকটি আবেদন করুন')}
           </button>
         </div>
       </div>
@@ -131,43 +183,40 @@ export function AssessmentForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-4"
+      className="bg-white border border-slate-200 rounded-xl p-6 sm:p-10 space-y-6 shadow-xs"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label htmlFor="lead-name" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-            {t('Full Name *', 'পূর্ণ নাম *')}
+          <label htmlFor="lead-name" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+            {t('Full Name (as per passport) *', 'পূর্ণ নাম (পাসপোর্ট অনুযায়ী) *')}
           </label>
           <input
             id="lead-name"
-            type="text"
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder={t('e.g. Tanvir Rahman', 'যেমন: তানভীর রহমান')}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            placeholder={t('Enter your full legal name', 'আপনার পূর্ণ নাম লিখুন')}
+            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="lead-phone" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-            {t('Phone / WhatsApp *', 'ফোন / হোয়াটসঅ্যাপ নম্বর *')}
+          <label htmlFor="lead-phone" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+            {t('Phone / WhatsApp Number *', 'ফোন / হোয়াটসঅ্যাপ নম্বর *')}
           </label>
           <input
             id="lead-phone"
-            type="tel"
             required
+            type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="+880 17XX-XXXXXX"
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            placeholder={t('Enter active phone or WhatsApp', 'সচল মোবাইল / হোয়াটসঅ্যাপ নম্বর')}
+            className="w-full h-11 px-3.5 text-sm font-mono bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="lead-email" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-email" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
             {t('Email Address', 'ইমেইল ঠিকানা')}
           </label>
           <input
@@ -175,111 +224,124 @@ export function AssessmentForm({
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="applicant@email.com"
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            placeholder={t('name@domain.com', 'আপনার ইমেইল ঠিকানা')}
+            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="lead-passport" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-            {t('Passport No. (Optional — for File Tracking)', 'পাসপোর্ট নম্বর (ঐচ্ছিক — ফাইল ট্র্যাকিংয়ের জন্য)')}
+          <label htmlFor="lead-passport" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+            {t('Passport Number (optional)', 'পাসপোর্ট নম্বর (ঐচ্ছিক)')}
           </label>
           <input
             id="lead-passport"
-            type="text"
             value={passportNo}
             onChange={(e) => setPassportNo(e.target.value)}
-            placeholder="e.g. A09481221"
-            className="w-full h-11 px-3.5 text-sm font-mono uppercase bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            placeholder={t('Optional — enables instant file tracking', 'ঐচ্ছিক — ফাইল ট্র্যাকিংয়ের জন্য')}
+            className="w-full h-11 px-3.5 text-sm font-mono uppercase bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           />
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="lead-country" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-            {t('Target Country *', 'পছন্দের দেশ *')}
+          <label htmlFor="lead-country" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+            {t('Preferred Destination *', 'পছন্দের গন্তব্য দেশ *')}
           </label>
           <select
             id="lead-country"
             value={targetCountry}
             onChange={(e) => setTargetCountry(e.target.value)}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           >
             {countries.map((c) => (
               <option key={c.slug} value={c.name_en}>
-                {t(c.name_en, c.name_bn)}
+                {lang === 'bn' && c.name_bn ? `${c.name_bn} (${c.name_en})` : c.name_en}
               </option>
             ))}
+            <option value="Other / Consultation Needed">
+              {t('Other / Need Counsellor Guidance', 'অন্যান্য / কাউন্সেলর পরামর্শ প্রয়োজন')}
+            </option>
           </select>
         </div>
 
         <div>
-          <label htmlFor="lead-visa" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-            {t('Visa Category', 'ভিসার ধরন')}
+          <label htmlFor="lead-visa" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+            {t('Visa Category *', 'ভিসার ধরন *')}
           </label>
           <select
             id="lead-visa"
             value={visaCategory}
             onChange={(e) => setVisaCategory(e.target.value)}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="Student Visa">{t('Student / University Visa', 'স্টুডেন্ট / বিশ্ববিদ্যালয় ভিসা')}</option>
-            <option value="Skilled Work Visa">{t('Skilled Work / Opportunity Card', 'স্কিল্ড ওয়ার্ক / অপরচুনিটি কার্ড')}</option>
-            <option value="Language Program">{t('Language Institute (D-4)', 'ল্যাঙ্গুয়েজ প্রোগ্রাম (D-4)')}</option>
-            <option value="Family / Residency">{t('Family / Residency Visa', 'ফ্যামিলি / রেসিডেন্সি ভিসা')}</option>
+            {visaOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
       <div>
-        <label htmlFor="lead-education" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-          {t('Education, GPA & IELTS / TOPIK Score', 'শিক্ষাগত যোগ্যতা, জিপিএ ও IELTS / TOPIK স্কোর')}
+        <label htmlFor="lead-profile" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          {t(
+            'Academic Qualification / Work Experience & Language Score *',
+            'শিক্ষাগত যোগ্যতা / কাজের অভিজ্ঞতা ও ভাষা স্কোর *'
+          )}
         </label>
         <input
-          id="lead-education"
-          type="text"
-          value={educationOrProfile}
-          onChange={(e) => setEducationOrProfile(e.target.value)}
-          placeholder={t('e.g. BSc CGPA 3.45, IELTS 6.0, 2 yrs experience', 'যেমন: অনার্স ৩.৪৫, IELTS ৬.০')}
-          className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+          id="lead-profile"
+          required
+          value={educationProfile}
+          onChange={(e) => setEducationProfile(e.target.value)}
+          placeholder={t(
+            'Highest degree, GPA/CGPA, passing year, IELTS/TOPIK or work experience',
+            'সর্বোচ্চ ডিগ্রি, জিপিএ/সিজিপিএ, পাসের বছর, IELTS/TOPIK বা কাজের অভিজ্ঞতা'
+          )}
+          className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
         />
       </div>
 
-      {!compact && (
-        <div>
-          <label htmlFor="lead-notes" className="block text-sm font-medium text-[#0B1F3A] mb-1.5">
-            {t('Additional Notes or Intake Goal', 'অতিরিক্ত তথ্য বা পছন্দের ইনটেক')}
-          </label>
-          <textarea
-            id="lead-notes"
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={t('Preferred intake month, budget range, or questions...', 'পছন্দের ইনটেক বা আপনার যেকোনো প্রশ্ন...')}
-            className="w-full px-3.5 py-2.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
-          />
-        </div>
-      )}
+      <div>
+        <label htmlFor="lead-notes" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          {t('Preferred Intake or Questions (optional)', 'পছন্দের ইনটেক বা প্রশ্ন (ঐচ্ছিক)')}
+        </label>
+        <textarea
+          id="lead-notes"
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder={t(
+            'Share target intake, budget preference, or any specific question...',
+            'আপনার পছন্দের ইনটেক, বাজেট বা বিশেষ কোনো প্রশ্ন লিখুন...'
+          )}
+          className="w-full p-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+        />
+      </div>
 
       {error && (
-        <p role="alert" className="text-xs font-medium text-red-700">
+        <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md px-3.5 py-2.5">
           {error}
         </p>
       )}
 
-      <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <p className="text-xs text-slate-500">
-          {t('No consultation charge. Direct review by country specialist.', 'সম্পূর্ণ ফ্রি মূল্যায়ন। সরাসরি দেশভিত্তিক কাউন্সিলর রিভিউ করবেন।')}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+        <p className="text-xs text-slate-500 flex items-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-[#16A34A] shrink-0" aria-hidden="true" />
+          {t(
+            '100% Free Eligibility Check · Zero Cash Payment Policy',
+            '১০০% ফ্রি যোগ্যতা যাচাই · সম্পূর্ণ ক্যাশ-ফ্রি নীতিমালা'
+          )}
         </p>
         <button
           type="submit"
           disabled={submitting}
-          className="px-6 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 transition-colors rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-7 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
         >
           {submitting
             ? t('Submitting...', 'জমা হচ্ছে...')
             : t('Submit Free Assessment', 'ফ্রি অ্যাসেসমেন্ট জমা দিন')}
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
     </form>

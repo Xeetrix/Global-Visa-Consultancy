@@ -84,7 +84,10 @@ export default async function CountryPage({
           __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c'),
         }}
       />
-      <CountryDetailClient country={match} />
+      <CountryDetailClient
+        country={match}
+        otherCountries={countries.filter((c) => c.slug !== match.slug).slice(0, 3)}
+      />
     </>
   );
 }

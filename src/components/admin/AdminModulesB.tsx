@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Pencil,
   Plus,
+  RefreshCw,
   Send,
   Shield,
   Sparkles,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import { sanitizeExternalUrl } from '@/lib/security';
+import type { SyncDiagnostics } from '@/lib/dataStore';
 import type {
   AttendanceLog,
   AuditLogEntry,
@@ -45,6 +47,7 @@ export interface AdminMetaInfo {
   };
   vapidConfigured: boolean;
   subscriberCount: number;
+  syncDiagnostics?: SyncDiagnostics;
 }
 
 const EMPLOYEE_ROLES: EmployeeRole[] = [
@@ -65,6 +68,7 @@ export function CmsTab({
   notices,
   blogs,
   successStories,
+  companyName,
   permissions,
   onAction,
 }: {
@@ -72,6 +76,7 @@ export function CmsTab({
   notices: NoticeItem[];
   blogs: BlogPost[];
   successStories: SuccessStory[];
+  companyName: string;
   permissions: PermissionKey[];
   onAction: ActionHandler;
 }) {
@@ -88,6 +93,12 @@ export function CmsTab({
     ? 'blogs'
     : 'stories';
   const [sub, setSub] = useState<'countries' | 'notices' | 'blogs' | 'stories'>(defaultTab);
+
+  const defaultCountry = countries[0];
+  const currentMonthYear = new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
 
   // Country Editor State (with Requirements + 10-FAQ Editor)
   const [editingCountry, setEditingCountry] = useState<CountryProgram | null>(null);
@@ -112,13 +123,13 @@ export function CmsTab({
     title_en: '',
     title_bn: '',
     category: 'Study Abroad',
-    country_slug: 'south-korea',
+    country_slug: defaultCountry?.slug || '',
     excerpt_en: '',
     excerpt_bn: '',
     content_en: '',
     content_bn: '',
-    cover_image_url: '/images/country-korea-asia.jpg',
-    author_name: 'Advisory Desk',
+    cover_image_url: defaultCountry?.cover_image_url || '/images/hero-consultancy.jpg',
+    author_name: companyName || 'Editorial Team',
     status: 'Published',
     send_push: true,
   });
@@ -126,14 +137,14 @@ export function CmsTab({
   // Success Story Editor State
   const [storyForm, setStoryForm] = useState<Partial<SuccessStory>>({
     applicant_name: '',
-    country_name_en: 'South Korea',
-    country_name_bn: 'দক্ষিণ কোরিয়া',
-    visa_type: 'D-2 Student Visa',
-    approval_days: '18 Working Days',
+    country_name_en: defaultCountry?.name_en || '',
+    country_name_bn: defaultCountry?.name_bn || '',
+    visa_type: '',
+    approval_days: '',
     institution: '',
     quote_en: '',
     quote_bn: '',
-    grant_month: 'November 2026',
+    grant_month: currentMonthYear,
     status: 'Published',
   });
 
@@ -238,13 +249,13 @@ export function CmsTab({
         title_en: '',
         title_bn: '',
         category: 'Study Abroad',
-        country_slug: 'south-korea',
+        country_slug: defaultCountry?.slug || '',
         excerpt_en: '',
         excerpt_bn: '',
         content_en: '',
         content_bn: '',
-        cover_image_url: '/images/country-korea-asia.jpg',
-        author_name: 'Advisory Desk',
+        cover_image_url: defaultCountry?.cover_image_url || '/images/hero-consultancy.jpg',
+        author_name: companyName || 'Editorial Team',
         status: 'Published',
         send_push: true,
       });
@@ -261,14 +272,14 @@ export function CmsTab({
     if (ok) {
       setStoryForm({
         applicant_name: '',
-        country_name_en: 'South Korea',
-        country_name_bn: 'দক্ষিণ কোরিয়া',
-        visa_type: 'D-2 Student Visa',
-        approval_days: '18 Working Days',
+        country_name_en: defaultCountry?.name_en || '',
+        country_name_bn: defaultCountry?.name_bn || '',
+        visa_type: '',
+        approval_days: '',
         institution: '',
         quote_en: '',
         quote_bn: '',
-        grant_month: 'November 2026',
+        grant_month: currentMonthYear,
         status: 'Published',
       });
     }
@@ -1033,19 +1044,22 @@ export function CmsTab({
 // ============================================================
 export function MarketingTab({
   posts,
+  countries,
   meta,
   permissions,
   onAction,
 }: {
   posts: MarketingPost[];
+  countries: CountryProgram[];
   meta?: AdminMetaInfo;
   permissions: PermissionKey[];
   onAction: ActionHandler;
 }) {
+  const defaultFocus = countries[0]?.name_en || '';
   const [form, setForm] = useState<Partial<MarketingPost>>({
     scheduled_date: new Date().toISOString().slice(0, 10),
     platform: 'Facebook',
-    country_focus: 'South Korea',
+    country_focus: defaultFocus,
     title: '',
     caption_brief: '',
     asset_drive_url: '',
@@ -1075,7 +1089,7 @@ export function MarketingTab({
       setForm({
         scheduled_date: new Date().toISOString().slice(0, 10),
         platform: 'Facebook',
-        country_focus: 'South Korea',
+        country_focus: defaultFocus,
         title: '',
         caption_brief: '',
         asset_drive_url: '',
@@ -1623,11 +1637,13 @@ export function TeamTab({
 // ============================================================
 export function SettingsTab({
   settings,
+  syncDiagnostics,
   auditLogs,
   permissions,
   onAction,
 }: {
   settings: SiteSettings;
+  syncDiagnostics?: SyncDiagnostics;
   auditLogs: AuditLogEntry[];
   permissions: PermissionKey[];
   onAction: ActionHandler;
@@ -1686,6 +1702,51 @@ export function SettingsTab({
 
   return (
     <div className="space-y-6 text-xs">
+      {/* Live Sync Diagnostics Card */}
+      {syncDiagnostics && (
+        <div
+          className={`bg-white border rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 ${
+            syncDiagnostics.status === 'connected'
+              ? 'border-[#16A34A]/40'
+              : syncDiagnostics.status === 'local'
+              ? 'border-slate-200'
+              : 'border-amber-300 bg-amber-50/40'
+          }`}
+        >
+          <div>
+            <p className="font-semibold text-[#0B1F3A]">
+              Google Sheets Sync Status:{' '}
+              <span
+                className={
+                  syncDiagnostics.status === 'connected'
+                    ? 'text-[#16A34A]'
+                    : syncDiagnostics.status === 'local'
+                    ? 'text-[#1D4ED8]'
+                    : 'text-amber-700'
+                }
+              >
+                {syncDiagnostics.status.toUpperCase()}
+              </span>
+            </p>
+            <p className="text-[11px] text-slate-600 mt-0.5">{syncDiagnostics.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onAction(
+                'test_sheets_connection',
+                {},
+                'Live Google Sheets connection verified!'
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white hover:border-[#0B1F3A] rounded-md cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            Test Live Sync
+          </button>
+        </div>
+      )}
+
       {canEditSettings && (
         <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-lg p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
@@ -1694,7 +1755,7 @@ export function SettingsTab({
                 100% Dynamic Branding, Contact, Social &amp; Hero Metrics
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Every edit saves straight to Google Sheet `Settings` (with Plain Text phone lock) &amp;
+                Every edit saves straight to Google Sheet Settings (with Plain Text phone lock) &amp;
                 instantly revalidates the live site.
               </p>
             </div>

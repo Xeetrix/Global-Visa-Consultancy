@@ -16,42 +16,42 @@ export async function POST(request: Request) {
     const { settings, countries } = await getPublicBundle();
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
-    const lookup = (slug: string) => countries.find((c) => c.slug === slug);
+    // Dynamically match either menu number (1..N) or destination name/slug from live Google Sheet Countries
+    const numericIndex = /^\d+$/.test(input) ? Number(input) - 1 : -1;
+    const matched =
+      (numericIndex >= 0 && numericIndex < countries.length
+        ? countries[numericIndex]
+        : countries.find(
+            (c) =>
+              input.length >= 2 &&
+              (c.slug.toLowerCase().includes(input) ||
+                c.name_en.toLowerCase().includes(input) ||
+                c.name_bn.toLowerCase().includes(input) ||
+                c.region.toLowerCase().includes(input))
+          )) || null;
 
-    if (input === '1' || input.includes('korea')) {
-      const kr = lookup('south-korea');
+    if (matched) {
+      const encodedName = encodeURIComponent(matched.name_en);
       return NextResponse.json({
         ok: true,
-        selection: '1',
-        country: 'South Korea',
-        reply: `${settings.company_name} — South Korea Desk:\n• Visas: ${kr?.visa_types || 'D-2 / D-4 / E-7'}\n• Processing: ${kr?.processing_time || '4–8 weeks'}\n• Full guide & 10 FAQs: ${siteUrl}/countries/south-korea\n• Free Assessment: ${siteUrl}/apply?country=South%20Korea`,
+        selection: String(countries.indexOf(matched) + 1),
+        country: matched.name_en,
+        reply: `${settings.company_name} — ${matched.name_en} Desk:\n• Visas: ${matched.visa_types}\n• Processing: ${matched.processing_time}\n• Intakes: ${matched.intake_months}\n• Full guide & ${matched.faqs.length} FAQs: ${siteUrl}/countries/${matched.slug}\n• Free Assessment: ${siteUrl}/apply?country=${encodedName}`,
       });
     }
 
-    if (input === '2' || input.includes('europe') || input.includes('germany')) {
-      const eu = lookup('europe');
-      return NextResponse.json({
-        ok: true,
-        selection: '2',
-        country: 'Europe (Schengen)',
-        reply: `${settings.company_name} — Europe Desk:\n• Visas: ${eu?.visa_types || 'Germany Opportunity Card / EU Blue Card / Study'}\n• Processing: ${eu?.processing_time || '6–12 weeks'}\n• Full guide & 10 FAQs: ${siteUrl}/countries/europe\n• Free Assessment: ${siteUrl}/apply?country=Europe%20(Schengen)`,
-      });
-    }
-
-    if (input === '3' || input.includes('uk') || input.includes('united kingdom')) {
-      const uk = lookup('united-kingdom');
-      return NextResponse.json({
-        ok: true,
-        selection: '3',
-        country: 'United Kingdom',
-        reply: `${settings.company_name} — UK Desk:\n• Visas: ${uk?.visa_types || 'Student Route / Skilled Worker'}\n• Processing: ${uk?.processing_time || '3–5 weeks'}\n• Full guide & 10 FAQs: ${siteUrl}/countries/united-kingdom\n• Free Assessment: ${siteUrl}/apply?country=United%20Kingdom`,
-      });
-    }
+    const menuLines =
+      countries.length > 0
+        ? countries
+            .slice(0, 8)
+            .map((c, idx) => `${idx + 1}. ${c.name_en} (${siteUrl}/countries/${c.slug})`)
+            .join('\n')
+        : `Apply for Free Assessment: ${siteUrl}/apply`;
 
     return NextResponse.json({
       ok: true,
       selection: 'menu',
-      reply: `${settings.company_name}\n${settings.whatsapp_menu_intro}\n\n1. South Korea (${siteUrl}/countries/south-korea)\n2. Europe (${siteUrl}/countries/europe)\n3. UK (${siteUrl}/countries/united-kingdom)\n\nTrack existing file: ${siteUrl}/track`,
+      reply: `${settings.company_name}\n${settings.whatsapp_menu_intro}\n\n${menuLines}\n\nTrack existing file: ${siteUrl}/track`,
     });
   } catch {
     return NextResponse.json({ ok: false, error: 'Invalid webhook payload.' }, { status: 400 });

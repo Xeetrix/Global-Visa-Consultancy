@@ -48,7 +48,10 @@ export default async function BlogDetailPage({
           __html: JSON.stringify(articleSchema).replace(/</g, '\\u003c'),
         }}
       />
-      <BlogDetailClient post={post} />
+      <BlogDetailClient
+        post={post}
+        relatedPosts={blogs.filter((b) => b.slug !== post.slug).slice(0, 3)}
+      />
     </>
   );
 }

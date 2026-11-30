@@ -24,6 +24,7 @@ import {
   recordAuditLog,
   runMorningAttendanceCheck,
   saveSiteSettings,
+  testSheetsConnection,
   triggerPushBroadcast,
   updateLeadRecord,
   updateOrDeleteStudentDocument,
@@ -650,6 +651,14 @@ export async function POST(request: Request) {
           { triggeredBy: session.email }
         );
         return NextResponse.json({ ok: true, data: log });
+      }
+
+      case 'test_sheets_connection': {
+        const diag = await testSheetsConnection();
+        if (diag.status !== 'connected') {
+          return NextResponse.json({ ok: false, error: diag.message, data: diag }, { status: 400 });
+        }
+        return NextResponse.json({ ok: true, data: diag });
       }
 
       case 'clear_demo_data': {

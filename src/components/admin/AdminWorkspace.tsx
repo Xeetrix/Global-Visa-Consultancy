@@ -13,6 +13,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
+  Search,
   Settings as SettingsIcon,
   Users,
   X,
@@ -93,6 +95,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
   const [financeInitialSub, setFinanceInitialSub] = useState<'student' | 'partner'>('student');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [globalSearch, setGlobalSearch] = useState('');
 
   // Modals & Slide-Over Drawers
   const [activeReceipt, setActiveReceipt] = useState<PaymentRecord | null>(null);
@@ -106,6 +109,21 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
     setToast({ type, text });
     window.setTimeout(() => setToast(null), 5000);
   };
+
+  // Close active drawers/modals with Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (activeReceipt) setActiveReceipt(null);
+        else if (activePartnerVoucher) setActivePartnerVoucher(null);
+        else if (permDrawerEmpId) setPermDrawerEmpId(null);
+        else if (client360Target) setClient360Target(null);
+        else if (globalSearch) setGlobalSearch('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeReceipt, activePartnerVoucher, permDrawerEmpId, client360Target, globalSearch]);
 
   const fetchBundle = useCallback(async (authToken: string) => {
     setLoading(true);
@@ -153,6 +171,83 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
       setActiveTab(visibleNav[0].id);
     }
   }, [visibleNav, activeTab]);
+
+  // Global Quick Search across Leads, Student Files, and Partners
+  const quickSearchResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q || q.length < 2 || !bundle) return [];
+    const results: Array<{
+      id: string;
+      type: 'Lead' | 'Student' | 'Partner';
+      title: string;
+      subtitle: string;
+      onSelect: () => void;
+    }> = [];
+
+    for (const s of bundle.students) {
+      if (
+        s.full_name.toLowerCase().includes(q) ||
+        s.student_id.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q) ||
+        s.passport_no.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: s.student_id,
+          type: 'Student',
+          title: s.full_name,
+          subtitle: `${s.student_id} · ${s.target_country} · ${s.current_stage}`,
+          onSelect: () => {
+            setClient360Target({ mode: 'student', id: s.student_id });
+            setGlobalSearch('');
+          },
+        });
+      }
+      if (results.length >= 4) break;
+    }
+
+    for (const l of bundle.leads) {
+      if (
+        l.full_name.toLowerCase().includes(q) ||
+        l.lead_id.toLowerCase().includes(q) ||
+        l.phone.toLowerCase().includes(q) ||
+        l.target_country.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: l.lead_id,
+          type: 'Lead',
+          title: l.full_name,
+          subtitle: `${l.lead_id} · ${l.target_country} · ${l.stage}`,
+          onSelect: () => {
+            setClient360Target({ mode: 'lead', id: l.lead_id });
+            setGlobalSearch('');
+          },
+        });
+      }
+      if (results.length >= 7) break;
+    }
+
+    for (const p of bundle.partners) {
+      if (
+        p.organization_name.toLowerCase().includes(q) ||
+        p.partner_id.toLowerCase().includes(q) ||
+        p.contact_person.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: p.partner_id,
+          type: 'Partner',
+          title: p.organization_name,
+          subtitle: `${p.partner_type} · ${p.country_focus}`,
+          onSelect: () => {
+            setActiveTab('partners');
+            setGlobalSearch('');
+          },
+        });
+      }
+      if (results.length >= 9) break;
+    }
+
+    return results;
+  }, [globalSearch, bundle]);
 
   const handleAction = async (
     action: string,
@@ -348,18 +443,64 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-500 truncate">
-              <span>Admin Operations</span>
-              <span aria-hidden="true">/</span>
+              <span className="hidden sm:inline">Operations</span>
+              <span className="hidden sm:inline" aria-hidden="true">/</span>
               <span className="font-semibold text-[#0B1F3A]">{activeNav.label}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Global Quick Search across Leads, Students & Partners */}
+          <div className="relative flex-1 max-w-md hidden md:block">
+            <Search
+              className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={globalSearch}
+              onChange={(e) => setGlobalSearch(e.target.value)}
+              aria-label="Quick search clients, student files, or partners"
+              placeholder="Jump to Lead, Student, Passport, or Partner..."
+              className="w-full h-9 pl-8 pr-3 text-xs bg-[#F8F9FA] border border-slate-200 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            />
+            {quickSearchResults.length > 0 && (
+              <div className="absolute left-0 right-0 top-10 bg-white border border-slate-200 rounded-lg shadow-xl z-50 divide-y divide-slate-100 overflow-hidden">
+                {quickSearchResults.map((item) => (
+                  <button
+                    key={`${item.type}-${item.id}`}
+                    type="button"
+                    onClick={item.onSelect}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#0B1F3A] truncate">{item.title}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{item.subtitle}</p>
+                    </div>
+                    <span className="font-mono text-[10px] font-medium text-[#1D4ED8] shrink-0">
+                      {item.type}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => token && void fetchBundle(token)}
+              disabled={loading}
+              aria-label="Refresh live data"
+              title="Refresh live data"
+              className="p-2 text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
             <Link
               href="/track"
               className="hidden sm:inline-flex items-center px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md"
             >
-              Open Public Tracker
+              Public Tracker
             </Link>
           </div>
         </header>
@@ -367,13 +508,21 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         {toast && (
           <div
             role="status"
-            className={`no-print mx-6 mt-4 px-4 py-3 rounded-md border text-xs font-medium ${
+            className={`no-print mx-6 mt-4 px-4 py-3 rounded-md border text-xs font-medium flex items-center justify-between gap-3 ${
               toast.type === 'ok'
                 ? 'bg-white border-[#16A34A]/40 text-[#16A34A]'
                 : 'bg-white border-red-300 text-red-700'
             }`}
           >
-            {toast.text}
+            <span>{toast.text}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss message"
+              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 
@@ -388,6 +537,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               {activeTab === 'dashboard' && (
                 <DashboardTab
                   connected={bundle.connected}
+                  syncDiagnostics={meta?.syncDiagnostics}
                   leads={bundle.leads}
                   students={bundle.students}
                   payments={bundle.payments}
@@ -398,11 +548,14 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   permissions={permissions}
                   onNavigate={(tab) => setActiveTab(tab as AdminTabId)}
                   onExportCsv={handleExportCsv}
+                  onOpenLead360={(l) => setClient360Target({ mode: 'lead', id: l.lead_id })}
+                  onAction={handleAction}
                 />
               )}
               {activeTab === 'crm' && (
                 <CrmTab
                   leads={bundle.leads}
+                  countries={bundle.countries}
                   employees={bundle.employees}
                   partners={bundle.partners}
                   permissions={permissions}
@@ -414,6 +567,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               {activeTab === 'students' && (
                 <StudentsTab
                   students={bundle.students}
+                  countries={bundle.countries}
                   payments={bundle.payments}
                   permissions={permissions}
                   onAction={handleAction}
@@ -458,6 +612,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   notices={bundle.notices}
                   blogs={bundle.blogs}
                   successStories={bundle.successStories}
+                  companyName={bundle.settings.company_name}
                   permissions={permissions}
                   onAction={handleAction}
                 />
@@ -465,6 +620,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               {activeTab === 'marketing' && (
                 <MarketingTab
                   posts={bundle.marketing}
+                  countries={bundle.countries}
                   meta={meta}
                   permissions={permissions}
                   onAction={handleAction}
@@ -483,6 +639,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               {activeTab === 'settings' && (
                 <SettingsTab
                   settings={bundle.settings}
+                  syncDiagnostics={meta?.syncDiagnostics}
                   auditLogs={bundle.auditLogs}
                   permissions={permissions}
                   onAction={handleAction}

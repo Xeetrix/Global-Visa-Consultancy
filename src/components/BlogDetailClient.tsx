@@ -1,70 +1,159 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import Image from 'next/image';
+import Markdown from 'react-markdown';
+import { ArrowLeft, ArrowRight, Check, Clock, Copy } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
-import { ResilientImage } from './ResilientImage';
 import type { BlogPost } from '@/lib/types';
 
-export function BlogDetailClient({ post }: { post: BlogPost }) {
-  const { t } = useLanguage();
-  const paragraphs = t(post.content_en, post.content_bn).split(/\n\n+/).filter(Boolean);
+export function BlogDetailClient({
+  post,
+  relatedPosts = [],
+}: {
+  post: BlogPost;
+  relatedPosts?: BlogPost[];
+}) {
+  const { lang, t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+
+  const title = lang === 'bn' && post.title_bn ? post.title_bn : post.title_en;
+  const content = lang === 'bn' && post.content_bn ? post.content_bn : post.content_en;
+  const wordCount = content.trim().split(/\s+/).filter(Boolean).length;
+  const readMins = Math.max(1, Math.ceil(wordCount / 180));
+
+  const copyLink = async () => {
+    if (typeof window === 'undefined') return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
 
   return (
-    <article className="py-12 lg:py-16">
-      <div className="max-w-[820px] mx-auto px-6">
-        <Link
-          href="/blog"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-[#0B1F3A] mb-8"
+    <article className="py-14 lg:py-20 bg-white">
+      <div className="max-w-[820px] mx-auto px-6 lg:px-10 space-y-8">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/blog"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-[#0B1F3A]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            {t('Back to Immigration Guides', 'সব গাইডে ফিরে যান')}
+          </Link>
+
+          <button
+            type="button"
+            onClick={copyLink}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer"
+          >
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            {copied ? t('Link Copied', 'লিংক কপি হয়েছে') : t('Share Guide', 'লিংক কপি')}
+          </button>
+        </div>
+
+        <header className="space-y-4 border-b border-slate-200 pb-8">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <span className="font-medium text-[#1D4ED8]">{post.category}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono">{post.published_at}</span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              {readMins} {t('min read', 'মিনিট পাঠ')}
+            </span>
+            {post.author_name && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{post.author_name}</span>
+              </>
+            )}
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance leading-[1.18]">
+            {title}
+          </h1>
+        </header>
+
+        {post.cover_image_url && (
+          <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+            <Image
+              src={post.cover_image_url}
+              alt={title}
+              fill
+              priority
+              referrerPolicy="no-referrer"
+              className="object-cover"
+            />
+          </div>
+        )}
+
+        {/* Real Markdown Rendering (headings, bold, lists, links, blockquotes) */}
+        <div
+          className="text-base text-slate-700 leading-8 space-y-5
+            [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:font-medium [&_h2]:text-[#0B1F3A] [&_h2]:mt-8 [&_h2]:mb-3
+            [&_h3]:font-serif [&_h3]:text-xl [&_h3]:font-medium [&_h3]:text-[#0B1F3A] [&_h3]:mt-6 [&_h3]:mb-2
+            [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2
+            [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-2
+            [&_strong]:font-semibold [&_strong]:text-[#0B1F3A]
+            [&_blockquote]:border-l-2 [&_blockquote]:border-[#1D4ED8] [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-slate-600
+            [&_a]:text-[#1D4ED8] [&_a]:underline [&_a]:underline-offset-4"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          {t('Back to Visa Guides', 'সব প্রবন্ধে ফিরে যান')}
-        </Link>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-3">
-          <span>{post.category}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono">{post.published_at}</span>
-          <span aria-hidden="true">·</span>
-          <span>{post.author_name}</span>
+          <Markdown>{content}</Markdown>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] mb-6">
-          {t(post.title_en, post.title_bn)}
-        </h1>
-
-        <div className="h-64 sm:h-80 rounded-lg overflow-hidden border border-slate-200 mb-8 bg-[#0B1F3A]">
-          <ResilientImage
-            src={post.cover_image_url}
-            alt={post.title_en}
-            fallbackTitle={post.category}
-            className="w-full h-full object-cover"
-          />
-        </div>
-
-        <div className="space-y-5 text-base text-slate-700 leading-relaxed pb-10 border-b border-slate-200">
-          {paragraphs.map((p, idx) => (
-            <p key={idx}>{p}</p>
-          ))}
-        </div>
-
-        <div className="mt-8 bg-white border border-slate-200 rounded-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Assessment Callout */}
+        <div className="mt-10 p-6 sm:p-8 bg-[#F8F9FA] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-[#0B1F3A]">
-              {t('Need personalized guidance on this pathway?', 'এই বিষয়ে সরাসরি পরামর্শ চান?')}
-            </p>
-            <p className="text-xs text-slate-600 mt-1">
-              {t('Book a free assessment with our specialist desk.', 'আমাদের কাউন্সিলরের সাথে ফ্রি অ্যাসেসমেন্ট বুক করুন।')}
+            <h2 className="text-lg font-medium text-[#0B1F3A]">
+              {t('Need a tailored checklist for your profile?', 'আপনার প্রোফাইল অনুযায়ী চেকলিস্ট প্রয়োজন?')}
+            </h2>
+            <p className="text-sm text-slate-600 mt-1">
+              {t(
+                'Book a free assessment and our counsellors will review your documents.',
+                'ফ্রি অ্যাসেসমেন্ট বুক করুন, আমাদের কাউন্সেলর আপনার ডকুমেন্ট যাচাই করে দেবেন।'
+              )}
             </p>
           </div>
           <Link
             href="/apply"
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md shrink-0"
           >
             {t('Free Assessment', 'ফ্রি অ্যাসেসমেন্ট')}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
+
+        {/* Related Guides */}
+        {relatedPosts.length > 0 && (
+          <section className="pt-8 border-t border-slate-200 space-y-4">
+            <h2 className="text-lg font-medium text-[#0B1F3A]">
+              {t('More Immigration Guides', 'আরও ইমিগ্রেশন গাইড')}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {relatedPosts.map((rel) => (
+                <Link
+                  key={rel.slug}
+                  href={`/blog/${rel.slug}`}
+                  className="group p-4 bg-[#F8F9FA] hover:bg-white border border-slate-200 hover:border-[#0B1F3A]/40 rounded-lg transition-all space-y-2"
+                >
+                  <p className="text-[11px] font-medium text-[#1D4ED8]">{rel.category}</p>
+                  <h3 className="text-sm font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] line-clamp-2 leading-snug">
+                    {lang === 'bn' && rel.title_bn ? rel.title_bn : rel.title_en}
+                  </h3>
+                  <p className="font-mono text-[11px] text-slate-400">{rel.published_at}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </article>
   );

@@ -6,7 +6,7 @@ import { getPublicBundle } from '@/lib/dataStore';
 export const dynamic = 'force-dynamic';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { settings } = await getPublicBundle();
+  const { settings, countries } = await getPublicBundle();
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
   const localBusinessSchema = {
@@ -42,7 +42,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <SiteHeader settings={settings} />
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} />
-      <WhatsAppWidget settings={settings} />
+      <WhatsAppWidget settings={settings} countries={countries} />
     </div>
   );
 }

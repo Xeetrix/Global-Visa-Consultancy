@@ -1,20 +1,32 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { Check, Search } from 'lucide-react';
+import {
+  CheckCircle2,
+  Circle,
+  Copy,
+  Check,
+  MessageCircle,
+  Printer,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
-import { CRM_STAGES, type PublicTrackingResult } from '@/lib/types';
+import { CRM_STAGES, type PublicTrackingResult, type SiteSettings } from '@/lib/types';
 
-interface FileTrackerClientProps {
+export function FileTrackerClient({
+  initialQuery = '',
+  settings,
+}: {
   initialQuery?: string;
-}
-
-export function FileTrackerClient({ initialQuery = '' }: FileTrackerClientProps) {
+  settings?: SiteSettings;
+}) {
   const { t } = useLanguage();
   const [query, setQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<PublicTrackingResult | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const runSearch = async (searchText: string) => {
     const trimmed = searchText.trim();
@@ -22,20 +34,34 @@ export function FileTrackerClient({ initialQuery = '' }: FileTrackerClientProps)
     setLoading(true);
     setError('');
     setResult(null);
+
     try {
-      const res = await fetch(`/api/track?q=${encodeURIComponent(trimmed)}`);
+      const res = await fetch(`/api/track?query=${encodeURIComponent(trimmed)}`, {
+        cache: 'no-store',
+      });
       const json = (await res.json()) as {
         ok: boolean;
-        error?: string;
         data?: PublicTrackingResult;
+        error?: string;
       };
-      if (!json.ok || !json.data) {
-        setError(json.error || t('No file found for this query.', 'এই নম্বরে কোনো ফাইল পাওয়া যায়নি।'));
+      if (!res.ok || !json.ok || !json.data) {
+        setError(
+          json.error ||
+            t(
+              'No application record found for this passport, phone number, or file ID.',
+              'এই পাসপোর্ট, ফোন নম্বর বা ফাইল আইডির কোনো রেকর্ড পাওয়া যায়নি।'
+            )
+        );
       } else {
         setResult(json.data);
       }
     } catch {
-      setError(t('Unable to check status right now.', 'এই মুহূর্তে স্ট্যাটাস যাচাই করা যাচ্ছে না।'));
+      setError(
+        t(
+          'Unable to connect to tracking desk. Please retry.',
+          'ট্র্যাকিং ডেস্কে সংযোগ করা যায়নি। আবার চেষ্টা করুন।'
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -53,136 +79,204 @@ export function FileTrackerClient({ initialQuery = '' }: FileTrackerClientProps)
     void runSearch(query);
   };
 
-  const stageIndex = result ? CRM_STAGES.indexOf(result.current_stage) : -1;
+  const handleCopyShareLink = async () => {
+    if (!result || typeof window === 'undefined') return;
+    const shareUrl = `${window.location.origin}/track?q=${encodeURIComponent(result.reference_id)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const waDigits = (settings?.whatsapp_number || settings?.phone || '').replace(/\D+/g, '');
+  const currentIndex = result ? CRM_STAGES.indexOf(result.current_stage) : -1;
+  const progressPercent =
+    currentIndex >= 0 ? Math.round(((currentIndex + 1) / CRM_STAGES.length) * 100) : 0;
 
   return (
     <div className="space-y-8">
       <form
         onSubmit={handleSubmit}
-        className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-4"
+        className="no-print bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-xs space-y-4"
       >
         <label htmlFor="track-input" className="block text-sm font-medium text-[#0B1F3A]">
-          {t('Passport Number, Phone Number, or File ID', 'পাসপোর্ট নম্বর, ফোন নম্বর অথবা ফাইল আইডি লিখুন')}
+          {t(
+            'Enter Passport Number, Registered Phone, or File ID',
+            'পাসপোর্ট নম্বর, নিবন্ধিত ফোন নম্বর বা ফাইল আইডি লিখুন'
+          )}
         </label>
         <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            id="track-input"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('e.g. A09481221 or +8801711223344', 'যেমন: A09481221 বা 01711223344')}
-            className="flex-1 h-12 px-4 text-sm font-mono bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
-          />
+          <div className="relative flex-1">
+            <Search
+              className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              id="track-input"
+              required
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t(
+                'Passport Number, Mobile Number, or STD/LD Reference ID',
+                'পাসপোর্ট নম্বর, মোবাইল নম্বর বা ফাইল রেফারেন্স আইডি'
+              )}
+              className="w-full h-12 pl-10 pr-4 text-sm font-mono bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            />
+          </div>
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 h-12 px-6 text-sm font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-12 px-6 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-md transition-colors shrink-0 cursor-pointer"
           >
-            <Search className="w-4 h-4" aria-hidden="true" />
-            {loading ? t('Checking...', 'খোঁজা হচ্ছে...') : t('Track File Status', 'স্ট্যাটাস দেখুন')}
+            {loading
+              ? t('Checking...', 'যাচাই হচ্ছে...')
+              : t('Check File Status', 'স্ট্যাটাস যাচাই করুন')}
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 pt-1">
-          <span>{t('Sample files to preview:', 'ডেমো টেস্ট করতে ক্লিক করুন:')}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('A09481221');
-              void runSearch('A09481221');
-            }}
-            className="font-mono text-[#1D4ED8] hover:underline cursor-pointer"
-          >
-            A09481221
-          </button>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('A11209874');
-              void runSearch('A11209874');
-            }}
-            className="font-mono text-[#1D4ED8] hover:underline cursor-pointer"
-          >
-            A11209874
-          </button>
-        </div>
+        <p className="text-xs text-slate-500">
+          {t(
+            'Your full name and sensitive documents remain masked for applicant privacy.',
+            'আবেদনকারীর গোপনীয়তা রক্ষার্থে নাম আংশিক গোপন রাখা হয় এবং ব্যক্তিগত ডকুমেন্ট দেখানো হয় না।'
+          )}
+        </p>
       </form>
 
       {error && (
-        <div role="alert" className="bg-white border border-red-200 rounded-lg p-5 text-sm text-red-700">
-          {error}
+        <div className="bg-white border border-red-200 rounded-xl p-6 space-y-3">
+          <p className="text-sm text-red-700 font-medium">{error}</p>
+          <p className="text-xs text-slate-600">
+            {t(
+              'Double-check your passport number or registered phone number. If your file was recently opened, contact our counselling desk directly.',
+              'পাসপোর্ট বা মোবাইল নম্বরটি পুনরায় যাচাই করুন। আপনার ফাইল নতুন হয়ে থাকলে সরাসরি আমাদের ডেস্কে যোগাযোগ করুন।'
+            )}
+          </p>
+          {waDigits && (
+            <a
+              href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                `Hello, I need help checking my visa file status (${query.trim()}).`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#16A34A] hover:bg-[#15803D] rounded-md"
+            >
+              <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              {t('Message Support on WhatsApp', 'হোয়াটসঅ্যাপে সাপোর্ট নিন')}
+            </a>
+          )}
         </div>
       )}
 
       {result && (
-        <div className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-8">
+        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-8 shadow-xs">
+          {/* Header Metadata */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-slate-200">
             <div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 font-mono mb-1.5">
-                <span>{result.reference_id}</span>
-                <span aria-hidden="true">·</span>
-                <span>{result.target_country}</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-medium text-[#0B1F3A]">
+              <p className="font-mono text-xs text-slate-500">
+                {t('Reference ID', 'রেফারেন্স আইডি')}: {result.reference_id}
+              </p>
+              <h2 className="text-2xl font-medium text-[#0B1F3A] mt-1">
                 {result.applicant_masked}
               </h2>
               <p className="text-sm text-slate-600 mt-1">
-                {result.visa_type} — {result.institution_or_track}
+                {result.target_country} · {result.visa_type}
+                {result.institution_or_track ? ` · ${result.institution_or_track}` : ''}
               </p>
             </div>
 
-            <div className="sm:text-right">
-              <p className="text-xs text-slate-500 mb-1">{t('Current Stage', 'বর্তমান ধাপ')}</p>
-              <p
-                className={`text-base font-semibold ${
-                  result.current_stage === 'Visa Approved' || result.current_stage === 'Flown'
-                    ? 'text-[#16A34A]'
-                    : result.current_stage === 'Visa Rejected'
-                    ? 'text-[#DC2626]'
-                    : 'text-[#1D4ED8]'
-                }`}
-              >
-                {result.current_stage}
-              </p>
-              <p className="font-mono text-xs text-slate-500 mt-1">
-                {t('Updated:', 'আপডেট:')} {result.updated_at.slice(0, 10)}
-              </p>
+            <div className="flex flex-col sm:items-end gap-2">
+              <p className="text-xs text-slate-500">{t('Current Stage', 'বর্তমান ধাপ')}</p>
+              <p className="text-lg font-semibold text-[#1D4ED8]">{result.current_stage}</p>
+              <div className="no-print flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer"
+                >
+                  {copiedLink ? (
+                    <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  {copiedLink ? t('Copied', 'কপি হয়েছে') : t('Copy Link', 'লিংক কপি')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                  {t('Print', 'প্রিন্ট')}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="bg-[#F8F9FA] border border-slate-200 rounded-md p-5">
-            <p className="text-xs font-semibold text-[#0B1F3A] mb-1">
-              {t('Counsellor Public Update', 'কাউন্সিলরের সর্বশেষ বার্তা')}
+          {/* Progress Bar */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-[#0B1F3A]">
+                {t('Overall Pipeline Completion', 'সামগ্রিক প্রক্রিয়ার অগ্রগতি')}
+              </span>
+              <span className="font-mono tabular-nums font-semibold text-[#1D4ED8]">
+                {progressPercent}% ({currentIndex + 1}/{CRM_STAGES.length})
+              </span>
+            </div>
+            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#1D4ED8] rounded-full transition-all duration-300"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Public Officer Note */}
+          <div className="bg-[#F8F9FA] border border-slate-200 rounded-lg p-5 space-y-1.5">
+            <p className="text-xs font-semibold text-[#0B1F3A] flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
+              {t('Official Processing Update', 'অফিশিয়াল প্রসেসিং আপডেট')}
             </p>
             <p className="text-sm text-slate-700 leading-relaxed">{result.status_note_public}</p>
+            <p className="font-mono text-[11px] text-slate-500 pt-1">
+              {t('Last Updated', 'সর্বশেষ আপডেট')}: {result.updated_at.slice(0, 10)}
+            </p>
           </div>
 
-          <div>
-            <p className="text-sm font-semibold text-[#0B1F3A] mb-4">
-              {t('10-Stage Visa Processing Pipeline', '১০-ধাপের ভিসা প্রসেসিং অগ্রগতি')}
-            </p>
+          {/* 10-Stage Horizontal/Grid Timeline */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-medium text-[#0B1F3A]">
+              {t('10-Stage Application Progress', '১০-ধাপের আবেদন অগ্রগতি')}
+            </h3>
             <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {CRM_STAGES.map((stage, idx) => {
-                const isRejectedBranch = stage === 'Visa Rejected';
-                const isCurrent = stage === result.current_stage;
-                const isCompleted =
-                  stageIndex > idx && !(result.current_stage === 'Flown' && isRejectedBranch);
-
+                const isDone = idx <= currentIndex;
+                const isCurrent = idx === currentIndex;
                 return (
                   <li
                     key={stage}
-                    className={`p-3.5 rounded-md border text-xs transition-colors ${
+                    className={`p-3.5 rounded-lg border text-xs transition-colors ${
                       isCurrent
-                        ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                        : isCompleted
-                        ? 'bg-slate-50 text-[#0B1F3A] border-slate-300'
-                        : 'bg-white text-slate-400 border-slate-200'
+                        ? 'bg-[#1D4ED8]/5 border-[#1D4ED8] text-[#0B1F3A]'
+                        : isDone
+                        ? 'bg-white border-[#16A34A]/40 text-[#0B1F3A]'
+                        : 'bg-[#F8F9FA] border-slate-200 text-slate-400'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1.5 font-mono tabular-nums">
-                      <span>{String(idx + 1).padStart(2, '0')}</span>
-                      {isCompleted && <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />}
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="font-mono text-[11px]">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      {isDone ? (
+                        <CheckCircle2
+                          className={`w-4 h-4 ${isCurrent ? 'text-[#1D4ED8]' : 'text-[#16A34A]'}`}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
+                      )}
                     </div>
                     <p className="font-medium leading-snug">{stage}</p>
                   </li>

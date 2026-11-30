@@ -2,16 +2,21 @@
 
 import { FormEvent, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Bell,
   Building2,
+  CalendarClock,
   CheckCircle2,
   CreditCard,
   Download,
   ExternalLink,
   FolderOpen,
   Handshake,
+  Kanban,
+  List,
   Plus,
   Printer,
+  RefreshCw,
   Search,
   Trash2,
   UserCircle2,
@@ -23,6 +28,7 @@ import { sanitizeExternalUrl } from '@/lib/security';
 import {
   CRM_STAGES,
   type AutomationLog,
+  type CountryProgram,
   type CrmStage,
   type Employee,
   type Lead,
@@ -34,6 +40,7 @@ import {
   type SiteSettings,
   type StudentFile,
 } from '@/lib/types';
+import type { SyncDiagnostics } from '@/lib/dataStore';
 
 type ActionHandler = (
   action: string,
@@ -48,6 +55,7 @@ type CsvDataset = 'leads' | 'payments' | 'partner_ledger' | 'partners';
 // ============================================================
 export function DashboardTab({
   connected,
+  syncDiagnostics,
   leads,
   students,
   payments,
@@ -58,8 +66,11 @@ export function DashboardTab({
   permissions,
   onNavigate,
   onExportCsv,
+  onOpenLead360,
+  onAction,
 }: {
   connected: boolean;
+  syncDiagnostics?: SyncDiagnostics;
   leads: Lead[];
   students: StudentFile[];
   payments: PaymentRecord[];
@@ -70,6 +81,8 @@ export function DashboardTab({
   permissions: PermissionKey[];
   onNavigate: (tab: string) => void;
   onExportCsv: (dataset: CsvDataset) => void;
+  onOpenLead360: (lead: Lead) => void;
+  onAction: ActionHandler;
 }) {
   const totalRevenue = payments.reduce((sum, p) => sum + p.amount_bdt, 0);
   const partnerSummary = useMemo(
@@ -89,29 +102,76 @@ export function DashboardTab({
     stage,
     count: leads.filter((l) => l.stage === stage).length,
   }));
+  const maxStageCount = Math.max(1, ...stageCounts.map((s) => s.count));
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const dueFollowUps = useMemo(
+    () =>
+      leads
+        .filter(
+          (l) =>
+            l.next_followup_date &&
+            l.next_followup_date <= todayIso &&
+            l.stage !== 'Visa Approved' &&
+            l.stage !== 'Flown'
+        )
+        .slice(0, 6),
+    [leads, todayIso]
+  );
+
+  const isAuthError = syncDiagnostics?.status === 'unauthorized' || syncDiagnostics?.status === 'error';
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-lg px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5">
-          <span
-            className={`w-2 h-2 rounded-full ${connected ? 'bg-[#16A34A]' : 'bg-[#1D4ED8]'}`}
-            aria-hidden="true"
-          />
-          <span className="font-medium text-[#0B1F3A]">
-            {connected
-              ? 'Live Google Sheets & Drive Connected (Instant Sync Active)'
-              : 'Persistent Local Store Active (Ready for VisaConsultancy_MasterDB)'}
-          </span>
+      {/* Live Sync Diagnostics & Export Bar */}
+      <div
+        className={`bg-white border rounded-lg px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
+          isAuthError ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'
+        }`}
+      >
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          {connected ? (
+            <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+          ) : isAuthError ? (
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+          ) : (
+            <Building2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+          )}
+          <div className="min-w-0">
+            <p className="font-medium text-[#0B1F3A]">
+              {connected
+                ? 'Live Google Sheets (VisaConsultancy_MasterDB) & Drive Connected'
+                : isAuthError
+                ? 'Google Sheets Sync Attention Needed'
+                : 'Persistent Local Store Active'}
+            </p>
+            {syncDiagnostics?.message && (
+              <p className="text-[11px] text-slate-600 mt-0.5">{syncDiagnostics.message}</p>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              onAction(
+                'test_sheets_connection',
+                {},
+                'Google Sheets live connection verified successfully!'
+              )
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            Verify Live Sync
+          </button>
           {canExport && (
             <>
               <button
                 type="button"
                 onClick={() => onExportCsv('leads')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
               >
                 <Download className="w-3 h-3" aria-hidden="true" />
                 Leads CSV
@@ -119,7 +179,7 @@ export function DashboardTab({
               <button
                 type="button"
                 onClick={() => onExportCsv('payments')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
               >
                 <Download className="w-3 h-3" aria-hidden="true" />
                 Payments CSV
@@ -201,50 +261,104 @@ export function DashboardTab({
         </div>
       </div>
 
-      {/* 10-Stage Funnel + Automation Activity */}
+      {/* 10-Stage Visual Funnel + Follow-Up Due Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-[#0B1F3A]">10-Stage Visa Pipeline Overview</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {stageCounts.map((item) => (
-              <div
-                key={item.stage}
-                className="p-3 bg-[#F8F9FA] border border-slate-200 rounded-md"
-              >
-                <p className="font-mono tabular-nums text-lg font-semibold text-[#0B1F3A]">
-                  {item.count}
-                </p>
-                <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{item.stage}</p>
-              </div>
-            ))}
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#0B1F3A]">10-Stage Visa Pipeline Funnel</h2>
+            <span className="font-mono text-[11px] text-slate-500">{leads.length} total leads</span>
+          </div>
+          <div className="space-y-2.5">
+            {stageCounts.map((item) => {
+              const pct = leads.length > 0 ? Math.round((item.count / maxStageCount) * 100) : 0;
+              return (
+                <div key={item.stage} className="grid grid-cols-12 items-center gap-3 text-xs">
+                  <span className="col-span-5 sm:col-span-4 text-slate-700 truncate">
+                    {item.stage}
+                  </span>
+                  <div className="col-span-5 sm:col-span-6 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        item.stage === 'Visa Approved' || item.stage === 'Flown'
+                          ? 'bg-[#16A34A]'
+                          : 'bg-[#1D4ED8]'
+                      }`}
+                      style={{ width: `${item.count > 0 ? Math.max(8, pct) : 0}%` }}
+                    />
+                  </div>
+                  <span className="col-span-2 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                    {item.count}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-[#0B1F3A]">
-            Recent Automation &amp; Webhook Events
-          </h2>
-          {automationLogs.length === 0 ? (
-            <p className="text-xs text-slate-500 py-6 text-center">
-              No automation events logged yet.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100 text-xs max-h-64 overflow-y-auto">
-              {automationLogs.slice(0, 8).map((log) => (
-                <div key={log.id} className="py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-medium text-[#1D4ED8]">
-                      {log.event}
-                    </span>
-                    <span className="text-[10px] text-slate-400">
-                      {new Date(log.created_at).toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="text-slate-700 mt-0.5 leading-relaxed">{log.summary}</p>
-                </div>
-              ))}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Today's Follow-Up Due Queue */}
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-1.5">
+                <CalendarClock className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                Follow-Ups Due ({dueFollowUps.length})
+              </h2>
+              <span className="font-mono text-[10px] text-slate-400">{todayIso}</span>
             </div>
-          )}
+            {dueFollowUps.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">
+                All counsellor follow-ups are up to date.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 text-xs">
+                {dueFollowUps.map((lead) => (
+                  <div key={lead.lead_id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#0B1F3A] truncate">{lead.full_name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {lead.target_country} · {lead.stage} · Due {lead.next_followup_date}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenLead360(lead)}
+                      className="px-2.5 py-1 text-[11px] font-medium text-[#1D4ED8] border border-[#1D4ED8]/30 hover:bg-blue-50 rounded shrink-0 cursor-pointer"
+                    >
+                      Open 360°
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Automation Events */}
+          <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#0B1F3A]">
+              Recent Automation &amp; Webhook Events
+            </h2>
+            {automationLogs.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">
+                No automation events logged yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 text-xs max-h-48 overflow-y-auto">
+                {automationLogs.slice(0, 6).map((log) => (
+                  <div key={log.id} className="py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-medium text-[#1D4ED8]">
+                        {log.event}
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {new Date(log.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 mt-0.5 leading-relaxed">{log.summary}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -256,6 +370,7 @@ export function DashboardTab({
 // ============================================================
 export function CrmTab({
   leads,
+  countries,
   employees,
   partners,
   permissions,
@@ -264,6 +379,7 @@ export function CrmTab({
   onExportCsv,
 }: {
   leads: Lead[];
+  countries: CountryProgram[];
   employees: Employee[];
   partners: Partner[];
   permissions: PermissionKey[];
@@ -273,13 +389,15 @@ export function CrmTab({
 }) {
   const [query, setQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<'All' | CrmStage>('All');
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
   const [showAdd, setShowAdd] = useState(false);
 
+  const defaultCountry = countries[0]?.name_en || '';
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newCountry, setNewCountry] = useState('South Korea');
-  const [newVisa, setNewVisa] = useState('Study Visa');
+  const [newCountry, setNewCountry] = useState(defaultCountry);
+  const [newVisa, setNewVisa] = useState('Student / University Visa');
   const [newProfile, setNewProfile] = useState('');
   const [newPartnerId, setNewPartnerId] = useState('');
 
@@ -367,6 +485,34 @@ export function CrmTab({
         </div>
 
         <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="CRM display mode"
+            className="inline-flex items-center bg-white border border-slate-300 rounded-md p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-pressed={viewMode === 'table'}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-sm cursor-pointer ${
+                viewMode === 'table' ? 'bg-[#0B1F3A] text-white' : 'text-slate-600'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" aria-hidden="true" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              aria-pressed={viewMode === 'kanban'}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-sm cursor-pointer ${
+                viewMode === 'kanban' ? 'bg-[#0B1F3A] text-white' : 'text-slate-600'
+              }`}
+            >
+              <Kanban className="w-3.5 h-3.5" aria-hidden="true" />
+              Board
+            </button>
+          </div>
           {canExport && (
             <button
               type="button"
@@ -469,6 +615,73 @@ export function CrmTab({
         </form>
       )}
 
+      {viewMode === 'kanban' ? (
+        <div className="flex gap-4 overflow-x-auto pb-3">
+          {CRM_STAGES.map((stage) => {
+            const stageLeads = filtered.filter((l) => l.stage === stage);
+            return (
+              <div
+                key={stage}
+                className="w-72 shrink-0 bg-white border border-slate-200 rounded-lg flex flex-col max-h-[68vh]"
+              >
+                <div className="px-3.5 py-2.5 bg-[#F8F9FA] border-b border-slate-200 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#0B1F3A] truncate">{stage}</span>
+                  <span className="font-mono text-[11px] text-slate-500">{stageLeads.length}</span>
+                </div>
+                <div className="p-2.5 space-y-2.5 overflow-y-auto flex-1">
+                  {stageLeads.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 text-center py-6">No leads</p>
+                  ) : (
+                    stageLeads.map((lead) => (
+                      <div
+                        key={lead.lead_id}
+                        className="p-3 bg-[#F8F9FA] hover:bg-white border border-slate-200 hover:border-[#1D4ED8]/50 rounded-md space-y-2 transition-colors text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#0B1F3A] truncate">{lead.full_name}</p>
+                            <p className="font-mono text-[10px] text-slate-500">{lead.phone}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onOpenLead360(lead)}
+                            className="text-[11px] font-medium text-[#1D4ED8] hover:underline shrink-0 cursor-pointer"
+                          >
+                            360°
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-600 truncate">
+                          {lead.target_country} · {lead.visa_category}
+                        </p>
+                        {canChangeStage && (
+                          <select
+                            aria-label={`Move ${lead.full_name} to stage`}
+                            value={lead.stage}
+                            onChange={(e) =>
+                              onAction(
+                                'update_lead',
+                                { lead_id: lead.lead_id, stage: e.target.value },
+                                `Moved ${lead.full_name} to ${e.target.value}.`
+                              )
+                            }
+                            className="w-full h-7 px-2 text-[11px] bg-white border border-slate-300 rounded"
+                          >
+                            {CRM_STAGES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -590,6 +803,7 @@ export function CrmTab({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -599,12 +813,14 @@ export function CrmTab({
 // ============================================================
 export function StudentsTab({
   students,
+  countries,
   payments,
   permissions,
   onAction,
   onOpenStudent360,
 }: {
   students: StudentFile[];
+  countries: CountryProgram[];
   payments: PaymentRecord[];
   permissions: PermissionKey[];
   onAction: ActionHandler;
@@ -614,10 +830,10 @@ export function StudentsTab({
   const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [country, setCountry] = useState('South Korea');
+  const [country, setCountry] = useState(countries[0]?.name_en || '');
   const [uni, setUni] = useState('');
-  const [visaType, setVisaType] = useState('D-2 Study Visa');
-  const [contractFee, setContractFee] = useState('85000');
+  const [visaType, setVisaType] = useState('Student / Work Visa');
+  const [contractFee, setContractFee] = useState('');
 
   const canCreate = hasPermission(permissions, 'students.create');
   const canUpdateStage = hasPermission(permissions, 'students.update_stage');
