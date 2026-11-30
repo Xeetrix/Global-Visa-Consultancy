@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Clock,
   FileSearch,
-  Globe2,
   MapPin,
   Search,
   ShieldCheck,
@@ -288,23 +287,23 @@ export function HomeClient({
         </section>
       )}
 
-      {/* Interactive Destination Programs + Live Filter/Finder */}
-      <section id="countries" className="py-16 lg:py-24">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
-            <div className="max-w-2xl">
-              <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
-                {t('Active Destination Programs', 'সক্রিয় গন্তব্য ও ভিসা প্রোগ্রাম')}
-              </p>
-              <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance">
-                {t(
-                  'Structured Study & Work Visa Pathways',
-                  'স্টাডি ও ওয়ার্ক ভিসার পূর্ণাঙ্গ গন্তব্যসমূহ'
-                )}
-              </h2>
-            </div>
+      {/* Interactive Destination Programs (Auto-hides cleanly if no programs added yet) */}
+      {countries.length > 0 && (
+        <section id="countries" className="py-16 lg:py-24">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+              <div className="max-w-2xl">
+                <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
+                  {t('Active Destination Programs', 'সক্রিয় গন্তব্য ও ভিসা প্রোগ্রাম')}
+                </p>
+                <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance">
+                  {t(
+                    'Structured Study & Work Visa Pathways',
+                    'স্টাডি ও ওয়ার্ক ভিসার পূর্ণাঙ্গ গন্তব্যসমূহ'
+                  )}
+                </h2>
+              </div>
 
-            {countries.length > 0 && (
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <div className="relative">
                   <Search
@@ -321,62 +320,38 @@ export function HomeClient({
                   />
                 </div>
               </div>
-            )}
-          </div>
-
-          {/* Dynamic Region Tabs */}
-          {regions.length > 2 && (
-            <div
-              role="tablist"
-              aria-label={t('Filter destinations by region', 'অঞ্চল অনুযায়ী গন্তব্য')}
-              className="flex flex-wrap items-center gap-2 mb-8 border-b border-slate-200 pb-3"
-            >
-              {regions.map((region) => {
-                const active = regionFilter === region;
-                return (
-                  <button
-                    key={region}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setRegionFilter(region)}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#0B1F3A] text-white'
-                        : 'bg-white text-slate-600 border border-slate-200 hover:border-[#0B1F3A] hover:text-[#0B1F3A]'
-                    }`}
-                  >
-                    {region === 'All' ? t('All Destinations', 'সব দেশ') : region}
-                  </button>
-                );
-              })}
             </div>
-          )}
 
-          {countries.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-              <Globe2 className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
-              <p className="text-base font-medium text-[#0B1F3A]">
-                {t(
-                  'Destination programs are currently being updated.',
-                  'গন্তব্য প্রোগ্রামগুলো হালনাগাদ করা হচ্ছে।'
-                )}
-              </p>
-              <p className="text-sm text-slate-500 max-w-md mx-auto">
-                {t(
-                  'Submit a free assessment form and our counsellors will advise on the best available destination for your profile.',
-                  'ফ্রি অ্যাসেসমেন্ট ফর্ম জমা দিন, আমাদের কাউন্সেলর আপনার প্রোফাইল অনুযায়ী সঠিক গন্তব্যের পরামর্শ দেবেন।'
-                )}
-              </p>
-              <Link
-                href="/apply"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] rounded-md"
+            {/* Dynamic Region Tabs */}
+            {regions.length > 2 && (
+              <div
+                role="tablist"
+                aria-label={t('Filter destinations by region', 'অঞ্চল অনুযায়ী গন্তব্য')}
+                className="flex flex-wrap items-center gap-2 mb-8 border-b border-slate-200 pb-3"
               >
-                {t('Request Free Assessment', 'ফ্রি অ্যাসেসমেন্ট অনুরোধ করুন')}
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-            </div>
-          ) : filteredCountries.length === 0 ? (
+                {regions.map((region) => {
+                  const active = regionFilter === region;
+                  return (
+                    <button
+                      key={region}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setRegionFilter(region)}
+                      className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#0B1F3A] text-white'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:border-[#0B1F3A] hover:text-[#0B1F3A]'
+                      }`}
+                    >
+                      {region === 'All' ? t('All Destinations', 'সব দেশ') : region}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {filteredCountries.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
               <p className="text-sm text-slate-600">
                 {t(
@@ -483,8 +458,9 @@ export function HomeClient({
               ))}
             </div>
           )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {/* Transparent 4-Step Advisory Workflow */}
       <section className="py-16 lg:py-20 bg-white border-y border-slate-200">
@@ -574,102 +550,90 @@ export function HomeClient({
         </section>
       )}
 
-      {/* Notices & Immigration Guides — Two-Column Editorial Band */}
-      <section className="py-16 lg:py-24 bg-white">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* Official Notices */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-                <h2 className="text-xl font-medium text-[#0B1F3A]">
-                  {t('Official Notices', 'অফিশিয়াল নোটিশ')}
-                </h2>
-              </div>
-              <Link href="/notices" className="text-xs font-medium text-[#1D4ED8] hover:underline">
-                {t('View All', 'সব দেখুন')}
-              </Link>
-            </div>
-
-            {notices.length === 0 ? (
-              <div className="bg-[#F8F9FA] border border-slate-200 rounded-lg p-6 text-sm text-slate-500">
-                {t(
-                  'No embassy circulars or intake notices are published at the moment.',
-                  'এই মুহূর্তে কোনো নতুন নোটিশ প্রকাশিত নেই।'
-                )}
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-[#F8F9FA]/50">
-                {notices.slice(0, 4).map((notice) => (
-                  <div key={notice.notice_id} className="p-5 space-y-2">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-medium text-[#1D4ED8]">{notice.category}</span>
-                      <span className="font-mono">{notice.publish_date}</span>
-                    </div>
-                    <h3 className="text-base font-medium text-[#0B1F3A] leading-snug">
-                      {lang === 'bn' && notice.title_bn ? notice.title_bn : notice.title_en}
-                    </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                      {lang === 'bn' && notice.summary_bn ? notice.summary_bn : notice.summary_en}
-                    </p>
+      {/* Notices & Immigration Guides — Auto-hides empty columns or entire band */}
+      {(notices.length > 0 || blogs.length > 0) && (
+        <section className="py-16 lg:py-24 bg-white">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12">
+            {/* Official Notices */}
+            {notices.length > 0 && (
+              <div className={`${blogs.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'} space-y-5`}>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                    <h2 className="text-xl font-medium text-[#0B1F3A]">
+                      {t('Official Notices', 'অফিশিয়াল নোটিশ')}
+                    </h2>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <Link href="/notices" className="text-xs font-medium text-[#1D4ED8] hover:underline">
+                    {t('View All', 'সব দেখুন')}
+                  </Link>
+                </div>
 
-          {/* Immigration Guides / Blog */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-                <h2 className="text-xl font-medium text-[#0B1F3A]">
-                  {t('Immigration Guides & Insights', 'ইমিগ্রেশন গাইড ও ব্লগ')}
-                </h2>
-              </div>
-              <Link href="/blog" className="text-xs font-medium text-[#1D4ED8] hover:underline">
-                {t('All Articles', 'সব আর্টিকেল')}
-              </Link>
-            </div>
-
-            {blogs.length === 0 ? (
-              <div className="bg-[#F8F9FA] border border-slate-200 rounded-lg p-6 text-sm text-slate-500">
-                {t(
-                  'New country checklists and immigration guides will appear here once published.',
-                  'নতুন ভিসা গাইড ও চেকলিস্ট প্রকাশিত হলে এখানে দেখা যাবে।'
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {blogs.slice(0, 4).map((post) => (
-                  <Link
-                    key={post.slug}
-                    href={`/blog/${post.slug}`}
-                    className="group border border-slate-200 rounded-xl p-5 bg-white hover:border-[#0B1F3A]/40 hover:shadow-sm transition-all flex flex-col justify-between space-y-4"
-                  >
-                    <div className="space-y-2">
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-[#F8F9FA]/50">
+                  {notices.slice(0, 4).map((notice) => (
+                    <div key={notice.notice_id} className="p-5 space-y-2">
                       <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span className="font-medium text-[#1D4ED8]">{post.category}</span>
-                        <span className="font-mono">{post.published_at}</span>
+                        <span className="font-medium text-[#1D4ED8]">{notice.category}</span>
+                        <span className="font-mono">{notice.publish_date}</span>
                       </div>
-                      <h3 className="text-base font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors leading-snug">
-                        {lang === 'bn' && post.title_bn ? post.title_bn : post.title_en}
+                      <h3 className="text-base font-medium text-[#0B1F3A] leading-snug">
+                        {lang === 'bn' && notice.title_bn ? notice.title_bn : notice.title_en}
                       </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                        {lang === 'bn' && post.excerpt_bn ? post.excerpt_bn : post.excerpt_en}
+                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                        {lang === 'bn' && notice.summary_bn ? notice.summary_bn : notice.summary_en}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8]">
-                      {t('Read Guide', 'বিস্তারিত পড়ুন')}
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Immigration Guides / Blog */}
+            {blogs.length > 0 && (
+              <div className={`${notices.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-5`}>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                    <h2 className="text-xl font-medium text-[#0B1F3A]">
+                      {t('Immigration Guides & Insights', 'ইমিগ্রেশন গাইড ও ব্লগ')}
+                    </h2>
+                  </div>
+                  <Link href="/blog" className="text-xs font-medium text-[#1D4ED8] hover:underline">
+                    {t('All Articles', 'সব আর্টিকেল')}
                   </Link>
-                ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {blogs.slice(0, 4).map((post) => (
+                    <Link
+                      key={post.slug}
+                      href={`/blog/${post.slug}`}
+                      className="group border border-slate-200 rounded-xl p-5 bg-white hover:border-[#0B1F3A]/40 hover:shadow-sm transition-all flex flex-col justify-between space-y-4"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span className="font-medium text-[#1D4ED8]">{post.category}</span>
+                          <span className="font-mono">{post.published_at}</span>
+                        </div>
+                        <h3 className="text-base font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors leading-snug">
+                          {lang === 'bn' && post.title_bn ? post.title_bn : post.title_en}
+                        </h3>
+                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                          {lang === 'bn' && post.excerpt_bn ? post.excerpt_bn : post.excerpt_en}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8]">
+                        {t('Read Guide', 'বিস্তারিত পড়ুন')}
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
               </div>
             )}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Bottom Institutional CTA Band */}
       <section className="bg-[#0B1F3A] text-white">

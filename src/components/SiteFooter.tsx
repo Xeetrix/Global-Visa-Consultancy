@@ -40,7 +40,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
       <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
           {/* Brand Column */}
-          <div className="md:col-span-5 space-y-4">
+          <div className={`${hasContactDetails ? 'md:col-span-5' : 'md:col-span-7'} space-y-4`}>
             <h2 className="font-serif text-2xl font-semibold text-white tracking-tight">
               {companyName}
             </h2>
@@ -64,7 +64,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
           </div>
 
           {/* Quick Links */}
-          <div className="md:col-span-3 space-y-3">
+          <div className={`${hasContactDetails ? 'md:col-span-3' : 'md:col-span-5'} space-y-3`}>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               {t('Consultancy Portal', 'কনসালটেন্সি পোর্টাল')}
             </h3>
@@ -102,12 +102,12 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
             </ul>
           </div>
 
-          {/* Contact Column (100% Dynamic) */}
-          <div className="md:col-span-4 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              {t('Head Office', 'প্রধান কার্যালয়')}
-            </h3>
-            {hasContactDetails ? (
+          {/* Contact Column (Auto-hides cleanly when empty) */}
+          {hasContactDetails && (
+            <div className="md:col-span-4 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                {t('Head Office', 'প্রধান কার্যালয়')}
+              </h3>
               <ul className="space-y-3 text-sm text-slate-300">
                 {address && (
                   <li className="flex items-start gap-2.5">
@@ -144,15 +144,8 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
                   </li>
                 )}
               </ul>
-            ) : (
-              <p className="text-xs text-slate-400 leading-relaxed">
-                {t(
-                  'Office address, hotline, and business hours will appear here once configured in Settings.',
-                  'এডমিন সেটিংস থেকে অফিসের ঠিকানা, হটলাইন ও সময়সূচি যুক্ত করলে এখানে প্রদর্শিত হবে।'
-                )}
-              </p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-400">

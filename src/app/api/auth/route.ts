@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth';
 import { getAllEmployeesForAuth, isAppsScriptConnected, upsertEmployeeRecord } from '@/lib/dataStore';
 import { resolvePermissionsForEmployee } from '@/lib/permissions';
+import { sanitizeUserFacingError } from '@/lib/security';
 import { PERMISSION_KEYS } from '@/lib/types';
 
 export async function GET() {
@@ -161,8 +162,15 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   } catch (err) {
+    console.error('[api/auth] Sign-in error:', err);
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Authentication failed.' },
+      {
+        ok: false,
+        error: sanitizeUserFacingError(
+          err,
+          'Unable to complete sign-in right now. Please try again.'
+        ),
+      },
       { status: 500 }
     );
   }

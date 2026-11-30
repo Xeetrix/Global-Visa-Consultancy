@@ -46,7 +46,7 @@ import {
   normalizeRole,
   resolvePermissionsForEmployee,
 } from '@/lib/permissions';
-import { sanitizeExternalUrl } from '@/lib/security';
+import { sanitizeExternalUrl, sanitizeUserFacingError } from '@/lib/security';
 import type {
   AttendanceLog,
   BlogPost,
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: `Permission denied: requires ${reqCheck.required.join(' or ')}.`,
+          error: 'You do not have permission to perform this action.',
         },
         { status: 403 }
       );
@@ -590,7 +590,7 @@ export async function POST(request: Request) {
           !hasPermission(permissions, 'marketing.publish_meta')
         ) {
           return NextResponse.json(
-            { ok: false, error: 'Permission denied: requires marketing.publish_meta.' },
+            { ok: false, error: 'You do not have permission to publish to Facebook or Instagram.' },
             { status: 403 }
           );
         }
@@ -600,7 +600,7 @@ export async function POST(request: Request) {
           !hasPermission(permissions, 'marketing.trigger_webhook')
         ) {
           return NextResponse.json(
-            { ok: false, error: 'Permission denied: requires marketing.trigger_webhook.' },
+            { ok: false, error: 'You do not have permission to publish to this social channel.' },
             { status: 403 }
           );
         }
@@ -676,11 +676,18 @@ export async function POST(request: Request) {
       }
 
       default:
-        return NextResponse.json({ ok: false, error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json({ ok: false, error: 'Unsupported action.' }, { status: 400 });
     }
   } catch (err) {
+    console.error('[api/admin/action] Operation failed:', err);
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Action failed.' },
+      {
+        ok: false,
+        error: sanitizeUserFacingError(
+          err,
+          'Unable to save changes right now. Please try again in a moment.'
+        ),
+      },
       { status: 400 }
     );
   }

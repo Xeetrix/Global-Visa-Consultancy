@@ -2,7 +2,6 @@
 
 import { FormEvent, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   Bell,
   Building2,
   CalendarClock,
@@ -16,7 +15,6 @@ import {
   List,
   Plus,
   Printer,
-  RefreshCw,
   Search,
   Trash2,
   UserCircle2,
@@ -40,7 +38,6 @@ import {
   type SiteSettings,
   type StudentFile,
 } from '@/lib/types';
-import type { SyncDiagnostics } from '@/lib/dataStore';
 
 type ActionHandler = (
   action: string,
@@ -54,8 +51,6 @@ type CsvDataset = 'leads' | 'payments' | 'partner_ledger' | 'partners';
 // 1. DASHBOARD OVERVIEW TAB
 // ============================================================
 export function DashboardTab({
-  connected,
-  syncDiagnostics,
   leads,
   students,
   payments,
@@ -67,10 +62,7 @@ export function DashboardTab({
   onNavigate,
   onExportCsv,
   onOpenLead360,
-  onAction,
 }: {
-  connected: boolean;
-  syncDiagnostics?: SyncDiagnostics;
   leads: Lead[];
   students: StudentFile[];
   payments: PaymentRecord[];
@@ -82,7 +74,6 @@ export function DashboardTab({
   onNavigate: (tab: string) => void;
   onExportCsv: (dataset: CsvDataset) => void;
   onOpenLead360: (lead: Lead) => void;
-  onAction: ActionHandler;
 }) {
   const totalRevenue = payments.reduce((sum, p) => sum + p.amount_bdt, 0);
   const partnerSummary = useMemo(
@@ -119,75 +110,36 @@ export function DashboardTab({
     [leads, todayIso]
   );
 
-  const isAuthError = syncDiagnostics?.status === 'unauthorized' || syncDiagnostics?.status === 'error';
-
   return (
     <div className="space-y-6">
-      {/* Live Sync Diagnostics & Export Bar */}
-      <div
-        className={`bg-white border rounded-lg px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
-          isAuthError ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200'
-        }`}
-      >
-        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-          {connected ? (
-            <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-          ) : isAuthError ? (
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-          ) : (
-            <Building2 className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-          )}
-          <div className="min-w-0">
-            <p className="font-medium text-[#0B1F3A]">
-              {connected
-                ? 'Live Google Sheets (VisaConsultancy_MasterDB) & Drive Connected'
-                : isAuthError
-                ? 'Google Sheets Sync Attention Needed'
-                : 'Persistent Local Store Active'}
+      {canExport && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <h2 className="text-sm font-semibold text-[#0B1F3A]">Operations Overview</h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Live summary of leads, active student files, partner settlements, and revenue.
             </p>
-            {syncDiagnostics?.message && (
-              <p className="text-[11px] text-slate-600 mt-0.5">{syncDiagnostics.message}</p>
-            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onExportCsv('leads')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 border border-slate-300 bg-white rounded-md text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export Leads CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => onExportCsv('payments')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 border border-slate-300 bg-white rounded-md text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export Payments CSV
+            </button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() =>
-              onAction(
-                'test_sheets_connection',
-                {},
-                'Google Sheets live connection verified successfully!'
-              )
-            }
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" aria-hidden="true" />
-            Verify Live Sync
-          </button>
-          {canExport && (
-            <>
-              <button
-                type="button"
-                onClick={() => onExportCsv('leads')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
-              >
-                <Download className="w-3 h-3" aria-hidden="true" />
-                Leads CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => onExportCsv('payments')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
-              >
-                <Download className="w-3 h-3" aria-hidden="true" />
-                Payments CSV
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
@@ -332,14 +284,14 @@ export function DashboardTab({
             )}
           </div>
 
-          {/* Automation Events */}
+          {/* Recent Activity */}
           <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
             <h2 className="text-sm font-semibold text-[#0B1F3A]">
-              Recent Automation &amp; Webhook Events
+              Recent Activity &amp; Notifications
             </h2>
             {automationLogs.length === 0 ? (
               <p className="text-xs text-slate-500 py-4 text-center">
-                No automation events logged yet.
+                No recent activity logged yet.
               </p>
             ) : (
               <div className="divide-y divide-slate-100 text-xs max-h-48 overflow-y-auto">

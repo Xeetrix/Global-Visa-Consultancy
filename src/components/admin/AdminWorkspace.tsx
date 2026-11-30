@@ -538,8 +538,6 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
             <>
               {activeTab === 'dashboard' && (
                 <DashboardTab
-                  connected={bundle.connected}
-                  syncDiagnostics={meta?.syncDiagnostics}
                   leads={bundle.leads}
                   students={bundle.students}
                   payments={bundle.payments}
@@ -551,7 +549,6 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   onNavigate={(tab) => setActiveTab(tab as AdminTabId)}
                   onExportCsv={handleExportCsv}
                   onOpenLead360={(l) => setClient360Target({ mode: 'lead', id: l.lead_id })}
-                  onAction={handleAction}
                 />
               )}
               {activeTab === 'crm' && (
@@ -641,7 +638,6 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               {activeTab === 'settings' && (
                 <SettingsTab
                   settings={bundle.settings}
-                  syncDiagnostics={meta?.syncDiagnostics}
                   auditLogs={bundle.auditLogs}
                   permissions={permissions}
                   onAction={handleAction}

@@ -70,7 +70,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { key: 'marketing.view', group: '7. Marketing, Social & Push', label_en: 'View Social Calendar', label_bn: 'সোশ্যাল ক্যালেন্ডার দেখা' },
   { key: 'marketing.draft', group: '7. Marketing, Social & Push', label_en: 'Create & Edit Post Drafts', label_bn: 'পোস্ট ড্রাফট ও এডিট করা' },
   { key: 'marketing.publish_meta', group: '7. Marketing, Social & Push', label_en: 'Publish Directly to Facebook & Instagram', label_bn: 'সরাসরি Facebook/Instagram পাবলিশ' },
-  { key: 'marketing.trigger_webhook', group: '7. Marketing, Social & Push', label_en: 'Trigger LinkedIn / YouTube Webhooks', label_bn: 'LinkedIn/YouTube ওয়েবহুক চালানো' },
+  { key: 'marketing.trigger_webhook', group: '7. Marketing, Social & Push', label_en: 'Publish to LinkedIn, YouTube & TikTok', label_bn: 'LinkedIn, YouTube ও TikTok পাবলিশ' },
   { key: 'marketing.push_broadcast', group: '7. Marketing, Social & Push', label_en: 'Send Push Notification Broadcasts', label_bn: 'সকল ভিজিটরকে Push Notification পাঠানো' },
 
   // 8. Team, Attendance & Settings

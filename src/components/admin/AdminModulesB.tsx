@@ -2,14 +2,12 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   BellRing,
   CheckCircle2,
   Clock,
   ExternalLink,
   Pencil,
   Plus,
-  RefreshCw,
   Send,
   Shield,
   Sparkles,
@@ -17,7 +15,6 @@ import {
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import { sanitizeExternalUrl } from '@/lib/security';
-import type { SyncDiagnostics } from '@/lib/dataStore';
 import type {
   AttendanceLog,
   AuditLogEntry,
@@ -47,7 +44,6 @@ export interface AdminMetaInfo {
   };
   vapidConfigured: boolean;
   subscriberCount: number;
-  syncDiagnostics?: SyncDiagnostics;
 }
 
 const EMPLOYEE_ROLES: EmployeeRole[] = [
@@ -1115,26 +1111,26 @@ export function MarketingTab({
 
   return (
     <div className="space-y-6 text-xs">
-      {/* Live Channel Integration Status Strip */}
+      {/* Connected Channels Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-slate-500">Meta Direct API (FB &amp; IG)</p>
+          <p className="text-slate-500">Facebook &amp; Instagram</p>
           <p className="font-semibold text-[#0B1F3A] mt-1">
-            {meta?.socialStatus.facebookConfigured ? 'Facebook Connected' : 'FB Keys Pending'} ·{' '}
-            {meta?.socialStatus.instagramConfigured ? 'Instagram Connected' : 'IG Keys Pending'}
+            {meta?.socialStatus.facebookConfigured ? 'Facebook Connected' : 'Facebook Not Configured'} ·{' '}
+            {meta?.socialStatus.instagramConfigured ? 'Instagram Connected' : 'Instagram Not Configured'}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-slate-500">LinkedIn / YouTube Webhook</p>
+          <p className="text-slate-500">LinkedIn, YouTube &amp; TikTok</p>
           <p className="font-semibold text-[#0B1F3A] mt-1">
-            {meta?.socialStatus.webhookConfigured ? 'Webhook Active' : 'SOCIAL_WEBHOOK_URL Pending'}
+            {meta?.socialStatus.webhookConfigured ? 'Connected' : 'Not Configured'}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-slate-500">Web Push Subscribers</p>
+          <p className="text-slate-500">Push Notification Subscribers</p>
           <p className="font-semibold text-[#0B1F3A] mt-1">
             <span className="font-mono">{meta?.subscriberCount ?? 0}</span> active devices (
-            {meta?.vapidConfigured ? 'VAPID Ready' : 'VAPID Keys Pending'})
+            {meta?.vapidConfigured ? 'Active' : 'Not Configured'})
           </p>
         </div>
       </div>
@@ -1209,11 +1205,11 @@ export function MarketingTab({
               }
               className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             >
-              <option value="Facebook">Facebook (Direct Meta API)</option>
-              <option value="Instagram">Instagram (Direct Meta API)</option>
-              <option value="LinkedIn">LinkedIn (Webhook)</option>
-              <option value="YouTube">YouTube (Webhook)</option>
-              <option value="TikTok">TikTok (Webhook)</option>
+              <option value="Facebook">Facebook</option>
+              <option value="Instagram">Instagram</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="YouTube">YouTube</option>
+              <option value="TikTok">TikTok</option>
             </select>
             <input
               type="date"
@@ -1233,7 +1229,7 @@ export function MarketingTab({
               required
               value={form.caption_brief || ''}
               onChange={(e) => setForm((f) => ({ ...f, caption_brief: e.target.value }))}
-              placeholder="Full post caption text (used directly by Meta Graph API) *"
+              placeholder="Post caption text *"
               className="sm:col-span-4 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
@@ -1300,7 +1296,7 @@ export function MarketingTab({
                     className="inline-flex items-center gap-1 px-3 py-1.5 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded cursor-pointer"
                   >
                     <Send className="w-3 h-3" aria-hidden="true" />
-                    {isMeta ? `Publish to ${post.platform}` : 'Send Webhook'}
+                    Publish to {post.platform}
                   </button>
                 )}
                 {canDraft && (
@@ -1633,31 +1629,26 @@ export function TeamTab({
 }
 
 // ============================================================
-// 8. COMPLETE BILINGUAL SETTINGS, AUDIT LOGS & CLEAR DEMO DATA
+// 8. ORGANIZATION SETTINGS & AUDIT LOGS
 // ============================================================
 export function SettingsTab({
   settings,
-  syncDiagnostics,
   auditLogs,
   permissions,
   onAction,
 }: {
   settings: SiteSettings;
-  syncDiagnostics?: SyncDiagnostics;
   auditLogs: AuditLogEntry[];
   permissions: PermissionKey[];
   onAction: ActionHandler;
 }) {
   const [form, setForm] = useState<SiteSettings>(settings);
-  const [clearConfirm, setClearConfirm] = useState('');
-  const [clearCountries, setClearCountries] = useState(false);
 
   useEffect(() => {
     setForm(settings);
   }, [settings]);
 
   const canEditSettings = hasPermission(permissions, 'settings.view_edit');
-  const canClearDemo = hasPermission(permissions, 'settings.clear_demo');
   const canViewAudit = hasPermission(permissions, 'audit.view');
 
   const handleSave = async (e: FormEvent) => {
@@ -1665,23 +1656,8 @@ export function SettingsTab({
     await onAction(
       'save_settings',
       form as unknown as Record<string, unknown>,
-      'Live site branding, contact & metrics saved! Refresh public site to see immediately.'
+      'Settings saved successfully.'
     );
-  };
-
-  const handleClearDemo = async () => {
-    if (clearConfirm.trim().toUpperCase() !== 'CLEAR') return;
-    const ok = await onAction(
-      'clear_demo_data',
-      { includeCountries: clearCountries },
-      clearCountries
-        ? 'All operational data & Countries cleared cleanly.'
-        : 'All operational data cleared. Ready for live operations.'
-    );
-    if (ok) {
-      setClearConfirm('');
-      setClearCountries(false);
-    }
   };
 
   const field = (
@@ -1708,114 +1684,23 @@ export function SettingsTab({
 
   return (
     <div className="space-y-6 text-xs">
-      {/* Live Sync Diagnostics Card */}
-      {syncDiagnostics && (
-        <div
-          className={`bg-white border rounded-lg p-5 space-y-3 ${
-            syncDiagnostics.status === 'connected'
-              ? 'border-[#16A34A]/40'
-              : syncDiagnostics.status === 'local'
-              ? 'border-slate-200'
-              : 'border-amber-300 bg-amber-50/40'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-semibold text-[#0B1F3A]">
-                Google Sheets Backend Status:{' '}
-                <span
-                  className={
-                    syncDiagnostics.status === 'connected'
-                      ? 'text-[#16A34A]'
-                      : syncDiagnostics.status === 'local'
-                      ? 'text-[#1D4ED8]'
-                      : 'text-amber-700'
-                  }
-                >
-                  {syncDiagnostics.status.toUpperCase()}
-                </span>
-              </p>
-              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                {syncDiagnostics.message}
-              </p>
-              {syncDiagnostics.details?.spreadsheetName && (
-                <p className="font-mono text-[11px] text-slate-500 mt-1">
-                  Sheet: {syncDiagnostics.details.spreadsheetName} · Code.gs v
-                  {syncDiagnostics.details.scriptVersion || '2.2'}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                onAction(
-                  'test_sheets_connection',
-                  {},
-                  'Live Google Sheets connection verified!'
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white hover:border-[#0B1F3A] rounded-md font-medium cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-              Test Live Sync
-            </button>
-          </div>
-
-          {(syncDiagnostics.status === 'unauthorized' || syncDiagnostics.status === 'error') && (
-            <div className="bg-white border border-amber-200 rounded-md p-3.5 text-[11px] text-slate-700 space-y-1.5">
-              <p className="font-semibold text-[#0B1F3A]">
-                Quick Fix Checklist (Google Apps Script &rarr; VisaConsultancy_MasterDB):
-              </p>
-              <ol className="list-decimal list-inside space-y-1">
-                <li>
-                  Paste the latest <span className="font-mono">google-apps-script/Code.gs (v2.2)</span>{' '}
-                  into Extensions &rarr; Apps Script and Save.
-                </li>
-                <li>
-                  Open Apps Script &rarr; <span className="font-medium">Project Settings &rarr; Script Properties</span>{' '}
-                  and ensure <span className="font-mono">API_SECRET</span> (or{' '}
-                  <span className="font-mono">APPS_SCRIPT_SECRET</span>) matches your Vercel{' '}
-                  <span className="font-mono">APPS_SCRIPT_SECRET</span> exactly.
-                </li>
-                <li>
-                  Click <span className="font-medium">Deploy &rarr; Manage deployments &rarr; Edit</span>{' '}
-                  &rarr; Version: <span className="font-medium">New version</span> (Execute as: Me,
-                  Access: Anyone) &rarr; Deploy, and confirm your URL ends with{' '}
-                  <span className="font-mono">/exec</span>.
-                </li>
-              </ol>
-            </div>
-          )}
-        </div>
-      )}
-
       {canEditSettings && (
         <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-lg p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <div>
               <h3 className="text-sm font-semibold text-[#0B1F3A]">
-                100% Dynamic Branding, Contact, Social &amp; Hero Metrics
+                Organization Profile &amp; Website Settings
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Every edit saves atomically to Google Sheet Settings (with Plain Text phone lock) &amp;
-                instantly updates the live site.
+                Update organization branding, contact information, social links, and homepage highlights.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onAction('test_webhook', {}, 'Test webhook dispatched.')}
-                className="px-3 py-2 border border-slate-300 rounded-md hover:border-[#0B1F3A] cursor-pointer"
-              >
-                Test Webhook
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
-              >
-                Save All Live Settings
-              </button>
-            </div>
+            <button
+              type="submit"
+              className="px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+            >
+              Save Settings
+            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1831,7 +1716,7 @@ export function SettingsTab({
             {field('set-addr-bn', 'অফিসের ঠিকানা (বাংলা)', 'address_bn')}
             {field('set-hrs', 'Office Hours (English)', 'office_hours')}
             {field('set-hrs-bn', 'অফিস সময় (বাংলা)', 'office_hours_bn')}
-            {field('set-logo', 'Logo Image URL (leave blank for serif wordmark)', 'logo_url')}
+            {field('set-logo', 'Logo Image URL', 'logo_url')}
             {field('set-heroimg', 'Hero Banner Image URL', 'hero_image_url')}
             {field('set-fb', 'Facebook Page URL', 'facebook_url')}
             {field('set-ig', 'Instagram Profile URL', 'instagram_url')}
@@ -1848,25 +1733,23 @@ export function SettingsTab({
           </div>
 
           <div className="pt-4 border-t border-slate-200 space-y-3">
-            <h4 className="font-semibold text-[#0B1F3A]">
-              Homepage 4 Dynamic Metrics (Leave blank to hide)
-            </h4>
+            <h4 className="font-semibold text-[#0B1F3A]">Homepage Key Highlights</h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {field('set-s1v', 'Metric 1 Value', 'stat_1_value', true)}
-              {field('set-s1e', 'Metric 1 Label (EN)', 'stat_1_label_en')}
-              {field('set-s1b', 'Metric 1 Label (BN)', 'stat_1_label_bn')}
+              {field('set-s1v', 'Highlight 1 Value', 'stat_1_value', true)}
+              {field('set-s1e', 'Highlight 1 Label (EN)', 'stat_1_label_en')}
+              {field('set-s1b', 'Highlight 1 Label (BN)', 'stat_1_label_bn')}
 
-              {field('set-s2v', 'Metric 2 Value', 'stat_2_value', true)}
-              {field('set-s2e', 'Metric 2 Label (EN)', 'stat_2_label_en')}
-              {field('set-s2b', 'Metric 2 Label (BN)', 'stat_2_label_bn')}
+              {field('set-s2v', 'Highlight 2 Value', 'stat_2_value', true)}
+              {field('set-s2e', 'Highlight 2 Label (EN)', 'stat_2_label_en')}
+              {field('set-s2b', 'Highlight 2 Label (BN)', 'stat_2_label_bn')}
 
-              {field('set-s3v', 'Metric 3 Value', 'stat_3_value', true)}
-              {field('set-s3e', 'Metric 3 Label (EN)', 'stat_3_label_en')}
-              {field('set-s3b', 'Metric 3 Label (BN)', 'stat_3_label_bn')}
+              {field('set-s3v', 'Highlight 3 Value', 'stat_3_value', true)}
+              {field('set-s3e', 'Highlight 3 Label (EN)', 'stat_3_label_en')}
+              {field('set-s3b', 'Highlight 3 Label (BN)', 'stat_3_label_bn')}
 
-              {field('set-s4v', 'Metric 4 Value', 'stat_4_value', true)}
-              {field('set-s4e', 'Metric 4 Label (EN)', 'stat_4_label_en')}
-              {field('set-s4b', 'Metric 4 Label (BN)', 'stat_4_label_bn')}
+              {field('set-s4v', 'Highlight 4 Value', 'stat_4_value', true)}
+              {field('set-s4e', 'Highlight 4 Label (EN)', 'stat_4_label_en')}
+              {field('set-s4b', 'Highlight 4 Label (BN)', 'stat_4_label_bn')}
             </div>
           </div>
 
@@ -1875,7 +1758,7 @@ export function SettingsTab({
               type="submit"
               className="px-6 py-2.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
             >
-              Save Settings to Live Site
+              Save Settings
             </button>
           </div>
         </form>
@@ -1905,51 +1788,6 @@ export function SettingsTab({
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Clear All Data (Go-Live Fresh Start) */}
-      {canClearDemo && (
-        <div className="bg-white border border-red-200 rounded-lg p-5 space-y-3">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <h3 className="text-sm font-semibold text-red-800">
-                Reset Operational Data (Go-Live Fresh Start)
-              </h3>
-              <p className="text-slate-600 mt-0.5 leading-relaxed">
-                Removes all Leads, Student Files, Payments, Partners, Partner Ledger, Notices,
-                Blogs, Success Stories, Marketing drafts, Attendance, and Audit rows from Google
-                Sheets &amp; local cache. Keeps your Settings and Admin login intact.
-              </p>
-            </div>
-          </div>
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={clearCountries}
-              onChange={(e) => setClearCountries(e.target.checked)}
-              className="rounded border-slate-300"
-            />
-            Also clear all rows in the Countries tab
-          </label>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <input
-              aria-label="Type CLEAR to confirm data reset"
-              value={clearConfirm}
-              onChange={(e) => setClearConfirm(e.target.value)}
-              placeholder='Type "CLEAR" to confirm'
-              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-red-300 rounded-md w-56"
-            />
-            <button
-              type="button"
-              disabled={clearConfirm.trim().toUpperCase() !== 'CLEAR'}
-              onClick={handleClearDemo}
-              className="px-4 py-2 font-medium text-white bg-red-700 hover:bg-red-800 disabled:opacity-40 rounded-md cursor-pointer"
-            >
-              Clear Selected Data
-            </button>
-          </div>
         </div>
       )}
     </div>

@@ -21,15 +21,25 @@ export function PermissionsDrawer({ employee, onClose, onSave }: PermissionsDraw
   const [selected, setSelected] = useState<Set<PermissionKey>>(new Set(initialPerms));
   const [saving, setSaving] = useState(false);
 
+  const visibleCatalog = useMemo(
+    () => PERMISSION_CATALOG.filter((def) => def.key !== 'settings.clear_demo'),
+    []
+  );
+
   const grouped = useMemo(() => {
-    const map = new Map<string, typeof PERMISSION_CATALOG>();
-    for (const def of PERMISSION_CATALOG) {
+    const map = new Map<string, typeof visibleCatalog>();
+    for (const def of visibleCatalog) {
       const list = map.get(def.group) || [];
       list.push(def);
       map.set(def.group, list);
     }
     return Array.from(map.entries());
-  }, []);
+  }, [visibleCatalog]);
+
+  const activeVisibleCount = useMemo(
+    () => visibleCatalog.filter((d) => selected.has(d.key)).length,
+    [visibleCatalog, selected]
+  );
 
   const isSuperAdmin = normalizeRole(employee.role) === 'Super Admin';
 
@@ -86,7 +96,7 @@ export function PermissionsDrawer({ employee, onClose, onSave }: PermissionsDraw
             <p className="text-xs text-slate-500 mt-0.5">
               {employee.role} · {employee.email} ·{' '}
               <span className="font-mono font-medium text-[#0B1F3A]">
-                {selected.size}/{PERMISSION_CATALOG.length} active
+                {activeVisibleCount}/{visibleCatalog.length} active
               </span>
             </p>
           </div>
@@ -103,12 +113,12 @@ export function PermissionsDrawer({ employee, onClose, onSave }: PermissionsDraw
         <div className="px-6 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white text-xs">
           {isSuperAdmin ? (
             <p className="text-[#1D4ED8] font-medium">
-              Super Admin automatically holds all {PERMISSION_CATALOG.length} atomic permissions.
+              Super Admin automatically holds all {visibleCatalog.length} permissions.
             </p>
           ) : (
             <>
               <p className="text-slate-600">
-                Toggle exact action-level access. Enforced live in both UI and server APIs.
+                Toggle exact action-level access for this staff member.
               </p>
               <div className="flex items-center gap-2">
                 <button

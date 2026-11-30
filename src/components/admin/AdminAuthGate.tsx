@@ -21,7 +21,6 @@ interface AdminAuthGateProps {
 export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGateProps) {
   const [checking, setChecking] = useState(true);
   const [needsClaim, setNeedsClaim] = useState(false);
-  const [connected, setConnected] = useState(false);
   const [fullName, setFullName] = useState('Managing Partner');
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
@@ -32,10 +31,9 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
     let active = true;
     fetch('/api/auth')
       .then((r) => r.json())
-      .then((json: { ok?: boolean; needsClaim?: boolean; connected?: boolean }) => {
+      .then((json: { ok?: boolean; needsClaim?: boolean }) => {
         if (!active) return;
         setNeedsClaim(Boolean(json.needsClaim));
-        setConnected(Boolean(json.connected));
         setChecking(false);
       })
       .catch(() => {
@@ -100,19 +98,15 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
               ) : (
                 <Lock className="w-4 h-4 text-[#0B1F3A]" aria-hidden="true" />
               )}
-              <span>
-                {connected
-                  ? 'Google Sheet Connected · Staff Verification'
-                  : 'Preview Mode · Operational Admin Portal'}
-              </span>
+              <span>Staff &amp; Operations Portal</span>
             </div>
             <h1 className="text-2xl font-medium text-[#0B1F3A]">
               {needsClaim ? 'First-Run Admin Setup' : 'Staff & Admin Sign In'}
             </h1>
             <p className="text-xs text-slate-600 leading-relaxed">
               {needsClaim
-                ? 'Set your initial Super Admin email and PIN to unlock the operational dashboard. Your PIN is hashed on the server and locks first-run setup immediately.'
-                : 'Sign in using your registered Staff Email and PIN verified against the server.'}
+                ? 'Set your initial Super Admin email and PIN to unlock the operational dashboard.'
+                : 'Sign in using your registered Staff Email and PIN.'}
             </p>
           </div>
 

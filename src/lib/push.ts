@@ -36,13 +36,14 @@ export async function sendPushBroadcast(
   const activeSubs = subscribers.filter((s) => s.status === 'Active' && s.endpoint && s.p256dh && s.auth);
 
   if (!isVapidConfigured()) {
+    console.warn('[push] Live push skipped: VAPID environment variables are not configured.');
     return {
       configured: false,
       attempted: activeSubs.length,
       sent: 0,
       failed: 0,
       expiredSubIds: [],
-      note: 'VAPID keys not yet configured in environment variables (NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT). Notification logged and ready once keys are added.',
+      note: 'Notification logged; live device delivery is not active yet.',
     };
   }
 

@@ -61,3 +61,45 @@ export function maskApplicantName(fullName: string): string {
 export function normalizeDigits(value: string): string {
   return value.replace(/\D/g, '');
 }
+
+const TECHNICAL_ERROR_PATTERNS = [
+  /apps\s*script/i,
+  /code\.gs/i,
+  /api_secret/i,
+  /script\s*properties/i,
+  /vercel/i,
+  /vapid/i,
+  /meta_page/i,
+  /meta_ig/i,
+  /social_webhook/i,
+  /webhook/i,
+  /ssrf/i,
+  /non-json/i,
+  /returned\s+http\s+\d+/i,
+  /econnrefused|enotfound|etimedout|fetch\s+failed/i,
+  /unauthorized:\s*api_secret/i,
+  /google\s*sheets/i,
+  /spreadsheet/i,
+  /\/exec\b/i,
+];
+
+/**
+ * Ensures internal/developer error messages never leak into the Admin or Public UI.
+ * Genuine user-facing validation errors pass through unchanged; technical errors
+ * return a concise, polite message.
+ */
+export function sanitizeUserFacingError(
+  err: unknown,
+  fallback = 'Unable to save changes right now. Please try again in a moment.'
+): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  if (TECHNICAL_ERROR_PATTERNS.some((rx) => rx.test(trimmed))) {
+    return fallback;
+  }
+  if (trimmed.length > 180) {
+    return fallback;
+  }
+  return trimmed;
+}

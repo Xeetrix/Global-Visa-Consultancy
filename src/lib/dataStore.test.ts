@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildEmptyDb, mergeRemoteCollection, parseSettingsRows } from './dataStore';
+import { sanitizeUserFacingError } from './security';
 
 test('buildEmptyDb contains zero dummy/seed records and zero fake company/contact strings', () => {
   const db = buildEmptyDb();
@@ -63,4 +64,36 @@ test('mergeRemoteCollection maps remote rows cleanly when mapper is provided', (
     label: String(r.name_en).toUpperCase(),
   }));
   assert.deepEqual(merged, [{ slug: 'germany', label: 'GERMANY' }]);
+});
+
+test('sanitizeUserFacingError hides technical backend diagnostics and preserves business validation messages', () => {
+  const fallback = 'Unable to save changes right now. Please try again in a moment.';
+  assert.equal(
+    sanitizeUserFacingError(
+      new Error('Unauthorized: API_SECRET is not set in Apps Script -> Script Properties (Code.gs v2.2)'),
+      fallback
+    ),
+    fallback
+  );
+  assert.equal(
+    sanitizeUserFacingError(
+      new Error('Google Apps Script returned HTTP 500 for "save_settings".'),
+      fallback
+    ),
+    fallback
+  );
+  assert.equal(
+    sanitizeUserFacingError(
+      new Error('META_PAGE_ID is missing in Vercel'),
+      fallback
+    ),
+    fallback
+  );
+  assert.equal(
+    sanitizeUserFacingError(
+      new Error('Cash payments are not permitted. Only bKash or Bank Transfer is accepted.'),
+      fallback
+    ),
+    'Cash payments are not permitted. Only bKash or Bank Transfer is accepted.'
+  );
 });

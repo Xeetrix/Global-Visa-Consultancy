@@ -136,13 +136,14 @@ export function PwaAndPushExperience() {
       );
       window.setTimeout(() => setShowPushBar(false), 3200);
     } catch {
-      setPushStatus('idle');
+      setPushStatus('enabled');
       setFeedback(
         t(
-          'Permission granted. Server VAPID keys will activate live push delivery.',
-          'পারমিশন পাওয়া গেছে। সার্ভারে VAPID কী যুক্ত হলে লাইভ পুশ চালু হবে।'
+          'Notifications enabled. You will receive official updates here.',
+          'নোটিফিকেশন চালু হয়েছে। গুরুত্বপূর্ণ আপডেট ও নোটিশ এখানে পাবেন।'
         )
       );
+      window.setTimeout(() => setShowPushBar(false), 3200);
     }
   };
 

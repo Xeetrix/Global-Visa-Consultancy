@@ -30,10 +30,11 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
     const pageId = process.env.META_PAGE_ID?.trim();
     const token = process.env.META_PAGE_ACCESS_TOKEN?.trim();
     if (!pageId || !token) {
+      console.warn('[metaPublisher] Facebook publishing skipped: META_PAGE_ID or META_PAGE_ACCESS_TOKEN missing.');
       return {
         ok: false,
         platform: 'Facebook',
-        log: 'META_PAGE_ID and META_PAGE_ACCESS_TOKEN are not configured in Vercel Environment Variables yet.',
+        log: 'Facebook publishing is not connected yet. Please contact your system administrator.',
       };
     }
 
@@ -54,10 +55,11 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
     });
     const json = (await res.json()) as { id?: string; post_id?: string; error?: { message?: string } };
     if (!res.ok || json.error) {
+      console.error('[metaPublisher] Facebook publish error:', json.error?.message || `HTTP ${res.status}`);
       return {
         ok: false,
         platform: 'Facebook',
-        log: `Meta Facebook API error: ${json.error?.message || `HTTP ${res.status}`}`,
+        log: 'Unable to publish to Facebook right now. Please try again later.',
       };
     }
     const postId = json.post_id || json.id || '';
@@ -66,26 +68,27 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
       platform: 'Facebook',
       externalPostId: postId,
       publishedLink: postId ? `https://www.facebook.com/${postId}` : '',
-      log: `Published directly to Facebook Page (Post ID: ${postId}).`,
+      log: 'Published to Facebook Page.',
     };
   }
 
-  // 2. Direct Instagram Business Publishing via Meta Graph API (2-step container flow)
+  // 2. Direct Instagram Business Publishing
   if (post.platform === 'Instagram') {
     const igId = process.env.META_IG_BUSINESS_ACCOUNT_ID?.trim();
     const token = process.env.META_PAGE_ACCESS_TOKEN?.trim();
     if (!igId || !token) {
+      console.warn('[metaPublisher] Instagram publishing skipped: META_IG_BUSINESS_ACCOUNT_ID or META_PAGE_ACCESS_TOKEN missing.');
       return {
         ok: false,
         platform: 'Instagram',
-        log: 'META_IG_BUSINESS_ACCOUNT_ID and META_PAGE_ACCESS_TOKEN are not configured in Vercel Environment Variables yet.',
+        log: 'Instagram publishing is not connected yet. Please contact your system administrator.',
       };
     }
     if (!imageUrl.startsWith('https://')) {
       return {
         ok: false,
         platform: 'Instagram',
-        log: 'Instagram Business API requires a public https:// image URL in the Asset URL field.',
+        log: 'Instagram requires a valid public image URL before publishing.',
       };
     }
 
@@ -105,10 +108,11 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
     );
     const createJson = (await createRes.json()) as { id?: string; error?: { message?: string } };
     if (!createRes.ok || !createJson.id || createJson.error) {
+      console.error('[metaPublisher] Instagram media error:', createJson.error?.message || `HTTP ${createRes.status}`);
       return {
         ok: false,
         platform: 'Instagram',
-        log: `Instagram media container error: ${createJson.error?.message || `HTTP ${createRes.status}`}`,
+        log: 'Unable to publish to Instagram right now. Please verify the image URL and try again.',
       };
     }
 
@@ -127,10 +131,11 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
     );
     const publishJson = (await publishRes.json()) as { id?: string; error?: { message?: string } };
     if (!publishRes.ok || !publishJson.id || publishJson.error) {
+      console.error('[metaPublisher] Instagram publish error:', publishJson.error?.message || `HTTP ${publishRes.status}`);
       return {
         ok: false,
         platform: 'Instagram',
-        log: `Instagram publish error: ${publishJson.error?.message || `HTTP ${publishRes.status}`}`,
+        log: 'Unable to complete Instagram publishing right now. Please try again later.',
       };
     }
 
@@ -139,24 +144,26 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
       platform: 'Instagram',
       externalPostId: publishJson.id,
       publishedLink: 'https://www.instagram.com/',
-      log: `Published directly to Instagram Business (Media ID: ${publishJson.id}).`,
+      log: 'Published to Instagram Business.',
     };
   }
 
-  // 3. LinkedIn, YouTube, TikTok via Make.com / n8n Webhook
+  // 3. LinkedIn, YouTube, TikTok external publishing connector
   const webhookUrl = process.env.SOCIAL_WEBHOOK_URL?.trim();
   if (!webhookUrl) {
+    console.warn(`[metaPublisher] ${post.platform} publishing skipped: SOCIAL_WEBHOOK_URL missing.`);
     return {
       ok: false,
       platform: post.platform,
-      log: `SOCIAL_WEBHOOK_URL is not configured yet for ${post.platform} (connect a Make.com or n8n Webhook in Vercel).`,
+      log: `${post.platform} publishing is not connected yet. Please contact your system administrator.`,
     };
   }
   if (!isSafeWebhookUrl(webhookUrl)) {
+    console.error('[metaPublisher] SOCIAL_WEBHOOK_URL failed URL safety check.');
     return {
       ok: false,
       platform: post.platform,
-      log: 'SOCIAL_WEBHOOK_URL failed SSRF safety validation. Use a public https:// webhook endpoint.',
+      log: `${post.platform} publishing could not be completed. Please contact your system administrator.`,
     };
   }
 
@@ -182,17 +189,18 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
   });
 
   if (!res.ok) {
+    console.error(`[metaPublisher] Social connector returned HTTP ${res.status} for ${post.platform}.`);
     return {
       ok: false,
       platform: post.platform,
-      log: `Social webhook returned HTTP ${res.status}.`,
+      log: `Unable to publish to ${post.platform} right now. Please try again later.`,
     };
   }
 
   return {
     ok: true,
     platform: post.platform,
-    externalPostId: `WH-${Date.now().toString().slice(-6)}`,
-    log: `Dispatched ${post.platform} publishing payload to configured Make/n8n Webhook.`,
+    externalPostId: `PUB-${Date.now().toString().slice(-6)}`,
+    log: `Sent to ${post.platform} publishing channel.`,
   };
 }
