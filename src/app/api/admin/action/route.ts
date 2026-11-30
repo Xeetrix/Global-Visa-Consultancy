@@ -1,5 +1,5 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { extractBearerSession, hashPin } from '@/lib/auth';
 import {
   attachStudentDocument,
@@ -78,6 +78,24 @@ function revalidatePublicSite(extraPaths: string[] = []) {
   }
 }
 
+function queueAuditLog(entry: {
+  actor_email: string;
+  actor_name: string;
+  action: string;
+  target: string;
+  summary: string;
+}) {
+  try {
+    after(() =>
+      recordAuditLog(entry).catch((e) => {
+        console.warn('[api/admin/action] Background audit log skipped:', e);
+      })
+    );
+  } catch {
+    void recordAuditLog(entry).catch(() => {});
+  }
+}
+
 export async function POST(request: Request) {
   const session = extractBearerSession(request);
   if (!session) {
@@ -89,9 +107,17 @@ export async function POST(request: Request) {
     const action = body.action || '';
     const payload = body.payload || {};
 
-    // Resolve freshest permissions on server before executing any action
-    const employees = await getAllEmployeesForAuth();
-    const matchedEmp = employees.find((e) => e.email.toLowerCase() === session.email.toLowerCase());
+    // Resolve freshest permissions on server before executing any action.
+    // Super Admin always holds all permissions — skip extra Employees fetch unless needed by action.
+    const needsEmployeesList =
+      session.role !== 'Super Admin' ||
+      action === 'upsert_employee' ||
+      action === 'update_employee_permissions';
+    const employees = needsEmployeesList ? await getAllEmployeesForAuth() : [];
+    const matchedEmp =
+      session.role === 'Super Admin'
+        ? undefined
+        : employees.find((e) => e.email.toLowerCase() === session.email.toLowerCase());
     if (matchedEmp && matchedEmp.status === 'Inactive') {
       return NextResponse.json({ ok: false, error: 'Your staff account is inactive.' }, { status: 403 });
     }
@@ -136,7 +162,7 @@ export async function POST(request: Request) {
           assigned_to: String(payload.assigned_to || session.email),
           notes: String(payload.notes || ''),
         });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -151,7 +177,7 @@ export async function POST(request: Request) {
         if (!updated) {
           return NextResponse.json({ ok: false, error: 'Lead not found.' }, { status: 404 });
         }
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -187,7 +213,7 @@ export async function POST(request: Request) {
       case 'delete_lead': {
         const leadId = String(payload.lead_id || '');
         await deleteLeadRecord(leadId);
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -206,7 +232,7 @@ export async function POST(request: Request) {
             target_country: string;
           }
         );
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -241,7 +267,7 @@ export async function POST(request: Request) {
       case 'delete_student': {
         const studentId = String(payload.student_id || '');
         await deleteStudentRecord(studentId);
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -304,7 +330,7 @@ export async function POST(request: Request) {
           ...p,
           portal_or_doc_url: sanitizeExternalUrl(p.portal_or_doc_url || ''),
         });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -337,7 +363,7 @@ export async function POST(request: Request) {
           verified_by: session.fullName,
           notes: String(payload.notes || ''),
         });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -366,7 +392,7 @@ export async function POST(request: Request) {
           verified_by: session.fullName,
           notes: String(payload.notes || ''),
         });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -399,7 +425,7 @@ export async function POST(request: Request) {
         };
         const saved = await saveSiteSettings(clean);
         revalidatePublicSite(['/apply', '/track', '/notices', '/blog', '/llms.txt']);
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -497,7 +523,7 @@ export async function POST(request: Request) {
             : existing?.permissions || resolvePermissionsForEmployee({ role }),
           doc_folder_url: sanitizeExternalUrl(rawEmp.doc_folder_url) || 'https://drive.google.com',
         });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -523,7 +549,7 @@ export async function POST(request: Request) {
           ...existing,
           permissions: nextPerms,
         });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -633,7 +659,7 @@ export async function POST(request: Request) {
           return NextResponse.json({ ok: false, error: 'Push title and message body are required.' }, { status: 400 });
         }
         const pushResult = await triggerPushBroadcast({ title, body: msgBody, url });
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
@@ -665,7 +691,7 @@ export async function POST(request: Request) {
         const includeCountries = Boolean(payload.includeCountries);
         const cleared = await clearDemoData({ includeCountries });
         revalidatePublicSite(['/notices', '/blog', '/llms.txt']);
-        await recordAuditLog({
+        queueAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,

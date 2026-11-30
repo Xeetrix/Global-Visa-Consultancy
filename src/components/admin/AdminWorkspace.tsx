@@ -91,6 +91,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
   const [bundle, setBundle] = useState<AdminBundle | null>(null);
   const [meta, setMeta] = useState<AdminMetaInfo | undefined>(undefined);
   const [loading, setLoading] = useState(false);
+  const [savingAction, setSavingAction] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTabId>('dashboard');
   const [financeInitialSub, setFinanceInitialSub] = useState<'student' | 'partner'>('student');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -254,7 +255,8 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
     payload: Record<string, unknown>,
     successMsg: string
   ): Promise<boolean> => {
-    if (!token) return false;
+    if (!token || savingAction) return false;
+    setSavingAction(true);
     try {
       const res = await fetch('/api/admin/action', {
         method: 'POST',
@@ -264,9 +266,15 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         },
         body: JSON.stringify({ action, payload }),
       });
+      if (res.status === 401) {
+        setToken(null);
+        setUser(null);
+        setBundle(null);
+        return false;
+      }
       const json = (await res.json()) as { ok: boolean; error?: string; data?: unknown };
       if (!json.ok) {
-        showToast('err', json.error || 'Action failed.');
+        showToast('err', json.error || 'Unable to save changes right now. Please try again.');
         return false;
       }
       showToast('ok', successMsg);
@@ -280,8 +288,10 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
       await fetchBundle(token);
       return true;
     } catch {
-      showToast('err', 'Network error while saving changes.');
+      showToast('err', 'Unable to save changes right now. Please try again in a moment.');
       return false;
+    } finally {
+      setSavingAction(false);
     }
   };
 
@@ -507,7 +517,17 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           </div>
         </header>
 
-        {toast && (
+        {savingAction && (
+          <div
+            role="status"
+            className="no-print mx-6 mt-4 px-4 py-2.5 rounded-md border border-blue-200 bg-blue-50/70 text-[#1D4ED8] text-xs font-medium flex items-center gap-2"
+          >
+            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+            <span>Saving changes...</span>
+          </div>
+        )}
+
+        {toast && !savingAction && (
           <div
             role="status"
             className={`no-print mx-6 mt-4 px-4 py-3 rounded-md border text-xs font-medium flex items-center justify-between gap-3 ${

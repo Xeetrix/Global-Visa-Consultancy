@@ -4,7 +4,7 @@ import path from 'path';
 import { EMPTY_SETTINGS } from './seedData';
 import { normalizeRole, resolvePermissionsForEmployee } from './permissions';
 import { validatePartnerSettlementPayment } from './finance';
-import { sendPushBroadcast, type PushBroadcastResult } from './push';
+import { isVapidConfigured, sendPushBroadcast, type PushBroadcastResult } from './push';
 import { isAllowedPaymentMethod, isSafeWebhookUrl, maskApplicantName, normalizeDigits } from './security';
 import type {
   AttendanceLog,
@@ -400,6 +400,7 @@ async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T |
     }),
     redirect: 'follow',
     cache: 'no-store',
+    signal: AbortSignal.timeout(25000),
   });
   const text = await res.text();
   if (!res.ok) {
@@ -857,8 +858,12 @@ export async function updateLeadRecord(updated: Partial<Lead> & { lead_id: strin
   const db = loadLocalDb();
   let existing = db.leads.find((l) => l.lead_id === updated.lead_id);
   if (!existing && isAppsScriptConnected()) {
-    const bundle = await getAdminBundle();
-    existing = bundle.leads.find((l) => l.lead_id === updated.lead_id);
+    const remoteLeads = await callAppsScriptGet<Array<Record<string, unknown>>>('Leads', undefined, {
+      noStore: true,
+    });
+    if (Array.isArray(remoteLeads)) {
+      existing = remoteLeads.map(normalizeLead).find((l) => l.lead_id === updated.lead_id);
+    }
   }
   if (!existing) return null;
 
@@ -911,8 +916,14 @@ export async function upsertStudentRecord(
   const now = new Date().toISOString();
   let existing = input.student_id ? db.students.find((s) => s.student_id === input.student_id) : undefined;
   if (!existing && input.student_id && isAppsScriptConnected()) {
-    const bundle = await getAdminBundle();
-    existing = bundle.students.find((s) => s.student_id === input.student_id);
+    const remoteStudents = await callAppsScriptGet<Array<Record<string, unknown>>>(
+      'Students',
+      undefined,
+      { noStore: true }
+    );
+    if (Array.isArray(remoteStudents)) {
+      existing = remoteStudents.map(normalizeStudent).find((s) => s.student_id === input.student_id);
+    }
   }
   const prevStage = existing ? existing.current_stage : null;
 
@@ -1075,7 +1086,10 @@ export async function upsertPartnerRecord(
       : 'PRT-UNI';
 
   const record: Partner = {
-    partner_id: existing?.partner_id || `${prefix}-${Math.floor(100 + Math.random() * 900)}`,
+    partner_id:
+      input.partner_id?.trim() ||
+      existing?.partner_id ||
+      `${prefix}-${Math.floor(100 + Math.random() * 900)}`,
     partner_type: input.partner_type,
     organization_name: input.organization_name.trim(),
     contact_person: (input.contact_person ?? existing?.contact_person ?? '').trim(),
@@ -1251,20 +1265,7 @@ export async function deletePaymentRecord(receiptNo: string): Promise<boolean> {
 
 export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<SiteSettings> {
   const db = loadLocalDb();
-  // On serverless Vercel, merge against live remote settings first if connected
-  let currentSettings = db.settings;
-  if (isAppsScriptConnected()) {
-    const remoteRows = await callAppsScriptGet<Array<Record<string, unknown>>>(
-      'Settings',
-      undefined,
-      { noStore: true }
-    );
-    if (Array.isArray(remoteRows)) {
-      currentSettings = parseSettingsRows(remoteRows);
-    }
-  }
-
-  const nextSettings: SiteSettings = { ...currentSettings, ...partial };
+  const nextSettings: SiteSettings = { ...db.settings, ...partial };
   if (partial.phone !== undefined && partial.phone_bn === undefined) {
     nextSettings.phone_bn = partial.phone;
   }
@@ -1301,19 +1302,27 @@ export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<
     'footer_disclaimer',
   ];
 
+  const partialRecord = partial as Record<string, unknown>;
   const record = nextSettings as unknown as Record<string, string>;
-  const rows = baseKeys.map((key) => {
-    const bnField = `${key}_bn`;
-    const hasBnField = bnField in record;
-    return {
-      key,
-      value: record[key] ?? '',
-      value_bn: hasBnField ? record[bnField] ?? '' : record[key] ?? '',
-      category: key.startsWith('stat_') ? 'metrics' : key.includes('url') ? 'social' : 'general',
-    };
-  });
+  const rows = baseKeys
+    .filter((key) => {
+      const bnField = `${key}_bn`;
+      return partialRecord[key] !== undefined || partialRecord[bnField] !== undefined;
+    })
+    .map((key) => {
+      const bnField = `${key}_bn`;
+      const hasBnField = bnField in record;
+      return {
+        key,
+        value: record[key] ?? '',
+        value_bn: hasBnField ? record[bnField] ?? '' : record[key] ?? '',
+        category: key.startsWith('stat_') ? 'metrics' : key.includes('url') ? 'social' : 'general',
+      };
+    });
 
-  await callAppsScriptPost('save_settings', rows);
+  if (rows.length > 0) {
+    await callAppsScriptPost('save_settings', rows);
+  }
   db.settings = nextSettings;
   persistLocalDb(db);
   return nextSettings;
@@ -1461,6 +1470,7 @@ export async function upsertEmployeeRecord(emp: Employee): Promise<Employee> {
   if (idx >= 0) db.employees[idx] = entry;
   else db.employees.push(entry);
   persistLocalDb(db);
+  employeesCache = null;
   return entry;
 }
 
@@ -1473,6 +1483,7 @@ export async function deleteEmployeeRecord(employeeId: string): Promise<boolean>
   });
   db.employees = db.employees.filter((e) => e.employee_id !== employeeId);
   persistLocalDb(db);
+  employeesCache = null;
   return true;
 }
 
@@ -1612,12 +1623,27 @@ export async function triggerPushBroadcast(payload: {
   url: string;
   tag?: string;
 }): Promise<PushBroadcastResult> {
-  const bundle = await getAdminBundle();
-  const result = await sendPushBroadcast(bundle.pushSubscribers, payload);
+  if (!isVapidConfigured()) {
+    return sendPushBroadcast([], payload);
+  }
+
+  const db = loadLocalDb();
+  let subscribers = db.pushSubscribers;
+  if (isAppsScriptConnected()) {
+    const remoteSubs = await callAppsScriptGet<Array<Record<string, unknown>>>(
+      'PushSubscribers',
+      undefined,
+      { noStore: true }
+    );
+    if (Array.isArray(remoteSubs)) {
+      subscribers = remoteSubs as unknown as PushSubscriptionRecord[];
+    }
+  }
+
+  const result = await sendPushBroadcast(subscribers, payload);
 
   // Mark expired endpoints cleanly
   if (result.expiredSubIds.length > 0) {
-    const db = loadLocalDb();
     db.pushSubscribers = db.pushSubscribers.map((s) =>
       result.expiredSubIds.includes(s.sub_id) ? { ...s, status: 'Expired' } : s
     );
@@ -1676,7 +1702,24 @@ export async function clearDemoData(options?: {
   return { cleared };
 }
 
+let employeesCache: { rows: Employee[]; expiresAt: number } | null = null;
+
 export async function getAllEmployeesForAuth(): Promise<Employee[]> {
-  const bundle = await getAdminBundle();
-  return bundle.employees;
+  if (employeesCache && Date.now() < employeesCache.expiresAt) {
+    return employeesCache.rows;
+  }
+  const db = loadLocalDb();
+  if (isAppsScriptConnected()) {
+    const remoteEmps = await callAppsScriptGet<Array<Record<string, unknown>>>(
+      'Employees',
+      undefined,
+      { noStore: true }
+    );
+    if (Array.isArray(remoteEmps)) {
+      const normalized = remoteEmps.map(normalizeEmployee);
+      employeesCache = { rows: normalized, expiresAt: Date.now() + 20_000 };
+      return normalized;
+    }
+  }
+  return db.employees;
 }
