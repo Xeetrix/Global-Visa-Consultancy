@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { CountryDetailClient } from '@/components/CountryDetailClient';
 import { getPublicBundle } from '@/lib/dataStore';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,

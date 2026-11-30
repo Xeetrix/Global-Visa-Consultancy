@@ -1,56 +1,63 @@
-# ধাপ ১: Google Sheet, Google Drive, Apps Script ও Vercel সেটআপ গাইড (বাংলা)
+# গাইড: বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড, Web Push, Meta API ও Vercel চূড়ান্ত চেকলিস্ট (বাংলায়)
 
-এই গাইডটি অনুসরণ করে মাত্র ১০ মিনিটেই আপনার লাইভ ব্যাকএন্ড (Google Sheet + Google Drive + Apps Script) এবং Vercel হোস্টিং চালু করতে পারবেন।
-
----
-
-## ১. Google Sheet ও Google Apps Script সেটআপ (ওয়ান-ক্লিক)
-
-1. আপনার Google Drive-এ একটি নতুন **Google Sheet** তৈরি করুন (যেমন নাম দিন: `VisaConsultancy_MasterDB`)।
-2. উপরের মেনু থেকে **Extensions → Apps Script** ওপেন করুন।
-3. ডিফল্ট কোড মুছে ফেলে এই রিপোজিটরির `google-apps-script/Code.gs` ফাইলটির সম্পূর্ণ কোড কপি করে পেস্ট করুন এবং **Save** করুন।
-4. উপরের ফাংশন ড্রপডাউন থেকে **`setupDatabaseTabs`** সিলেক্ট করে **Run** বাটনে ক্লিক করুন (প্রথমবার Google পারমিশন চাইলে Allow দিন)। এতে ১০টি ট্যাব (`Settings`, `Countries`, `Leads`, `Students`, `Payments`, `Notices`, `Blogs`, `Employees`, `Attendance`, `Marketing`) ও সব কলাম হেডার স্বয়ংক্রিয়ভাবে তৈরি হয়ে যাবে।
-5. এরপর ফাংশন ড্রপডাউন থেকে **`setupDriveFolders`** সিলেক্ট করে **Run** করুন। এতে আপনার Google Drive-এ `VisaConsultancy_Drive` ফোল্ডারের ভেতর ৫টি ফোল্ডার (`Logos & Branding`, `Students`, `Marketing`, `Notices & Circulars`, `Employee Docs`) তৈরি হয়ে তাদের Folder ID স্বয়ংক্রিয়ভাবে Script Properties-এ সেভ হয়ে যাবে।
+আপনার `VisaConsultancy_MasterDB` Google Sheet এবং Vercel যেহেতু ইতিমধ্যেই যুক্ত আছে, তাই কোনো ডেটা না মুছেই সিস্টেমটি v2.0-এ আপগ্রেড করার সহজ ধাপ নিচে দেওয়া হলো।
 
 ---
 
-## ২. Script Properties কনফিগারেশন
+## ধাপ ১: আপনার বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড করা (২ মিনিট — কোনো ডেটা হারাবে না!)
 
-Apps Script-এর বাম সাইডবার থেকে **Project Settings (⚙️) → Script Properties → Add script property**-এ নিচের কী-গুলো যোগ করুন:
-
-- `API_SECRET`: একটি শক্তিশালী গোপন পাসওয়ার্ড (যেমন ৩২ ক্যারেক্টারের র‍্যান্ডম স্ট্রিং)
-- `ADMIN_ALERT_EMAIL`: যে ইমেইলে নতুন লিড ও সকালের Attendance Alert আসবে
-- `WEBHOOK_URL` *(ঐচ্ছিক)*: Make.com / n8n / WhatsApp Cloud API ওয়েবহুক URL (না দিলেও ফ্রি ইমেইল অ্যালার্ট কাজ করবে)
-
----
-
-## ৩. Apps Script ওয়েব অ্যাপ হিসেবে ডিপ্লয়
-
-1. উপরে ডানদিকে **Deploy → New deployment** ক্লিক করুন।
-2. Type সিলেক্ট করুন **Web app**।
-3. **Execute as:** `Me`
-4. **Who has access:** `Anyone` *(চিন্তা নেই, `API_SECRET` ছাড়া কোনো রিকোয়েস্ট গ্রহণ হবে না)*।
-5. **Deploy** ক্লিক করে প্রাপ্ত **Web app URL** কপি করুন।
+1. আপনার বিদ্যমান **`VisaConsultancy_MasterDB`** Google Sheet-এ যান → **Extensions → Apps Script** খুলুন।
+2. এই প্রজেক্টের নতুন **`google-apps-script/Code.gs`** ফাইলটির পুরো কোড কপি করে Apps Script এডিটরে রিপ্লেস করে **Save (Ctrl+S)** করুন।
+3. উপরের ফাংশন ড্রপডাউন থেকে **`upgradeDatabaseSchema`** সিলেক্ট করে **Run** বাটনে ক্লিক করুন।
+   - এটি আপনার পুরোনো কোনো ডেটা না মুছেই নিরাপদে ৫টি নতুন ট্যাব (`Partners`, `PartnerLedger`, `SuccessStories`, `PushSubscribers`, `AuditLogs`) এবং প্রয়োজনীয় নতুন কলামগুলো যোগ করবে।
+   - সাথে `+880...` ফোন নম্বর যেন ফর্মুলা হয়ে ভেঙে না যায় সেজন্য Plain Text (`@`) ফরম্যাট অটো-সেট করে দেবে।
+4. **খুবই জরুরি — New Version ডিপ্লয় করুন (URL বদলাবেন না!):**
+   - Apps Script-এর ডানদিকে উপরে **Deploy → Manage deployments** ক্লিক করুন।
+   - বর্তমান Web App-এর পাশে **Edit (পেন্সিল আইকন)** ক্লিক করুন।
+   - **Version** ড্রপডাউন থেকে **`New version`** সিলেক্ট করে **Deploy** বাটনে ক্লিক করুন।
+   - *(এতে আপনার পুরোনো `APPS_SCRIPT_URL` একই থাকবে—Vercel-এ নতুন URL বসাতে হবে না!)*
 
 ---
 
-## ৪. সকালের Employee Attendance Alert (Time-Driven Trigger)
+## ধাপ ২: ভিজিটর ও অ্যাপ ইউজারদের জন্য Push Notification (VAPID Keys — ফ্রি)
 
-1. Apps Script-এর বাম সাইডবার থেকে **Triggers (⏰) → Add Trigger** ক্লিক করুন।
-2. Function: **`sendMorningAttendanceAlert`**
-3. Event source: **Time-driven** → **Day timer** → **10am to 11am**।
-4. Save করুন। প্রতিদিন নির্ধারিত সময়ের মধ্যে কোনো অ্যাক্টিভ কর্মী Attendance না দিলে স্বয়ংক্রিয়ভাবে এডমিন ইমেইল ও ওয়েবহুকে অ্যালার্ট চলে যাবে।
+নতুন কোনো নোটিশ বা ব্লগ পাবলিশ করলেই যেন সবার মোবাইল ও ব্রাউজারে সাথে সাথে নোটিফিকেশন যায়:
+
+1. আপনার কম্পিউটারের টার্মিনালে (অথবা যেকোনো Node.js পরিবেশে) নিচের কমান্ডটি রান করুন:
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+2. এটি আপনাকে একটি **Public Key** এবং একটি **Private Key** দেবে।
+3. Vercel → **Project Settings → Environment Variables**-এ নিচের ৩টি ভেরিয়েবল যোগ করুন:
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = *(আপনার পাওয়া Public Key)*
+   - `VAPID_PRIVATE_KEY` = *(আপনার পাওয়া Private Key — গোপন রাখবেন)*
+   - `VAPID_SUBJECT` = `mailto:info@yourdomain.com` *(আপনার অফিশিয়াল ইমেইল)*
 
 ---
 
-## ৫. Vercel-এ Environment Variables বসানো
+## ধাপ ৩: সরাসরি Facebook Page ও Instagram-এ পোস্ট পাবলিশ (Meta Graph API)
 
-GitHub-এ কোড পুশ করে Vercel-এ ইম্পোর্ট করার পর **Project Settings → Environment Variables**-এ বসান:
+1. আপনার Instagram অ্যাকাউন্টটিকে **Business Account**-এ সুইচ করে আপনার অফিশিয়াল **Facebook Page**-এর সাথে লিংক করুন।
+2. [developers.facebook.com](https://developers.facebook.com)-এ একটি **Business** অ্যাপ তৈরি করুন।
+3. **Meta Business Settings → Users → System Users**-এ একটি Admin System User বানিয়ে আপনার Facebook Page, Instagram Account এবং অ্যাপ অ্যাসাইন করুন।
+4. **Generate New Token**-এ নিচের পারমিশনগুলো টিক দিয়ে স্থায়ী টোকেন তৈরি করুন:
+   - `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`
+5. Vercel Environment Variables-এ যোগ করুন:
+   - `META_PAGE_ID`
+   - `META_IG_BUSINESS_ACCOUNT_ID`
+   - `META_PAGE_ACCESS_TOKEN`
 
-- `APPS_SCRIPT_URL` = আপনার Apps Script Web App URL
-- `APPS_SCRIPT_SECRET` = Apps Script-এর `API_SECRET`-এর সাথে হুবহু একই ভ্যালু
-- `ADMIN_BOOTSTRAP_EMAIL` = আপনার প্রধান অ্যাডমিন ইমেইল
-- `ADMIN_BOOTSTRAP_PIN` = আপনার প্রধান অ্যাডমিন PIN (কমপক্ষে ৪–৮ ডিজিট)
-- `AUTOMATION_WEBHOOK_URL` = *(ঐচ্ছিক)* Make.com / n8n Webhook URL
-- `REVALIDATE_SECRET` = কন্টেন্ট আপডেটে তাৎক্ষণিক ISR ক্যাশ রিফ্রেশের গোপন কী
-- `NEXT_PUBLIC_SITE_URL` = আপনার ডোমেইন URL (যেমন `https://yourdomain.com`)
+---
+
+## ধাপ ৪: LinkedIn / YouTube / WhatsApp ওয়েবহুক (ঐচ্ছিক)
+
+- Make.com বা n8n-এ ফ্রি Webhook তৈরি করে Vercel-এ `SOCIAL_WEBHOOK_URL` ও `AUTOMATION_WEBHOOK_URL` হিসেবে বসাতে পারবেন।
+
+---
+
+## ধাপ ৫: Vercel রি-ডিপ্লয় ও লাইভ চেক
+
+1. Vercel-এ নতুন এনভায়রনমেন্ট ভেরিয়েবলগুলো যোগ করে **Redeploy** দিন।
+2. এডমিন প্যানেলে লগইন করে **`Settings & Branding`** থেকে আপনার আসল ফোন নম্বর (EN ও বাংলা), হোয়াটসঅ্যাপ ও ঠিকানা সেভ করে সাথে সাথে মূল ওয়েবসাইট রিফ্রেশ করে লাইভ আপডেট দেখুন।
+3. লাইভ বিজনেস শুরু করার সময় **`Settings → Clear Demo Data`** দিয়ে সব টেস্ট ডেটা এক ক্লিকে মুছে ফেলুন।
+4. **`Team & Access`** থেকে স্টাফদের যোগ করে ৪৯+ ক্ষুদ্র অ্যাকশন-ভিত্তিক পারমিশন চেকবক্স সেট করুন।

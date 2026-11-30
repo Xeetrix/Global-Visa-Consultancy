@@ -4,10 +4,13 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 
+import type { PermissionKey } from '@/lib/types';
+
 export interface AdminUser {
   email: string;
   fullName: string;
   role: string;
+  permissions: PermissionKey[];
 }
 
 interface AdminAuthGateProps {

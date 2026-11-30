@@ -17,12 +17,86 @@ export type CrmStage = (typeof CRM_STAGES)[number];
 
 export type PaymentMethod = 'bKash' | 'Bank Transfer';
 
+export type EmployeeRole =
+  | 'Super Admin'
+  | 'Senior Counsellor'
+  | 'Junior Counsellor'
+  | 'Document & File Officer'
+  | 'Partner Manager'
+  | 'Accounts Officer'
+  | 'Marketing & Social';
+
+export const PERMISSION_KEYS = [
+  // 1. Dashboard & Reports
+  'dashboard.view',
+  'reports.export_csv',
+  'audit.view',
+  // 2. CRM (Leads) — Ultra-Granular
+  'crm.view_own',
+  'crm.view_all',
+  'crm.create',
+  'crm.edit_details',
+  'crm.update_notes',
+  'crm.change_stage',
+  'crm.assign_staff',
+  'crm.convert_student',
+  'crm.delete',
+  // 3. Student Files & Documents — Ultra-Granular
+  'students.view_own',
+  'students.view_all',
+  'students.create',
+  'students.edit_profile',
+  'students.update_stage',
+  'students.checklist_edit',
+  'students.docs_view',
+  'students.docs_upload',
+  'students.docs_edit_delete',
+  'students.delete',
+  // 4. Partners Hub (B2B, Service Partner, University)
+  'partners.view',
+  'partners.create',
+  'partners.edit',
+  'partners.edit_rates',
+  'partners.delete',
+  // 5. Finance & Partner Ledger
+  'finance.view_summary',
+  'finance.student_payments_view',
+  'finance.student_payment_create',
+  'finance.student_payment_edit',
+  'finance.receipt_print',
+  'finance.partner_ledger_view',
+  'finance.partner_ledger_settle',
+  'finance.delete_entry',
+  // 6. Website CMS
+  'cms.countries_manage',
+  'cms.notices_manage',
+  'cms.blogs_manage',
+  'cms.stories_manage',
+  // 7. Marketing, Social & Push Notifications
+  'marketing.view',
+  'marketing.draft',
+  'marketing.publish_meta',
+  'marketing.trigger_webhook',
+  'marketing.push_broadcast',
+  // 8. Team, Attendance & Settings
+  'attendance.self_checkin',
+  'attendance.view_all',
+  'team.view',
+  'team.manage_staff',
+  'team.manage_permissions',
+  'settings.view_edit',
+  'settings.clear_demo',
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+
 export interface SiteSettings {
   company_name: string;
   company_name_bn: string;
   tagline: string;
   tagline_bn: string;
   logo_url: string;
+  hero_image_url: string;
   phone: string;
   phone_bn: string;
   whatsapp_number: string;
@@ -32,12 +106,25 @@ export interface SiteSettings {
   office_hours: string;
   office_hours_bn: string;
   facebook_url: string;
+  instagram_url: string;
   youtube_url: string;
   linkedin_url: string;
   hero_title: string;
   hero_title_bn: string;
   hero_subtitle: string;
   hero_subtitle_bn: string;
+  stat_1_value: string;
+  stat_1_label_en: string;
+  stat_1_label_bn: string;
+  stat_2_value: string;
+  stat_2_label_en: string;
+  stat_2_label_bn: string;
+  stat_3_value: string;
+  stat_3_label_en: string;
+  stat_3_label_bn: string;
+  stat_4_value: string;
+  stat_4_label_en: string;
+  stat_4_label_bn: string;
   whatsapp_menu_intro: string;
   whatsapp_menu_intro_bn: string;
   footer_disclaimer: string;
@@ -70,6 +157,19 @@ export interface CountryProgram {
   updated_at: string;
 }
 
+export interface ClientNoteEntry {
+  note_id: string;
+  author: string;
+  text: string;
+  created_at: string;
+}
+
+export interface ChecklistItem {
+  item_id: string;
+  label: string;
+  status: 'Pending' | 'Submitted' | 'Verified';
+}
+
 export interface Lead {
   lead_id: string;
   created_at: string;
@@ -85,6 +185,10 @@ export interface Lead {
   assigned_to: string;
   next_followup_date: string;
   notes: string;
+  notes_log?: ClientNoteEntry[];
+  partner_id?: string;
+  partner_name?: string;
+  contract_fee_bdt?: number;
   updated_at: string;
 }
 
@@ -112,9 +216,61 @@ export interface StudentFile {
   drive_folder_id: string;
   drive_folder_url: string;
   documents: StudentDocument[];
+  checklist?: ChecklistItem[];
+  notes_log?: ClientNoteEntry[];
+  partner_id?: string;
+  partner_name?: string;
+  service_partner_id?: string;
+  university_partner_id?: string;
+  contract_fee_bdt?: number;
   counselor_email: string;
   created_at: string;
   updated_at: string;
+}
+
+export type PartnerCategory = 'B2B Agent' | 'Service Partner' | 'University';
+
+export type PartnerBusinessModel =
+  | 'Commission Payable'
+  | 'B2B Fixed Charge'
+  | 'Service Fee'
+  | 'University Commission';
+
+export interface Partner {
+  partner_id: string;
+  partner_type: PartnerCategory;
+  organization_name: string;
+  contact_person: string;
+  phone: string;
+  email: string;
+  country_focus: string;
+  service_scope: string;
+  business_model: PartnerBusinessModel;
+  rate_or_commission: string;
+  payout_account: string;
+  portal_or_doc_url: string;
+  status: 'Active' | 'Paused';
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PartnerLedgerEntry {
+  entry_id: string;
+  entry_date: string;
+  partner_id: string;
+  partner_name: string;
+  partner_type: PartnerCategory;
+  linked_client_id: string;
+  linked_client_name: string;
+  direction: 'Receivable from B2B' | 'Payable Commission' | 'Service Fee Payable';
+  amount_bdt: number;
+  payment_method: PaymentMethod | 'Pending';
+  transaction_id: string;
+  status: 'Settled' | 'Pending';
+  verified_by: string;
+  notes: string;
+  created_at: string;
 }
 
 export interface PaymentRecord {
@@ -176,9 +332,10 @@ export interface Employee {
   full_name: string;
   email: string;
   phone: string;
-  role: 'Super Admin' | 'Senior Counsellor' | 'Accounts' | 'Marketing' | 'File Processor';
+  role: EmployeeRole;
   pin_hash: string;
   department: string;
+  permissions?: PermissionKey[];
   assigned_tasks: EmployeeTask[];
   doc_folder_url: string;
   status: 'Active' | 'Inactive';
@@ -200,14 +357,16 @@ export interface AttendanceLog {
 export interface MarketingPost {
   post_id: string;
   scheduled_date: string;
-  platform: 'Facebook' | 'YouTube' | 'Instagram' | 'TikTok' | 'LinkedIn';
+  platform: 'Facebook' | 'Instagram' | 'YouTube' | 'TikTok' | 'LinkedIn';
   country_focus: string;
   title: string;
   caption_brief: string;
   asset_drive_url: string;
   assigned_to: string;
-  status: 'Planned' | 'In Design' | 'Scheduled' | 'Published';
+  status: 'Planned' | 'In Design' | 'Scheduled' | 'Published' | 'Failed';
   published_link: string;
+  external_post_id?: string;
+  publish_log?: string;
 }
 
 export interface SuccessStory {
@@ -221,11 +380,39 @@ export interface SuccessStory {
   quote_en: string;
   quote_bn: string;
   grant_month: string;
+  status?: 'Published' | 'Draft';
+}
+
+export interface PushSubscriptionRecord {
+  sub_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  lang: Language;
+  device_type: string;
+  status: 'Active' | 'Expired';
+  created_at: string;
+}
+
+export interface AuditLogEntry {
+  audit_id: string;
+  actor_email: string;
+  actor_name: string;
+  action: string;
+  target: string;
+  summary: string;
+  created_at: string;
 }
 
 export interface AutomationLog {
   id: string;
-  event: 'lead.created' | 'visa.approved' | 'attendance.missing' | 'webhook.test';
+  event:
+    | 'lead.created'
+    | 'visa.approved'
+    | 'attendance.missing'
+    | 'webhook.test'
+    | 'push.broadcast'
+    | 'social.published';
   channel: string;
   recipient: string;
   summary: string;

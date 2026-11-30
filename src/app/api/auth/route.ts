@@ -8,17 +8,22 @@ import {
   verifyPin,
 } from '@/lib/auth';
 import { getAllEmployeesForAuth, isAppsScriptConnected, upsertEmployeeRecord } from '@/lib/dataStore';
+import { resolvePermissionsForEmployee } from '@/lib/permissions';
+import { PERMISSION_KEYS } from '@/lib/types';
 
 export async function GET() {
   const employees = await getAllEmployeesForAuth();
   const hasEmployeePins = employees.some((e) => Boolean(e.pin_hash));
   const needsClaim = !hasEnvBootstrapAdmin() && !getClaimedAdmin() && !hasEmployeePins;
 
-  return NextResponse.json({
-    ok: true,
-    needsClaim,
-    connected: isAppsScriptConnected(),
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      needsClaim,
+      connected: isAppsScriptConnected(),
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 }
 
 export async function POST(request: Request) {
@@ -47,6 +52,7 @@ export async function POST(request: Request) {
       }
 
       const claimed = claimFirstRunAdmin(email, fullName || 'Managing Partner', pin);
+      const allPerms = [...PERMISSION_KEYS];
       await upsertEmployeeRecord({
         employee_id: 'EMP-ADMIN',
         full_name: claimed.fullName,
@@ -55,6 +61,7 @@ export async function POST(request: Request) {
         role: 'Super Admin',
         pin_hash: claimed.pinHash,
         department: 'Executive Management',
+        permissions: allPerms,
         assigned_tasks: [],
         doc_folder_url: 'https://drive.google.com',
         status: 'Active',
@@ -64,57 +71,78 @@ export async function POST(request: Request) {
       const token = signSessionToken({
         email: claimed.email,
         fullName: claimed.fullName,
-        role: claimed.role,
+        role: 'Super Admin',
+        permissions: allPerms,
       });
 
       return NextResponse.json({
         ok: true,
         token,
-        user: { email: claimed.email, fullName: claimed.fullName, role: claimed.role },
+        user: {
+          email: claimed.email,
+          fullName: claimed.fullName,
+          role: 'Super Admin',
+          permissions: allPerms,
+        },
       });
     }
 
-    // 1. Check server-side env bootstrap PIN (always takes precedence when configured)
+    // 1. Check server-side env bootstrap PIN
     const envMatch = verifyEnvBootstrapAdmin(email, pin);
     if (envMatch) {
       const token = signSessionToken({
         email: envMatch.email,
         fullName: envMatch.fullName,
-        role: envMatch.role,
+        role: 'Super Admin',
+        permissions: envMatch.permissions,
       });
       return NextResponse.json({
         ok: true,
         token,
-        user: { email: envMatch.email, fullName: envMatch.fullName, role: envMatch.role },
+        user: {
+          email: envMatch.email,
+          fullName: envMatch.fullName,
+          role: 'Super Admin',
+          permissions: envMatch.permissions,
+        },
       });
     }
 
     // 2. Check claimed preview admin
     const claimed = getClaimedAdmin();
     if (claimed && claimed.email === email && verifyPin(pin, claimed.pinHash)) {
+      const allPerms = [...PERMISSION_KEYS];
       const token = signSessionToken({
         email: claimed.email,
         fullName: claimed.fullName,
-        role: claimed.role,
+        role: 'Super Admin',
+        permissions: allPerms,
       });
       return NextResponse.json({
         ok: true,
         token,
-        user: { email: claimed.email, fullName: claimed.fullName, role: claimed.role },
+        user: {
+          email: claimed.email,
+          fullName: claimed.fullName,
+          role: 'Super Admin',
+          permissions: allPerms,
+        },
       });
     }
 
-    // 3. Check Employees sheet/store
+    // 3. Check Employees sheet/store with granular atomic permissions
     const employees = await getAllEmployeesForAuth();
     const matchedEmployee = employees.find(
       (e) => e.email.toLowerCase() === email && e.status === 'Active' && verifyPin(pin, e.pin_hash)
     );
 
     if (matchedEmployee) {
+      const permissions = resolvePermissionsForEmployee(matchedEmployee);
       const token = signSessionToken({
         email: matchedEmployee.email,
         fullName: matchedEmployee.full_name,
         role: matchedEmployee.role,
+        permissions,
       });
       return NextResponse.json({
         ok: true,
@@ -123,6 +151,7 @@ export async function POST(request: Request) {
           email: matchedEmployee.email,
           fullName: matchedEmployee.full_name,
           role: matchedEmployee.role,
+          permissions,
         },
       });
     }

@@ -1,7 +1,14 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { LanguageProvider } from '@/components/LanguageProvider';
+import { PwaAndPushExperience } from '@/components/PwaAndPushExperience';
 import { getPublicBundle } from '@/lib/dataStore';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#0B1F3A',
+  width: 'device-width',
+  initialScale: 1,
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getPublicBundle();
@@ -15,6 +22,16 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${settings.company_name}`,
     },
     description: settings.hero_subtitle,
+    manifest: '/manifest.webmanifest',
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: settings.company_name,
+    },
+    icons: {
+      icon: '/icons/pwa-192x192.png',
+      apple: '/icons/apple-touch-icon.png',
+    },
     openGraph: {
       type: 'website',
       siteName: settings.company_name,
@@ -42,7 +59,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="bg-[#F8F9FA] text-[#0B1F3A] antialiased selection:bg-[#1D4ED8]/15 selection:text-[#0B1F3A]">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          <PwaAndPushExperience />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );

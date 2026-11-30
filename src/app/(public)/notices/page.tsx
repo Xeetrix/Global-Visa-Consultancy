@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { getPublicBundle } from '@/lib/dataStore';
 import { NoticesClient } from '@/components/NoticesClient';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Notices & Embassy Circulars',

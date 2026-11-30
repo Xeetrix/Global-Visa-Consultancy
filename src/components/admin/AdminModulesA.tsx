@@ -1,801 +1,960 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useMemo, useState } from 'react';
-import { ArrowUpRight, FileText, Plus, Printer, Upload } from 'lucide-react';
+import { FormEvent, useMemo, useState } from 'react';
+import {
+  Bell,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  Handshake,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  UserCircle2,
+  Users,
+} from 'lucide-react';
+import { calculatePartnerLedgerSummary, calculateStudentBalance } from '@/lib/finance';
+import { hasPermission } from '@/lib/permissions';
+import { sanitizeExternalUrl } from '@/lib/security';
 import {
   CRM_STAGES,
   type AutomationLog,
   type CrmStage,
+  type Employee,
   type Lead,
+  type Partner,
+  type PartnerLedgerEntry,
   type PaymentMethod,
   type PaymentRecord,
+  type PermissionKey,
   type SiteSettings,
   type StudentFile,
 } from '@/lib/types';
 
-export type AdminActionFn = (
+type ActionHandler = (
   action: string,
   payload: Record<string, unknown>,
   successMsg: string
 ) => Promise<boolean>;
 
-interface DashboardTabProps {
-  connected: boolean;
-  leads: Lead[];
-  students: StudentFile[];
-  payments: PaymentRecord[];
-  automationLogs: AutomationLog[];
-  onNavigate: (tab: string) => void;
-}
+type CsvDataset = 'leads' | 'payments' | 'partner_ledger' | 'partners';
 
+// ============================================================
+// 1. DASHBOARD OVERVIEW TAB
+// ============================================================
 export function DashboardTab({
   connected,
   leads,
   students,
   payments,
+  partners,
+  partnerLedger,
+  pushSubscribersCount,
   automationLogs,
+  permissions,
   onNavigate,
-}: DashboardTabProps) {
-  const today = new Date().toISOString().slice(0, 10);
-  const todaysLeads = leads.filter((l) => l.created_at.slice(0, 10) === today).length;
-  const dueFollowups = leads.filter(
-    (l) => l.next_followup_date && l.next_followup_date <= today && l.stage !== 'Flown' && l.stage !== 'Visa Rejected'
+  onExportCsv,
+}: {
+  connected: boolean;
+  leads: Lead[];
+  students: StudentFile[];
+  payments: PaymentRecord[];
+  partners: Partner[];
+  partnerLedger: PartnerLedgerEntry[];
+  pushSubscribersCount: number;
+  automationLogs: AutomationLog[];
+  permissions: PermissionKey[];
+  onNavigate: (tab: string) => void;
+  onExportCsv: (dataset: CsvDataset) => void;
+}) {
+  const totalRevenue = payments.reduce((sum, p) => sum + p.amount_bdt, 0);
+  const partnerSummary = useMemo(
+    () => calculatePartnerLedgerSummary(partnerLedger),
+    [partnerLedger]
   );
-  const approvedCount = leads.filter((l) => l.stage === 'Visa Approved' || l.stage === 'Flown').length;
-  const totalCollected = payments.reduce((sum, p) => sum + Number(p.amount_bdt || 0), 0);
-  const bkashTotal = payments
-    .filter((p) => p.payment_method === 'bKash')
-    .reduce((s, p) => s + Number(p.amount_bdt || 0), 0);
-  const bankTotal = payments
-    .filter((p) => p.payment_method === 'Bank Transfer')
-    .reduce((s, p) => s + Number(p.amount_bdt || 0), 0);
+  const approvedCount = students.filter(
+    (s) => s.current_stage === 'Visa Approved' || s.current_stage === 'Flown'
+  ).length;
+  const canExport = hasPermission(permissions, 'reports.export_csv');
+  const canSeeFinance = hasPermission(permissions, [
+    'finance.view_summary',
+    'finance.student_payments_view',
+  ]);
+
+  const stageCounts = CRM_STAGES.map((stage) => ({
+    stage,
+    count: leads.filter((l) => l.stage === stage).length,
+  }));
 
   return (
-    <div className="space-y-8">
-      {/* Top Connection Info */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-slate-500">Backend Storage Mode</p>
-          <p className="text-sm font-semibold text-[#0B1F3A] mt-0.5">
+    <div className="space-y-6">
+      <div className="bg-white border border-slate-200 rounded-lg px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`w-2 h-2 rounded-full ${connected ? 'bg-[#16A34A]' : 'bg-[#1D4ED8]'}`}
+            aria-hidden="true"
+          />
+          <span className="font-medium text-[#0B1F3A]">
             {connected
-              ? 'Live Google Sheet + Google Drive (Apps Script Connected)'
-              : 'Interactive Preview Store (Set APPS_SCRIPT_URL & APPS_SCRIPT_SECRET in Vercel to connect live Google Sheet)'}
-          </p>
+              ? 'Live Google Sheets & Drive Connected (Instant Sync Active)'
+              : 'Persistent Local Store Active (Ready for VisaConsultancy_MasterDB)'}
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('settings')}
-          className="px-4 py-2 text-xs font-medium text-[#0B1F3A] bg-[#F8F9FA] border border-slate-300 hover:bg-slate-100 rounded-md whitespace-nowrap cursor-pointer"
-        >
-          Configure Settings & Webhooks
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canExport && (
+            <>
+              <button
+                type="button"
+                onClick={() => onExportCsv('leads')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+              >
+                <Download className="w-3 h-3" aria-hidden="true" />
+                Leads CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => onExportCsv('payments')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+              >
+                <Download className="w-3 h-3" aria-hidden="true" />
+                Payments CSV
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* 4 Tabular KPI Cells */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {/* KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs text-slate-500">Today’s New Leads</p>
-          <p className="font-mono tabular-nums text-3xl font-medium text-[#0B1F3A] mt-2">
-            {todaysLeads}
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>CRM Leads</span>
+            <Users className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+          </div>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+            {leads.length}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Total CRM leads: {leads.length}</p>
+          <button
+            type="button"
+            onClick={() => onNavigate('crm')}
+            className="text-[11px] text-[#1D4ED8] hover:underline mt-1 cursor-pointer"
+          >
+            Open CRM Pipeline
+          </button>
         </div>
+
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs text-slate-500">Follow-Ups Due Today</p>
-          <p className="font-mono tabular-nums text-3xl font-medium text-[#D97706] mt-2">
-            {dueFollowups.length}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">Requires counsellor call</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs text-slate-500">Active Student Files</p>
-          <p className="font-mono tabular-nums text-3xl font-medium text-[#0B1F3A] mt-2">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Active Student Files</span>
+            <FolderOpen className="w-4 h-4 text-[#0B1F3A]" aria-hidden="true" />
+          </div>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
             {students.length}
           </p>
-          <p className="text-xs text-[#16A34A] mt-1">{approvedCount} Approved / Flown</p>
+          <p className="text-[11px] text-[#16A34A] mt-1">{approvedCount} Approved / Flown</p>
         </div>
+
         <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <p className="text-xs text-slate-500">Verified Collections (BDT)</p>
-          <p className="font-mono tabular-nums text-2xl font-medium text-[#0B1F3A] mt-2">
-            ৳ {totalCollected.toLocaleString('en-US')}
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Student Collections</span>
+            <CreditCard className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
+          </div>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+            {canSeeFinance ? `৳ ${totalRevenue.toLocaleString('en-US')}` : 'Restricted'}
           </p>
-          <p className="font-mono text-xs text-slate-500 mt-1">
-            bKash ৳{bkashTotal.toLocaleString()} · Bank ৳{bankTotal.toLocaleString()}
+          <p className="text-[11px] text-slate-500 mt-1">100% bKash &amp; Bank Verified</p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-lg p-5">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Partners &amp; B2B Net</span>
+            <Handshake className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+          </div>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+            {partners.length}
           </p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Pending Payables: ৳ {partnerSummary.pendingPayableBdt.toLocaleString('en-US')}
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-lg p-5">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Push Subscribers</span>
+            <Bell className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
+          </div>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+            {pushSubscribersCount}
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('marketing')}
+            className="text-[11px] text-[#1D4ED8] hover:underline mt-1 cursor-pointer"
+          >
+            Broadcast Alert
+          </button>
         </div>
       </div>
 
-      {/* Follow-up Queue + Automation Log */}
+      {/* 10-Stage Funnel + Automation Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-base font-medium text-[#0B1F3A]">Priority Follow-Up Queue</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('crm')}
-              className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
-            >
-              Open Full Pipeline
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="text-left px-4 py-2.5 font-medium">Applicant</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Country</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Stage</th>
-                  <th className="text-right px-4 py-2.5 font-medium">Follow-up</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {leads.slice(0, 6).map((lead) => (
-                  <tr key={lead.lead_id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-[#0B1F3A]">{lead.full_name}</p>
-                      <p className="font-mono text-[11px] text-slate-500">{lead.phone}</p>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{lead.target_country}</td>
-                    <td className="px-4 py-3 font-medium text-[#0B1F3A]">{lead.stage}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-600">
-                      {lead.next_followup_date || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200">
-            <h2 className="text-base font-medium text-[#0B1F3A]">Automation & Notification Feed</h2>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {automationLogs.slice(0, 6).map((log) => (
-              <div key={log.id} className="px-5 py-3.5 text-xs space-y-1">
-                <div className="flex items-center justify-between text-slate-500">
-                  <span className="font-mono font-medium text-[#1D4ED8]">{log.event}</span>
-                  <span className="font-mono">{log.created_at.slice(0, 10)}</span>
-                </div>
-                <p className="text-[#0B1F3A] leading-snug">{log.summary}</p>
-                <p className="text-[11px] text-slate-500">{log.channel}</p>
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-[#0B1F3A]">10-Stage Visa Pipeline Overview</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {stageCounts.map((item) => (
+              <div
+                key={item.stage}
+                className="p-3 bg-[#F8F9FA] border border-slate-200 rounded-md"
+              >
+                <p className="font-mono tabular-nums text-lg font-semibold text-[#0B1F3A]">
+                  {item.count}
+                </p>
+                <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{item.stage}</p>
               </div>
             ))}
           </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-[#0B1F3A]">
+            Recent Automation &amp; Webhook Events
+          </h2>
+          {automationLogs.length === 0 ? (
+            <p className="text-xs text-slate-500 py-6 text-center">
+              No automation events logged yet.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs max-h-64 overflow-y-auto">
+              {automationLogs.slice(0, 8).map((log) => (
+                <div key={log.id} className="py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-medium text-[#1D4ED8]">
+                      {log.event}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {new Date(log.created_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-slate-700 mt-0.5 leading-relaxed">{log.summary}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-interface CrmTabProps {
+// ============================================================
+// 2. CRM PIPELINE TAB (WITH 360° DRAWER & GRANULAR RBAC)
+// ============================================================
+export function CrmTab({
+  leads,
+  employees,
+  partners,
+  permissions,
+  onAction,
+  onOpenLead360,
+  onExportCsv,
+}: {
   leads: Lead[];
-  onAction: AdminActionFn;
-}
-
-export function CrmTab({ leads, onAction }: CrmTabProps) {
+  employees: Employee[];
+  partners: Partner[];
+  permissions: PermissionKey[];
+  onAction: ActionHandler;
+  onOpenLead360: (lead: Lead) => void;
+  onExportCsv: (dataset: CsvDataset) => void;
+}) {
+  const [query, setQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<'All' | CrmStage>('All');
-  const [search, setSearch] = useState('');
-  const [editingLead, setEditingLead] = useState<Lead | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newCountry, setNewCountry] = useState('South Korea');
+  const [newVisa, setNewVisa] = useState('Study Visa');
+  const [newProfile, setNewProfile] = useState('');
+  const [newPartnerId, setNewPartnerId] = useState('');
+
+  const canCreate = hasPermission(permissions, 'crm.create');
+  const canChangeStage = hasPermission(permissions, 'crm.change_stage');
+  const canAssign = hasPermission(permissions, 'crm.assign_staff');
+  const canDelete = hasPermission(permissions, 'crm.delete');
+  const canExport = hasPermission(permissions, 'reports.export_csv');
+
+  const b2bPartners = useMemo(
+    () => partners.filter((p) => p.partner_type === 'B2B Agent'),
+    [partners]
+  );
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = query.trim().toLowerCase();
     return leads.filter((l) => {
-      const stageOk = stageFilter === 'All' || l.stage === stageFilter;
-      const textOk =
-        !q ||
+      if (stageFilter !== 'All' && l.stage !== stageFilter) return false;
+      if (!q) return true;
+      return (
         l.full_name.toLowerCase().includes(q) ||
         l.phone.toLowerCase().includes(q) ||
-        l.passport_no.toLowerCase().includes(q) ||
-        l.target_country.toLowerCase().includes(q);
-      return stageOk && textOk;
+        l.lead_id.toLowerCase().includes(q) ||
+        l.target_country.toLowerCase().includes(q) ||
+        (l.partner_name || '').toLowerCase().includes(q)
+      );
     });
-  }, [leads, stageFilter, search]);
+  }, [leads, query, stageFilter]);
 
-  const handleStageChange = async (lead: Lead, newStage: CrmStage) => {
-    await onAction(
-      'update_lead',
-      { lead_id: lead.lead_id, stage: newStage },
-      newStage === 'Visa Approved'
-        ? `Updated ${lead.full_name} to Visa Approved — Congratulations email & webhook triggered.`
-        : `Moved ${lead.full_name} to ${newStage}.`
-    );
-  };
-
-  const handleConvertToStudent = async (lead: Lead) => {
-    await onAction(
-      'upsert_student',
-      {
-        lead_id: lead.lead_id,
-        full_name: lead.full_name,
-        phone: lead.phone,
-        email: lead.email,
-        passport_no: lead.passport_no,
-        target_country: lead.target_country,
-        visa_type: lead.visa_category,
-        current_stage: lead.stage,
-        counselor_email: lead.assigned_to,
-      },
-      `Created Student File for ${lead.full_name}.`
-    );
-  };
-
-  const handleSaveEdit = async (e: FormEvent) => {
+  const handleCreateLead = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editingLead) return;
+    const matchedPartner = b2bPartners.find((p) => p.partner_id === newPartnerId);
     const ok = await onAction(
-      'update_lead',
-      editingLead as unknown as Record<string, unknown>,
-      `Saved lead ${editingLead.lead_id}.`
+      'create_lead',
+      {
+        full_name: newName,
+        phone: newPhone,
+        email: newEmail,
+        target_country: newCountry,
+        visa_category: newVisa,
+        education_or_profile: newProfile,
+        partner_id: newPartnerId,
+        partner_name: matchedPartner?.organization_name || '',
+        source: matchedPartner ? `B2B Agent: ${matchedPartner.organization_name}` : 'Walk-in / Admin Desk',
+      },
+      'New lead added to CRM pipeline.'
     );
-    if (ok) setEditingLead(null);
+    if (ok) {
+      setShowAdd(false);
+      setNewName('');
+      setNewPhone('');
+      setNewEmail('');
+      setNewProfile('');
+      setNewPartnerId('');
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, phone, passport, or country..."
-          className="h-10 px-3.5 text-sm bg-white border border-slate-300 rounded-md w-full md:w-80 focus:outline-none focus:border-[#1D4ED8]"
-        />
-        <p className="text-xs text-slate-500">
-          Moving any lead to <span className="font-semibold text-[#16A34A]">Visa Approved</span>{' '}
-          automatically dispatches the Congratulations workflow.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+          <div className="relative flex-1 max-w-xs">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              aria-label="Search leads"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, phone, ID, partner..."
+              className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-300 rounded-md"
+            />
+          </div>
+          <select
+            aria-label="Filter by CRM stage"
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value as 'All' | CrmStage)}
+            className="h-9 px-3 text-xs bg-white border border-slate-300 rounded-md"
+          >
+            <option value="All">All Stages ({leads.length})</option>
+            {CRM_STAGES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      {/* 10-Stage Filter Ribbon */}
-      <div className="flex flex-wrap gap-1.5 p-1.5 bg-white border border-slate-200 rounded-lg">
-        <button
-          type="button"
-          onClick={() => setStageFilter('All')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap ${
-            stageFilter === 'All' ? 'bg-[#0B1F3A] text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          All ({leads.length})
-        </button>
-        {CRM_STAGES.map((stage) => {
-          const count = leads.filter((l) => l.stage === stage).length;
-          return (
+        <div className="flex items-center gap-2">
+          {canExport && (
             <button
-              key={stage}
               type="button"
-              onClick={() => setStageFilter(stage)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-sm cursor-pointer whitespace-nowrap ${
-                stageFilter === stage
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              onClick={() => onExportCsv('leads')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
             >
-              {stage} ({count})
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export CSV
             </button>
-          );
-        })}
+          )}
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => setShowAdd((s) => !s)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              Add Lead
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* CRM Table */}
+      {showAdd && canCreate && (
+        <form
+          onSubmit={handleCreateLead}
+          className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 text-xs"
+        >
+          <h3 className="text-sm font-semibold text-[#0B1F3A]">Add New Walk-In / B2B Lead</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Applicant Full Name *"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              required
+              value={newPhone}
+              onChange={(e) => setNewPhone(e.target.value)}
+              placeholder="Phone / WhatsApp *"
+              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="Email Address"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              required
+              value={newCountry}
+              onChange={(e) => setNewCountry(e.target.value)}
+              placeholder="Target Country *"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              value={newVisa}
+              onChange={(e) => setNewVisa(e.target.value)}
+              placeholder="Visa Category"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <select
+              aria-label="Referred by B2B Partner"
+              value={newPartnerId}
+              onChange={(e) => setNewPartnerId(e.target.value)}
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            >
+              <option value="">Direct Walk-In / Web</option>
+              {b2bPartners.map((p) => (
+                <option key={p.partner_id} value={p.partner_id}>
+                  B2B: {p.organization_name}
+                </option>
+              ))}
+            </select>
+            <input
+              value={newProfile}
+              onChange={(e) => setNewProfile(e.target.value)}
+              placeholder="Academic / Work Profile (e.g., BSc CSE, IELTS 6.5)"
+              className="sm:col-span-3 h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="px-3 py-1.5 border border-slate-300 rounded-md cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-1.5 text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+            >
+              Save Lead
+            </button>
+          </div>
+        </form>
+      )}
+
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs text-left">
             <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
               <tr>
-                <th className="text-left px-4 py-3 font-medium">Lead / Applicant</th>
-                <th className="text-left px-4 py-3 font-medium">Destination & Track</th>
-                <th className="text-left px-4 py-3 font-medium">Pipeline Stage (10 Steps)</th>
-                <th className="text-left px-4 py-3 font-medium">Follow-up</th>
-                <th className="text-right px-4 py-3 font-medium">Actions</th>
+                <th className="px-4 py-3 font-medium">Applicant &amp; Source</th>
+                <th className="px-4 py-3 font-medium">Target &amp; Profile</th>
+                <th className="px-4 py-3 font-medium">Stage</th>
+                <th className="px-4 py-3 font-medium">Counsellor</th>
+                <th className="px-4 py-3 font-medium text-right">360° Profile &amp; Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((lead) => (
-                <tr key={lead.lead_id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-[#0B1F3A]">{lead.full_name}</p>
-                    <p className="font-mono text-[11px] text-slate-500">
-                      {lead.lead_id} · {lead.phone}
-                    </p>
-                    {lead.passport_no && (
-                      <p className="font-mono text-[11px] text-slate-500">PP: {lead.passport_no}</p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-[#0B1F3A]">{lead.target_country}</p>
-                    <p className="text-slate-500">{lead.visa_category}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{lead.source}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      aria-label={`Change stage for ${lead.full_name}`}
-                      value={lead.stage}
-                      onChange={(e) => void handleStageChange(lead, e.target.value as CrmStage)}
-                      className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:outline-none focus:border-[#1D4ED8]"
-                    >
-                      {CRM_STAGES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-slate-600">
-                    {lead.next_followup_date || '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => setEditingLead(lead)}
-                      className="text-[#1D4ED8] hover:underline font-medium cursor-pointer"
-                    >
-                      Notes
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleConvertToStudent(lead)}
-                      className="px-2.5 py-1 text-[11px] font-medium text-[#0B1F3A] bg-[#F8F9FA] border border-slate-300 hover:bg-slate-100 rounded-sm cursor-pointer"
-                    >
-                      + Student File
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
+              {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
-                    No leads match this filter.
+                    No matching leads found.
                   </td>
                 </tr>
+              ) : (
+                filtered.map((lead) => (
+                  <tr key={lead.lead_id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3.5 align-top">
+                      <p className="font-semibold text-[#0B1F3A]">{lead.full_name}</p>
+                      <p className="font-mono text-[11px] text-slate-600">
+                        {lead.lead_id} · {lead.phone}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {lead.partner_name ? `B2B: ${lead.partner_name}` : lead.source}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <p className="font-medium text-[#0B1F3A]">
+                        {lead.target_country} · {lead.visa_category}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 max-w-xs truncate">
+                        {lead.education_or_profile || lead.notes || '—'}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <select
+                        aria-label={`Stage for ${lead.full_name}`}
+                        disabled={!canChangeStage}
+                        value={lead.stage}
+                        onChange={(e) =>
+                          onAction(
+                            'update_lead',
+                            { lead_id: lead.lead_id, stage: e.target.value },
+                            `Stage updated to ${e.target.value}.`
+                          )
+                        }
+                        className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded disabled:opacity-60"
+                      >
+                        {CRM_STAGES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      {employees.length > 0 ? (
+                        <select
+                          aria-label={`Assign counsellor for ${lead.full_name}`}
+                          disabled={!canAssign}
+                          value={lead.assigned_to}
+                          onChange={(e) =>
+                            onAction(
+                              'update_lead',
+                              { lead_id: lead.lead_id, assigned_to: e.target.value },
+                              'Counsellor reassigned.'
+                            )
+                          }
+                          className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded disabled:opacity-60 max-w-[160px]"
+                        >
+                          <option value="">Unassigned</option>
+                          {employees.map((emp) => (
+                            <option key={emp.employee_id} value={emp.email}>
+                              {emp.full_name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-slate-600">{lead.assigned_to || '—'}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenLead360(lead)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded cursor-pointer"
+                        >
+                          <UserCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          360° Profile
+                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAction(
+                                'delete_lead',
+                                { lead_id: lead.lead_id },
+                                `Deleted lead ${lead.full_name}.`
+                              )
+                            }
+                            aria-label={`Delete lead ${lead.full_name}`}
+                            className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
-
-      {editingLead && (
-        <form
-          onSubmit={handleSaveEdit}
-          className="bg-white border border-slate-300 rounded-lg p-6 space-y-4"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-medium text-[#0B1F3A]">
-              Edit Lead Notes — {editingLead.full_name} ({editingLead.lead_id})
-            </h3>
-            <button
-              type="button"
-              onClick={() => setEditingLead(null)}
-              className="text-xs text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Passport No.</label>
-              <input
-                type="text"
-                value={editingLead.passport_no}
-                onChange={(e) => setEditingLead({ ...editingLead, passport_no: e.target.value })}
-                className="w-full h-9 px-3 text-xs font-mono border border-slate-300 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Assigned Counsellor</label>
-              <input
-                type="text"
-                value={editingLead.assigned_to}
-                onChange={(e) => setEditingLead({ ...editingLead, assigned_to: e.target.value })}
-                className="w-full h-9 px-3 text-xs border border-slate-300 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Next Follow-Up</label>
-              <input
-                type="date"
-                value={editingLead.next_followup_date}
-                onChange={(e) =>
-                  setEditingLead({ ...editingLead, next_followup_date: e.target.value })
-                }
-                className="w-full h-9 px-3 text-xs font-mono border border-slate-300 rounded-md"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Internal Notes</label>
-            <textarea
-              rows={3}
-              value={editingLead.notes}
-              onChange={(e) => setEditingLead({ ...editingLead, notes: e.target.value })}
-              className="w-full p-3 text-xs border border-slate-300 rounded-md"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-4 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
-          >
-            Save Lead Update
-          </button>
-        </form>
-      )}
     </div>
   );
 }
 
-interface StudentsTabProps {
+// ============================================================
+// 3. STUDENTS & FILES TAB (WITH 360° PROFILE, BALANCE & VAULT)
+// ============================================================
+export function StudentsTab({
+  students,
+  payments,
+  permissions,
+  onAction,
+  onOpenStudent360,
+}: {
   students: StudentFile[];
-  onAction: AdminActionFn;
-}
+  payments: PaymentRecord[];
+  permissions: PermissionKey[];
+  onAction: ActionHandler;
+  onOpenStudent360: (student: StudentFile) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [country, setCountry] = useState('South Korea');
+  const [uni, setUni] = useState('');
+  const [visaType, setVisaType] = useState('D-2 Study Visa');
+  const [contractFee, setContractFee] = useState('85000');
 
-export function StudentsTab({ students, onAction }: StudentsTabProps) {
-  const [selectedId, setSelectedId] = useState<string>(students[0]?.student_id || '');
-  const [docTitle, setDocTitle] = useState('');
-  const [docFileName, setDocFileName] = useState('');
-  const [docBase64, setDocBase64] = useState<string | undefined>(undefined);
-  const [docMime, setDocMime] = useState<string | undefined>(undefined);
-  const [docUrl, setDocUrl] = useState('');
-  const [showNewForm, setShowNewForm] = useState(false);
-  const [newStudent, setNewStudent] = useState({
-    full_name: '',
-    phone: '',
-    email: '',
-    passport_no: '',
-    target_country: 'South Korea',
-    university_or_employer: '',
-    visa_type: 'D-2 Student Visa',
-  });
+  const canCreate = hasPermission(permissions, 'students.create');
+  const canUpdateStage = hasPermission(permissions, 'students.update_stage');
+  const canDelete = hasPermission(permissions, 'students.delete');
+  const canViewDocs = hasPermission(permissions, 'students.docs_view');
 
-  const activeStudent = students.find((s) => s.student_id === selectedId) || students[0] || null;
-  const [statusNoteDraft, setStatusNoteDraft] = useState(activeStudent?.status_note_public || '');
-
-  const handleFileInput = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setDocFileName(file.name);
-    setDocMime(file.type || 'application/pdf');
-    const reader = new FileReader();
-    reader.onload = () => {
-      const str = String(reader.result || '');
-      const base64 = str.includes(',') ? str.split(',')[1] : str;
-      setDocBase64(base64);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleUploadDoc = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!activeStudent) return;
-    const ok = await onAction(
-      'upload_student_doc',
-      {
-        student_id: activeStudent.student_id,
-        title: docTitle || 'Applicant Document',
-        file_name: docFileName || 'document.pdf',
-        url: docUrl,
-        base64Content: docBase64,
-        mimeType: docMime,
-      },
-      `Attached "${docTitle || docFileName}" to ${activeStudent.student_id} Google Drive folder.`
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      (s) =>
+        s.full_name.toLowerCase().includes(q) ||
+        s.student_id.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q) ||
+        s.target_country.toLowerCase().includes(q)
     );
-    if (ok) {
-      setDocTitle('');
-      setDocFileName('');
-      setDocUrl('');
-      setDocBase64(undefined);
-    }
-  };
+  }, [students, query]);
 
-  const handleCreateStudent = async (e: FormEvent) => {
+  const handleAddStudent = async (e: FormEvent) => {
     e.preventDefault();
     const ok = await onAction(
       'upsert_student',
-      newStudent,
-      `Created new student file for ${newStudent.full_name}.`
+      {
+        full_name: name,
+        phone,
+        target_country: country,
+        university_or_employer: uni,
+        visa_type: visaType,
+        current_stage: 'Documents Collected',
+        contract_fee_bdt: Number(contractFee) || 0,
+      },
+      'New Student File created with Drive Vault.'
     );
     if (ok) {
-      setShowNewForm(false);
-      setNewStudent({
-        full_name: '',
-        phone: '',
-        email: '',
-        passport_no: '',
-        target_country: 'South Korea',
-        university_or_employer: '',
-        visa_type: 'D-2 Student Visa',
-      });
+      setShowAdd(false);
+      setName('');
+      setPhone('');
+      setUni('');
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-slate-600">
-          Updates here sync directly with the public Passport / Phone File Status Tracker (`/track`).
-        </p>
-        <button
-          type="button"
-          onClick={() => setShowNewForm((p) => !p)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-          New Student File
-        </button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            aria-label="Search student files"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by Student ID, name, phone, country..."
+            className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-300 rounded-md"
+          />
+        </div>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => setShowAdd((s) => !s)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            New Student File
+          </button>
+        )}
       </div>
 
-      {showNewForm && (
+      {showAdd && canCreate && (
         <form
-          onSubmit={handleCreateStudent}
-          className="bg-white border border-slate-200 rounded-lg p-6 grid grid-cols-1 sm:grid-cols-3 gap-4"
+          onSubmit={handleAddStudent}
+          className="bg-white border border-slate-200 rounded-lg p-5 space-y-3 text-xs"
         >
-          <input
-            required
-            placeholder="Full Name *"
-            value={newStudent.full_name}
-            onChange={(e) => setNewStudent({ ...newStudent, full_name: e.target.value })}
-            className="h-9 px-3 text-xs border border-slate-300 rounded-md"
-          />
-          <input
-            required
-            placeholder="Phone *"
-            value={newStudent.phone}
-            onChange={(e) => setNewStudent({ ...newStudent, phone: e.target.value })}
-            className="h-9 px-3 text-xs border border-slate-300 rounded-md"
-          />
-          <input
-            placeholder="Passport No."
-            value={newStudent.passport_no}
-            onChange={(e) => setNewStudent({ ...newStudent, passport_no: e.target.value })}
-            className="h-9 px-3 text-xs font-mono border border-slate-300 rounded-md"
-          />
-          <input
-            required
-            placeholder="Target Country *"
-            value={newStudent.target_country}
-            onChange={(e) => setNewStudent({ ...newStudent, target_country: e.target.value })}
-            className="h-9 px-3 text-xs border border-slate-300 rounded-md"
-          />
-          <input
-            placeholder="University / Employer"
-            value={newStudent.university_or_employer}
-            onChange={(e) =>
-              setNewStudent({ ...newStudent, university_or_employer: e.target.value })
-            }
-            className="h-9 px-3 text-xs border border-slate-300 rounded-md"
-          />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="flex-1 h-9 text-xs font-medium text-white bg-[#1D4ED8] rounded-md cursor-pointer"
-            >
-              Create File
-            </button>
+          <h3 className="text-sm font-semibold text-[#0B1F3A]">Open New Student File</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Applicant Full Name *"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone *"
+              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              required
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              placeholder="Target Country *"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              value={uni}
+              onChange={(e) => setUni(e.target.value)}
+              placeholder="University / Employer"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              value={visaType}
+              onChange={(e) => setVisaType(e.target.value)}
+              placeholder="Visa Type"
+              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+            <input
+              type="number"
+              min={0}
+              value={contractFee}
+              onChange={(e) => setContractFee(e.target.value)}
+              placeholder="Contract Fee (BDT)"
+              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowNewForm(false)}
-              className="px-3 h-9 text-xs border border-slate-300 rounded-md cursor-pointer"
+              onClick={() => setShowAdd(false)}
+              className="px-3 py-1.5 border border-slate-300 rounded-md cursor-pointer"
             >
               Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-1.5 text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+            >
+              Create File
             </button>
           </div>
         </form>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Student List */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
-          {students.map((st) => (
-            <button
-              key={st.student_id}
-              type="button"
-              onClick={() => {
-                setSelectedId(st.student_id);
-                setStatusNoteDraft(st.status_note_public);
-              }}
-              className={`w-full text-left p-4 transition-colors cursor-pointer ${
-                activeStudent?.student_id === st.student_id ? 'bg-slate-50' : 'hover:bg-slate-50/50'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs mb-1">
-                <span className="font-mono text-slate-500">{st.student_id}</span>
-                <span className="font-medium text-[#1D4ED8]">{st.current_stage}</span>
-              </div>
-              <p className="text-sm font-semibold text-[#0B1F3A]">{st.full_name}</p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {st.target_country} · PP: <span className="font-mono">{st.passport_no || '—'}</span>
-              </p>
-            </button>
-          ))}
-        </div>
-
-        {/* Active Student Details + Drive Upload */}
-        {activeStudent && (
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6 space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
-              <div>
-                <p className="font-mono text-xs text-slate-500">{activeStudent.student_id}</p>
-                <h3 className="text-xl font-medium text-[#0B1F3A]">{activeStudent.full_name}</h3>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  {activeStudent.university_or_employer} ({activeStudent.visa_type})
-                </p>
-              </div>
-              <a
-                href={activeStudent.drive_folder_url || 'https://drive.google.com'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Open Google Drive Folder
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Pipeline Stage (Live Tracker)
-                </label>
-                <select
-                  value={activeStudent.current_stage}
-                  onChange={(e) =>
-                    void onAction(
-                      'upsert_student',
-                      { ...activeStudent, current_stage: e.target.value },
-                      `Updated stage for ${activeStudent.full_name}.`
-                    )
-                  }
-                  className="w-full h-9 px-3 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md"
-                >
-                  {CRM_STAGES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Passport & Contact
-                </label>
-                <p className="h-9 px-3 flex items-center text-xs font-mono bg-[#F8F9FA] border border-slate-200 rounded-md text-slate-700">
-                  {activeStudent.passport_no || 'No Passport'} · {activeStudent.phone}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-medium text-slate-600">
-                Public Tracker Status Message (Visible to Student on /track)
-              </label>
-              <textarea
-                rows={2}
-                value={statusNoteDraft}
-                onChange={(e) => setStatusNoteDraft(e.target.value)}
-                className="w-full p-3 text-xs border border-slate-300 rounded-md"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  void onAction(
-                    'upsert_student',
-                    { ...activeStudent, status_note_public: statusNoteDraft },
-                    'Updated public status note.'
-                  )
-                }
-                className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
-              >
-                Publish Status Update
-              </button>
-            </div>
-
-            {/* Documents & Upload */}
-            <div className="pt-5 border-t border-slate-200 space-y-4">
-              <h4 className="text-sm font-semibold text-[#0B1F3A]">
-                Student Documents ({activeStudent.documents.length})
-              </h4>
-
-              <ul className="divide-y divide-slate-100 border border-slate-200 rounded-md">
-                {activeStudent.documents.map((doc) => (
-                  <li key={doc.doc_id} className="px-4 py-2.5 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                      <div>
-                        <p className="font-medium text-[#0B1F3A]">{doc.title}</p>
-                        <p className="font-mono text-[11px] text-slate-500">
-                          {doc.file_name} · {doc.uploaded_at}
+      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">File &amp; Applicant</th>
+                <th className="px-4 py-3 font-medium">Destination &amp; Institution</th>
+                <th className="px-4 py-3 font-medium">Fee Balance (BDT)</th>
+                <th className="px-4 py-3 font-medium">Stage &amp; Docs</th>
+                <th className="px-4 py-3 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                    No student files found.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((st) => {
+                  const bal = calculateStudentBalance(st, payments);
+                  const driveHref = sanitizeExternalUrl(st.drive_folder_url);
+                  return (
+                    <tr key={st.student_id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3.5 align-top">
+                        <p className="font-semibold text-[#0B1F3A]">{st.full_name}</p>
+                        <p className="font-mono text-[11px] text-slate-600">
+                          {st.student_id} · {st.phone}
                         </p>
-                      </div>
-                    </div>
-                    <a
-                      href={doc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#1D4ED8] hover:underline font-medium"
-                    >
-                      Open
-                    </a>
-                  </li>
-                ))}
-              </ul>
-
-              <form
-                onSubmit={handleUploadDoc}
-                className="bg-[#F8F9FA] border border-slate-200 rounded-md p-4 space-y-3"
-              >
-                <p className="text-xs font-semibold text-[#0B1F3A]">
-                  Upload Document to Google Drive (`Students/{activeStudent.student_id}`)
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    required
-                    placeholder="Document Title (e.g. Offer Letter)"
-                    value={docTitle}
-                    onChange={(e) => setDocTitle(e.target.value)}
-                    className="h-9 px-3 text-xs bg-white border border-slate-300 rounded-md"
-                  />
-                  <input
-                    type="file"
-                    onChange={handleFileInput}
-                    className="h-9 px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-md"
-                  />
-                </div>
-                <input
-                  placeholder="Or paste existing Google Drive file URL (optional)"
-                  value={docUrl}
-                  onChange={(e) => setDocUrl(e.target.value)}
-                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-md"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  Save & Attach Document
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
+                        {st.partner_name && (
+                          <p className="text-[11px] text-[#1D4ED8] mt-0.5">
+                            Partner: {st.partner_name}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 align-top">
+                        <p className="font-medium text-[#0B1F3A]">
+                          {st.target_country} · {st.visa_type}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {st.university_or_employer || '—'}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 align-top font-mono tabular-nums">
+                        <div className="text-[#0B1F3A]">
+                          Paid: ৳ {bal.paidBdt.toLocaleString('en-US')}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Due: ৳ {bal.dueBdt.toLocaleString('en-US')}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top space-y-1.5">
+                        <select
+                          aria-label={`Stage for student ${st.full_name}`}
+                          disabled={!canUpdateStage}
+                          value={st.current_stage}
+                          onChange={(e) =>
+                            onAction(
+                              'upsert_student',
+                              { student_id: st.student_id, current_stage: e.target.value },
+                              `Updated stage to ${e.target.value}.`
+                            )
+                          }
+                          className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded disabled:opacity-60"
+                        >
+                          {CRM_STAGES.map((stage) => (
+                            <option key={stage} value={stage}>
+                              {stage}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                          <span>{st.documents.length} docs</span>
+                          {canViewDocs && driveHref && (
+                            <a
+                              href={driveHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 text-[#1D4ED8] hover:underline"
+                            >
+                              Drive <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenStudent360(st)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded cursor-pointer"
+                          >
+                            <UserCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            360° Profile
+                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onAction(
+                                  'delete_student',
+                                  { student_id: st.student_id },
+                                  `Deleted student file ${st.full_name}.`
+                                )
+                              }
+                              aria-label={`Delete student file ${st.full_name}`}
+                              className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
 }
 
-interface FinanceTabProps {
-  payments: PaymentRecord[];
-  students: StudentFile[];
-  settings: SiteSettings;
-  onAction: AdminActionFn;
-  onOpenReceipt: (payment: PaymentRecord) => void;
-}
-
+// ============================================================
+// 4. FINANCE & PARTNER LEDGER TAB (100% CASH-FREE)
+// ============================================================
 export function FinanceTab({
   payments,
   students,
+  partners,
+  partnerLedger,
+  settings,
+  permissions,
+  initialSubTab = 'student',
   onAction,
   onOpenReceipt,
-}: FinanceTabProps) {
-  const [studentId, setStudentId] = useState(students[0]?.student_id || '');
-  const [studentName, setStudentName] = useState(students[0]?.full_name || '');
-  const [phone, setPhone] = useState(students[0]?.phone || '');
-  const [purpose, setPurpose] = useState('');
-  const [amountBdt, setAmountBdt] = useState('');
+  onOpenPartnerVoucher,
+  onExportCsv,
+}: {
+  payments: PaymentRecord[];
+  students: StudentFile[];
+  partners: Partner[];
+  partnerLedger: PartnerLedgerEntry[];
+  settings: SiteSettings;
+  permissions: PermissionKey[];
+  initialSubTab?: 'student' | 'partner';
+  onAction: ActionHandler;
+  onOpenReceipt: (p: PaymentRecord) => void;
+  onOpenPartnerVoucher: (e: PartnerLedgerEntry) => void;
+  onExportCsv: (dataset: CsvDataset) => void;
+}) {
+  const [subTab, setSubTab] = useState<'student' | 'partner'>(initialSubTab);
+
+  // Student Payment Form
+  const [studentId, setStudentId] = useState('');
+  const [studentName, setStudentName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [purpose, setPurpose] = useState('File Opening & Assessment Fee');
+  const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('bKash');
   const [trxId, setTrxId] = useState('');
-  const [senderInfo, setSenderInfo] = useState('');
+  const [senderAcc, setSenderAcc] = useState('');
   const [notes, setNotes] = useState('');
+
+  // Partner Ledger Form
+  const [partnerId, setPartnerId] = useState('');
+  const [linkedClientId, setLinkedClientId] = useState('');
+  const [direction, setDirection] = useState<PartnerLedgerEntry['direction']>(
+    'Receivable from B2B'
+  );
+  const [pAmount, setPAmount] = useState('');
+  const [pStatus, setPStatus] = useState<'Settled' | 'Pending'>('Pending');
+  const [pMethod, setPMethod] = useState<PaymentMethod | 'Pending'>('Pending');
+  const [pTrxId, setPTrxId] = useState('');
+  const [pNotes, setPNotes] = useState('');
+
+  const canCreateStudentPay = hasPermission(permissions, 'finance.student_payment_create');
+  const canPrintReceipt = hasPermission(permissions, 'finance.receipt_print');
+  const canViewPartnerLedger = hasPermission(permissions, [
+    'finance.partner_ledger_view',
+    'finance.partner_ledger_settle',
+  ]);
+  const canSettlePartner = hasPermission(permissions, 'finance.partner_ledger_settle');
+  const canDeleteEntry = hasPermission(permissions, 'finance.delete_entry');
+  const canExport = hasPermission(permissions, 'reports.export_csv');
+
+  const partnerSummary = useMemo(
+    () => calculatePartnerLedgerSummary(partnerLedger),
+    [partnerLedger]
+  );
 
   const handleSelectStudent = (id: string) => {
     setStudentId(id);
-    const match = students.find((s) => s.student_id === id);
-    if (match) {
-      setStudentName(match.full_name);
-      setPhone(match.phone);
+    const found = students.find((s) => s.student_id === id);
+    if (found) {
+      setStudentName(found.full_name);
+      setPhone(found.phone);
     }
   };
 
-  const handleRecordPayment = async (e: FormEvent) => {
+  const handleCreatePayment = async (e: FormEvent) => {
     e.preventDefault();
     const ok = await onAction(
       'create_payment',
@@ -804,208 +963,615 @@ export function FinanceTab({
         student_name: studentName,
         phone,
         purpose,
-        amount_bdt: Number(amountBdt),
+        amount_bdt: Number(amount),
         payment_method: method,
         transaction_id: trxId,
-        sender_account_or_bank: senderInfo,
+        sender_account_or_bank: senderAcc,
         notes,
       },
-      'Payment verified & official receipt generated.'
+      'Cash-Free payment recorded & official receipt generated.'
     );
     if (ok) {
-      setPurpose('');
-      setAmountBdt('');
+      setAmount('');
       setTrxId('');
-      setSenderInfo('');
+      setSenderAcc('');
       setNotes('');
     }
   };
 
+  const handleCreatePartnerLedger = async (e: FormEvent) => {
+    e.preventDefault();
+    const matchedPartner = partners.find((p) => p.partner_id === partnerId);
+    const matchedStudent = students.find((s) => s.student_id === linkedClientId);
+    if (!matchedPartner) return;
+
+    const ok = await onAction(
+      'upsert_partner_ledger',
+      {
+        partner_id: matchedPartner.partner_id,
+        partner_name: matchedPartner.organization_name,
+        partner_type: matchedPartner.partner_type,
+        linked_client_id: matchedStudent?.student_id || '',
+        linked_client_name: matchedStudent?.full_name || '',
+        direction,
+        amount_bdt: Number(pAmount),
+        status: pStatus,
+        payment_method: pStatus === 'Settled' ? (pMethod === 'Pending' ? 'Bank Transfer' : pMethod) : 'Pending',
+        transaction_id: pTrxId,
+        notes: pNotes,
+      },
+      'Partner finance ledger entry saved.'
+    );
+    if (ok) {
+      setPAmount('');
+      setPTrxId('');
+      setPNotes('');
+    }
+  };
+
   return (
-    <div className="space-y-8">
-      {/* Cash-Free Compliance Notice */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-[#0B1F3A]">
-            Strict Cash-Free Financial Policy Active
-          </p>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Only <span className="font-semibold">bKash</span> and{' '}
-            <span className="font-semibold">Bank Transfer</span> with a verified Transaction ID are
-            accepted. Cash entries are disabled at both UI and Apps Script API layers.
-          </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2" role="tablist" aria-label="Finance ledgers">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'student'}
+            onClick={() => setSubTab('student')}
+            className={`px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
+              subTab === 'student'
+                ? 'bg-[#0B1F3A] text-white'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            Student Payments ({payments.length})
+          </button>
+          {canViewPartnerLedger && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'partner'}
+              onClick={() => setSubTab('partner')}
+              className={`px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
+                subTab === 'partner'
+                  ? 'bg-[#0B1F3A] text-white'
+                  : 'bg-white border border-slate-200 text-slate-600'
+              }`}
+            >
+              Partner Finance Ledger ({partnerLedger.length})
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {canExport && (
+            <button
+              type="button"
+              onClick={() =>
+                onExportCsv(subTab === 'student' ? 'payments' : 'partner_ledger')
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              Export {subTab === 'student' ? 'Payments' : 'Partner Ledger'} CSV
+            </button>
+          )}
         </div>
       </div>
 
-      {/* New Payment Entry Form */}
-      <form
-        onSubmit={handleRecordPayment}
-        className="bg-white border border-slate-200 rounded-lg p-6 space-y-4"
-      >
-        <h2 className="text-base font-medium text-[#0B1F3A]">
-          Record Verified Payment & Generate Official Receipt
-        </h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Link Student File</label>
-            <select
-              value={studentId}
-              onChange={(e) => handleSelectStudent(e.target.value)}
-              className="w-full h-10 px-3 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md"
+      {subTab === 'student' ? (
+        <div className="space-y-6">
+          {canCreateStudentPay && (
+            <form
+              onSubmit={handleCreatePayment}
+              className="bg-white border border-slate-200 rounded-lg p-6 space-y-4 text-xs"
             >
-              <option value="">Manual Student Entry</option>
-              {students.map((s) => (
-                <option key={s.student_id} value={s.student_id}>
-                  {s.student_id} — {s.full_name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Student Name *</label>
-            <input
-              required
-              value={studentName}
-              onChange={(e) => setStudentName(e.target.value)}
-              className="w-full h-10 px-3 text-xs border border-slate-300 rounded-md"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Phone *</label>
-            <input
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full h-10 px-3 text-xs font-mono border border-slate-300 rounded-md"
-            />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[#0B1F3A]">
+                  Record Verified Cash-Free Student Payment ({settings.company_name})
+                </h3>
+                <span className="text-[11px] font-medium text-[#16A34A]">
+                  Cash Disabled · bKash &amp; Bank Transfer Only
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label htmlFor="pay-st" className="block font-medium text-[#0B1F3A] mb-1">
+                    Link Student File
+                  </label>
+                  <select
+                    id="pay-st"
+                    value={studentId}
+                    onChange={(e) => handleSelectStudent(e.target.value)}
+                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  >
+                    <option value="">Select Student File...</option>
+                    {students.map((s) => (
+                      <option key={s.student_id} value={s.student_id}>
+                        {s.student_id} — {s.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pay-name" className="block font-medium text-[#0B1F3A] mb-1">
+                    Student Name *
+                  </label>
+                  <input
+                    id="pay-name"
+                    required
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-phone" className="block font-medium text-[#0B1F3A] mb-1">
+                    Phone *
+                  </label>
+                  <input
+                    id="pay-phone"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-purpose" className="block font-medium text-[#0B1F3A] mb-1">
+                    Service / Purpose *
+                  </label>
+                  <input
+                    id="pay-purpose"
+                    required
+                    value={purpose}
+                    onChange={(e) => setPurpose(e.target.value)}
+                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-amt" className="block font-medium text-[#0B1F3A] mb-1">
+                    Amount (BDT) *
+                  </label>
+                  <input
+                    id="pay-amt"
+                    type="number"
+                    min={1}
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="w-full h-10 px-3 font-mono tabular-nums bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-method" className="block font-medium text-[#0B1F3A] mb-1">
+                    Channel (Cash-Free) *
+                  </label>
+                  <select
+                    id="pay-method"
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  >
+                    <option value="bKash">bKash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pay-trx" className="block font-medium text-[#0B1F3A] mb-1">
+                    Transaction ID / Bank Ref *
+                  </label>
+                  <input
+                    id="pay-trx"
+                    required
+                    value={trxId}
+                    onChange={(e) => setTrxId(e.target.value)}
+                    placeholder="e.g., BKH8921KLP"
+                    className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-sender" className="block font-medium text-[#0B1F3A] mb-1">
+                    Sender Number / Bank Name *
+                  </label>
+                  <input
+                    id="pay-sender"
+                    required
+                    value={senderAcc}
+                    onChange={(e) => setSenderAcc(e.target.value)}
+                    placeholder="e.g., City Bank Gulshan"
+                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pay-note" className="block font-medium text-[#0B1F3A] mb-1">
+                    Remarks
+                  </label>
+                  <input
+                    id="pay-note"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+                >
+                  Save Payment &amp; Generate Receipt
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Receipt &amp; Date</th>
+                    <th className="px-4 py-3 font-medium">Student</th>
+                    <th className="px-4 py-3 font-medium">Channel &amp; TrxID</th>
+                    <th className="px-4 py-3 font-medium text-right">Amount (BDT)</th>
+                    <th className="px-4 py-3 font-medium text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {payments.map((p) => (
+                    <tr key={p.receipt_no} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono">
+                        <p className="font-semibold text-[#0B1F3A]">{p.receipt_no}</p>
+                        <p className="text-[11px] text-slate-500">{p.payment_date}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-[#0B1F3A]">{p.student_name}</p>
+                        <p className="text-[11px] text-slate-500">{p.purpose}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-[#16A34A]">{p.payment_method}</p>
+                        <p className="font-mono text-[11px] text-slate-600">{p.transaction_id}</p>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                        ৳ {p.amount_bdt.toLocaleString('en-US')}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          {canPrintReceipt && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenReceipt(p)}
+                              className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                              Receipt
+                            </button>
+                          )}
+                          {canDeleteEntry && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onAction(
+                                  'delete_payment',
+                                  { receipt_no: p.receipt_no },
+                                  `Deleted payment ${p.receipt_no}.`
+                                )
+                              }
+                              aria-label={`Delete payment ${p.receipt_no}`}
+                              className="p-1 text-slate-500 hover:text-red-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Partner Finance KPI Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white border border-slate-200 rounded-lg p-4">
+              <p className="text-xs text-slate-500">B2B Receivable (Settled)</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#16A34A] mt-1">
+                ৳ {partnerSummary.settledReceivableBdt.toLocaleString('en-US')}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Pending: ৳ {partnerSummary.pendingReceivableBdt.toLocaleString('en-US')}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-lg p-4">
+              <p className="text-xs text-slate-500">Total Partner Payables (Pending)</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#B45309] mt-1">
+                ৳ {partnerSummary.pendingPayableBdt.toLocaleString('en-US')}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Settled: ৳ {partnerSummary.settledPayableBdt.toLocaleString('en-US')}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-lg p-4">
+              <p className="text-xs text-slate-500">Gross B2B Receivables</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#0B1F3A] mt-1">
+                ৳ {partnerSummary.totalReceivableBdt.toLocaleString('en-US')}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Gross Payables: ৳ {partnerSummary.totalPayableBdt.toLocaleString('en-US')}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-lg p-4">
+              <p className="text-xs text-slate-500">Net Settled Partner Position</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#1D4ED8] mt-1">
+                ৳ {partnerSummary.netSettledPositionBdt.toLocaleString('en-US')}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Receivable minus Payables</p>
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              Payment Method (No Cash) *
-            </label>
-            <select
-              value={method}
-              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              className="w-full h-10 px-3 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md font-medium"
+          {canSettlePartner && (
+            <form
+              onSubmit={handleCreatePartnerLedger}
+              className="bg-white border border-slate-200 rounded-lg p-6 space-y-4 text-xs"
             >
-              <option value="bKash">bKash Merchant / Payment</option>
-              <option value="Bank Transfer">Corporate Bank Transfer</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Amount (BDT) *</label>
-            <input
-              type="number"
-              required
-              min={100}
-              value={amountBdt}
-              onChange={(e) => setAmountBdt(e.target.value)}
-              placeholder="25000"
-              className="w-full h-10 px-3 text-xs font-mono border border-slate-300 rounded-md"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              TrxID / Bank Ref No. *
-            </label>
-            <input
-              required
-              minLength={4}
-              value={trxId}
-              onChange={(e) => setTrxId(e.target.value)}
-              placeholder="BKS9K7M2P4Q1"
-              className="w-full h-10 px-3 text-xs font-mono uppercase border border-slate-300 rounded-md"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              Sender bKash / Bank Name *
-            </label>
-            <input
-              required
-              value={senderInfo}
-              onChange={(e) => setSenderInfo(e.target.value)}
-              placeholder="BRAC Bank / 017XX-XXXXXX"
-              className="w-full h-10 px-3 text-xs border border-slate-300 rounded-md"
-            />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                  Record Partner Commission / B2B Fixed Charge / Service Fee
+                </h3>
+                <span className="text-[11px] text-[#16A34A] font-medium">
+                  Cash-Free Settlement Enforced
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label htmlFor="pl-partner" className="block font-medium text-[#0B1F3A] mb-1">
+                    Partner *
+                  </label>
+                  <select
+                    id="pl-partner"
+                    required
+                    value={partnerId}
+                    onChange={(e) => setPartnerId(e.target.value)}
+                    className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  >
+                    <option value="">Select Partner...</option>
+                    {partners.map((p) => (
+                      <option key={p.partner_id} value={p.partner_id}>
+                        {p.organization_name} ({p.partner_type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pl-dir" className="block font-medium text-[#0B1F3A] mb-1">
+                    Ledger Direction *
+                  </label>
+                  <select
+                    id="pl-dir"
+                    value={direction}
+                    onChange={(e) =>
+                      setDirection(e.target.value as PartnerLedgerEntry['direction'])
+                    }
+                    className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  >
+                    <option value="Receivable from B2B">Receivable from B2B</option>
+                    <option value="Payable Commission">Payable Commission</option>
+                    <option value="Service Fee Payable">Service Fee Payable</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pl-client" className="block font-medium text-[#0B1F3A] mb-1">
+                    Linked Client File
+                  </label>
+                  <select
+                    id="pl-client"
+                    value={linkedClientId}
+                    onChange={(e) => setLinkedClientId(e.target.value)}
+                    className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  >
+                    <option value="">General Account</option>
+                    {students.map((s) => (
+                      <option key={s.student_id} value={s.student_id}>
+                        {s.student_id} — {s.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pl-amt" className="block font-medium text-[#0B1F3A] mb-1">
+                    Amount (BDT) *
+                  </label>
+                  <input
+                    id="pl-amt"
+                    type="number"
+                    min={1}
+                    required
+                    value={pAmount}
+                    onChange={(e) => setPAmount(e.target.value)}
+                    className="w-full h-9 px-2.5 font-mono tabular-nums bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pl-status" className="block font-medium text-[#0B1F3A] mb-1">
+                    Settlement Status
+                  </label>
+                  <select
+                    id="pl-status"
+                    value={pStatus}
+                    onChange={(e) => {
+                      const val = e.target.value as 'Settled' | 'Pending';
+                      setPStatus(val);
+                      if (val === 'Settled' && pMethod === 'Pending') setPMethod('Bank Transfer');
+                      if (val === 'Pending') setPMethod('Pending');
+                    }}
+                    className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Settled">Settled</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pl-method" className="block font-medium text-[#0B1F3A] mb-1">
+                    Payment Channel
+                  </label>
+                  <select
+                    id="pl-method"
+                    disabled={pStatus === 'Pending'}
+                    value={pMethod}
+                    onChange={(e) => setPMethod(e.target.value as PaymentMethod | 'Pending')}
+                    className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                  >
+                    {pStatus === 'Pending' && <option value="Pending">Pending</option>}
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="bKash">bKash</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="pl-trx" className="block font-medium text-[#0B1F3A] mb-1">
+                    Bank Ref / bKash TrxID {pStatus === 'Settled' ? '*' : ''}
+                  </label>
+                  <input
+                    id="pl-trx"
+                    required={pStatus === 'Settled'}
+                    value={pTrxId}
+                    onChange={(e) => setPTrxId(e.target.value)}
+                    placeholder="Required when Settled"
+                    className="w-full h-9 px-2.5 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="pl-note" className="block font-medium text-[#0B1F3A] mb-1">
+                    Notes
+                  </label>
+                  <input
+                    id="pl-note"
+                    value={pNotes}
+                    onChange={(e) => setPNotes(e.target.value)}
+                    placeholder="e.g., B2B Fixed File Fee"
+                    className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                >
+                  Save Partner Ledger Entry
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Voucher &amp; Date</th>
+                    <th className="px-4 py-3 font-medium">Partner &amp; Direction</th>
+                    <th className="px-4 py-3 font-medium">Linked Client</th>
+                    <th className="px-4 py-3 font-medium">Channel &amp; Status</th>
+                    <th className="px-4 py-3 font-medium text-right">Amount (BDT)</th>
+                    <th className="px-4 py-3 font-medium text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {partnerLedger.map((entry) => (
+                    <tr key={entry.entry_id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono">
+                        <p className="font-semibold text-[#0B1F3A]">{entry.entry_id}</p>
+                        <p className="text-[11px] text-slate-500">{entry.entry_date}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-[#0B1F3A]">{entry.partner_name}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {entry.partner_type} · {entry.direction}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {entry.linked_client_name || 'General'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1 font-medium ${
+                            entry.status === 'Settled' ? 'text-[#16A34A]' : 'text-[#B45309]'
+                          }`}
+                        >
+                          {entry.status === 'Settled' && (
+                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                          )}
+                          {entry.status} ({entry.payment_method})
+                        </span>
+                        {entry.transaction_id && (
+                          <p className="font-mono text-[10px] text-slate-500">
+                            {entry.transaction_id}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                        ৳ {entry.amount_bdt.toLocaleString('en-US')}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenPartnerVoucher(entry)}
+                            className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                            Voucher
+                          </button>
+                          {canDeleteEntry && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onAction(
+                                  'delete_partner_ledger',
+                                  { entry_id: entry.entry_id },
+                                  `Deleted ledger entry ${entry.entry_id}.`
+                                )
+                              }
+                              aria-label={`Delete ledger entry ${entry.entry_id}`}
+                              className="p-1 text-slate-500 hover:text-red-700 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <input
-            required
-            value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
-            placeholder="Payment Purpose (e.g. Germany File Opening & Blocked Account Support) *"
-            className="h-10 px-3 text-xs border border-slate-300 rounded-md"
-          />
-          <input
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Verification notes (optional)"
-            className="h-10 px-3 text-xs border border-slate-300 rounded-md"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="px-5 py-2.5 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
-        >
-          Save Payment & Issue Receipt
-        </button>
-      </form>
-
-      {/* Payments Ledger Table */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
-              <tr>
-                <th className="text-left px-4 py-3 font-medium">Receipt</th>
-                <th className="text-left px-4 py-3 font-medium">Student & Purpose</th>
-                <th className="text-left px-4 py-3 font-medium">Channel & TrxID</th>
-                <th className="text-right px-4 py-3 font-medium">Amount (BDT)</th>
-                <th className="text-right px-4 py-3 font-medium">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {payments.map((p) => (
-                <tr key={p.receipt_no} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 font-mono">
-                    <p className="font-semibold text-[#0B1F3A]">{p.receipt_no}</p>
-                    <p className="text-[11px] text-slate-500">{p.payment_date}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-[#0B1F3A]">{p.student_name}</p>
-                    <p className="text-slate-500">{p.purpose}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-[#16A34A]">{p.payment_method}</p>
-                    <p className="font-mono text-[11px] text-slate-500">{p.transaction_id}</p>
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
-                    ৳ {Number(p.amount_bdt).toLocaleString('en-US')}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => onOpenReceipt(p)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#1D4ED8] hover:bg-slate-100 rounded-sm cursor-pointer"
-                    >
-                      <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                      Receipt
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import crypto from 'crypto';
+import type { EmployeeRole, PermissionKey } from './types';
+import { PERMISSION_KEYS } from './types';
 
 const globalForAuth = globalThis as unknown as {
   __gvcSessionSecret?: string;
   __gvcClaimedAdmin?: {
     email: string;
     fullName: string;
-    role: string;
+    role: EmployeeRole;
     pinHash: string;
   };
 };
@@ -13,6 +15,9 @@ const globalForAuth = globalThis as unknown as {
 function getSessionSecret(): string {
   if (process.env.ADMIN_SESSION_SECRET && process.env.ADMIN_SESSION_SECRET.length >= 16) {
     return process.env.ADMIN_SESSION_SECRET;
+  }
+  if (process.env.APPS_SCRIPT_SECRET && process.env.APPS_SCRIPT_SECRET.length >= 16) {
+    return crypto.createHash('sha256').update(`gvc-session:${process.env.APPS_SCRIPT_SECRET}`).digest('hex');
   }
   if (!globalForAuth.__gvcSessionSecret) {
     globalForAuth.__gvcSessionSecret = crypto.randomBytes(32).toString('hex');
@@ -51,7 +56,8 @@ export function verifyPin(pin: string, storedHash: string): boolean {
 export interface SessionPayload {
   email: string;
   fullName: string;
-  role: string;
+  role: EmployeeRole;
+  permissions: PermissionKey[];
   exp: number;
 }
 
@@ -84,6 +90,9 @@ export function verifySessionToken(token: string | null | undefined): SessionPay
   try {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionPayload;
     if (!parsed.exp || Date.now() > parsed.exp) return null;
+    if (!Array.isArray(parsed.permissions)) {
+      parsed.permissions = [];
+    }
     return parsed;
   } catch {
     return null;
@@ -134,6 +143,7 @@ export function verifyEnvBootstrapAdmin(email: string, pin: string): SessionPayl
     email: email.trim().toLowerCase(),
     fullName: 'Primary Administrator',
     role: 'Super Admin',
+    permissions: [...PERMISSION_KEYS],
     exp: Date.now() + 1000 * 60 * 60 * 12,
   };
 }

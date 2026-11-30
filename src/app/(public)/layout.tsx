@@ -3,7 +3,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { WhatsAppWidget } from '@/components/WhatsAppWidget';
 import { getPublicBundle } from '@/lib/dataStore';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const { settings } = await getPublicBundle();
@@ -23,7 +23,12 @@ export default async function PublicLayout({ children }: { children: React.React
       streetAddress: settings.address,
     },
     openingHours: settings.office_hours,
-    sameAs: [settings.facebook_url, settings.youtube_url, settings.linkedin_url].filter(Boolean),
+    sameAs: [
+      settings.facebook_url,
+      settings.instagram_url,
+      settings.youtube_url,
+      settings.linkedin_url,
+    ].filter(Boolean),
   };
 
   return (

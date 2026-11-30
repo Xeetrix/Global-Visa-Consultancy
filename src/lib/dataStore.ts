@@ -1,6 +1,10 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import {
   DEFAULT_SETTINGS,
   SEED_ATTENDANCE,
+  SEED_AUDIT_LOGS,
   SEED_AUTOMATION_LOGS,
   SEED_BLOGS,
   SEED_COUNTRIES,
@@ -8,34 +12,48 @@ import {
   SEED_LEADS,
   SEED_MARKETING,
   SEED_NOTICES,
+  SEED_PARTNER_LEDGER,
+  SEED_PARTNERS,
   SEED_PAYMENTS,
   SEED_STUDENTS,
   SEED_SUCCESS_STORIES,
 } from './seedData';
+import { normalizeRole, resolvePermissionsForEmployee } from './permissions';
+import { validatePartnerSettlementPayment } from './finance';
+import { sendPushBroadcast, type PushBroadcastResult } from './push';
 import { isAllowedPaymentMethod, isSafeWebhookUrl, maskApplicantName, normalizeDigits } from './security';
 import type {
   AttendanceLog,
+  AuditLogEntry,
   AutomationLog,
   BlogPost,
+  ChecklistItem,
+  ClientNoteEntry,
   CountryProgram,
   CrmStage,
   Employee,
   Lead,
   MarketingPost,
   NoticeItem,
+  Partner,
+  PartnerLedgerEntry,
   PaymentRecord,
+  PermissionKey,
   PublicTrackingResult,
+  PushSubscriptionRecord,
   SiteSettings,
   StudentDocument,
   StudentFile,
   SuccessStory,
 } from './types';
 
-interface MemoryDatabase {
+export interface LocalDatabase {
   settings: SiteSettings;
   countries: CountryProgram[];
   leads: Lead[];
   students: StudentFile[];
+  partners: Partner[];
+  partnerLedger: PartnerLedgerEntry[];
   payments: PaymentRecord[];
   notices: NoticeItem[];
   blogs: BlogPost[];
@@ -43,39 +61,108 @@ interface MemoryDatabase {
   attendance: AttendanceLog[];
   marketing: MarketingPost[];
   successStories: SuccessStory[];
+  pushSubscribers: PushSubscriptionRecord[];
+  auditLogs: AuditLogEntry[];
   automationLogs: AutomationLog[];
 }
 
-const globalForDb = globalThis as unknown as { __gvcDb?: MemoryDatabase };
+const DATA_DIR = path.resolve(os.tmpdir(), 'visa-consultancy-store');
+const LOCAL_DB_FILE = path.resolve(DATA_DIR, 'local-store.json');
 
-function getMemoryDb(): MemoryDatabase {
-  if (!globalForDb.__gvcDb) {
-    globalForDb.__gvcDb = {
-      settings: structuredClone(DEFAULT_SETTINGS),
-      countries: structuredClone(SEED_COUNTRIES),
-      leads: structuredClone(SEED_LEADS),
-      students: structuredClone(SEED_STUDENTS),
-      payments: structuredClone(SEED_PAYMENTS),
-      notices: structuredClone(SEED_NOTICES),
-      blogs: structuredClone(SEED_BLOGS),
-      employees: structuredClone(SEED_EMPLOYEES),
-      attendance: structuredClone(SEED_ATTENDANCE),
-      marketing: structuredClone(SEED_MARKETING),
-      successStories: structuredClone(SEED_SUCCESS_STORIES),
-      automationLogs: structuredClone(SEED_AUTOMATION_LOGS),
-    };
+function ensureConfinedPath(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  if (!resolved.startsWith(DATA_DIR + path.sep)) {
+    throw new Error('Unsafe persistence path detected.');
   }
-  return globalForDb.__gvcDb;
+  return resolved;
+}
+
+function buildSeedDb(): LocalDatabase {
+  return {
+    settings: structuredClone(DEFAULT_SETTINGS),
+    countries: structuredClone(SEED_COUNTRIES),
+    leads: structuredClone(SEED_LEADS),
+    students: structuredClone(SEED_STUDENTS),
+    partners: structuredClone(SEED_PARTNERS),
+    partnerLedger: structuredClone(SEED_PARTNER_LEDGER),
+    payments: structuredClone(SEED_PAYMENTS),
+    notices: structuredClone(SEED_NOTICES),
+    blogs: structuredClone(SEED_BLOGS),
+    employees: structuredClone(SEED_EMPLOYEES),
+    attendance: structuredClone(SEED_ATTENDANCE),
+    marketing: structuredClone(SEED_MARKETING),
+    successStories: structuredClone(SEED_SUCCESS_STORIES),
+    pushSubscribers: [],
+    auditLogs: structuredClone(SEED_AUDIT_LOGS),
+    automationLogs: structuredClone(SEED_AUTOMATION_LOGS),
+  };
+}
+
+function loadLocalDb(): LocalDatabase {
+  try {
+    const safeFile = ensureConfinedPath(LOCAL_DB_FILE);
+    if (fs.existsSync(safeFile)) {
+      const raw = fs.readFileSync(safeFile, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<LocalDatabase>;
+      const fallback = buildSeedDb();
+      return {
+        settings: { ...fallback.settings, ...(parsed.settings || {}) },
+        countries: Array.isArray(parsed.countries) ? parsed.countries : fallback.countries,
+        leads: Array.isArray(parsed.leads) ? parsed.leads : fallback.leads,
+        students: Array.isArray(parsed.students) ? parsed.students : fallback.students,
+        partners: Array.isArray(parsed.partners) ? parsed.partners : fallback.partners,
+        partnerLedger: Array.isArray(parsed.partnerLedger)
+          ? parsed.partnerLedger
+          : fallback.partnerLedger,
+        payments: Array.isArray(parsed.payments) ? parsed.payments : fallback.payments,
+        notices: Array.isArray(parsed.notices) ? parsed.notices : fallback.notices,
+        blogs: Array.isArray(parsed.blogs) ? parsed.blogs : fallback.blogs,
+        employees: Array.isArray(parsed.employees) ? parsed.employees : fallback.employees,
+        attendance: Array.isArray(parsed.attendance) ? parsed.attendance : fallback.attendance,
+        marketing: Array.isArray(parsed.marketing) ? parsed.marketing : fallback.marketing,
+        successStories: Array.isArray(parsed.successStories)
+          ? parsed.successStories
+          : fallback.successStories,
+        pushSubscribers: Array.isArray(parsed.pushSubscribers) ? parsed.pushSubscribers : [],
+        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : fallback.auditLogs,
+        automationLogs: Array.isArray(parsed.automationLogs)
+          ? parsed.automationLogs
+          : fallback.automationLogs,
+      };
+    }
+  } catch (err) {
+    console.error('[LocalDB read fallback]', err);
+  }
+  const fresh = buildSeedDb();
+  persistLocalDb(fresh);
+  return fresh;
+}
+
+function persistLocalDb(db: LocalDatabase): void {
+  try {
+    const safeFile = ensureConfinedPath(LOCAL_DB_FILE);
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpFile = ensureConfinedPath(path.join(DATA_DIR, `local-store.${process.pid}.${Date.now()}.tmp`));
+    fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
+    fs.renameSync(tmpFile, safeFile);
+  } catch (err) {
+    // On read-only serverless filesystems (e.g. Vercel when Apps Script is active), fail silently
+    console.warn('[LocalDB write skipped]', err instanceof Error ? err.message : err);
+  }
 }
 
 export function isAppsScriptConnected(): boolean {
-  return Boolean(process.env.APPS_SCRIPT_URL && process.env.APPS_SCRIPT_SECRET);
+  return Boolean(process.env.APPS_SCRIPT_URL?.trim() && process.env.APPS_SCRIPT_SECRET?.trim());
 }
 
-async function callAppsScriptGet<T>(resource: string, extraParams?: Record<string, string>): Promise<T | null> {
+async function callAppsScriptGet<T>(
+  resource: string,
+  extraParams?: Record<string, string>,
+  options?: { noStore?: boolean }
+): Promise<T | null> {
   if (!isAppsScriptConnected()) return null;
-  const baseUrl = process.env.APPS_SCRIPT_URL!;
-  const secret = process.env.APPS_SCRIPT_SECRET!;
+  const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
+  const secret = process.env.APPS_SCRIPT_SECRET!.trim();
   const url = new URL(baseUrl);
   url.searchParams.set('resource', resource);
   url.searchParams.set('secret', secret);
@@ -84,55 +171,92 @@ async function callAppsScriptGet<T>(resource: string, extraParams?: Record<strin
   }
 
   try {
-    const res = await fetch(url.toString(), {
-      method: 'GET',
-      next: { revalidate: 60, tags: ['cms-data', resource] },
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { ok: boolean; data?: T };
-    return json.ok ? (json.data ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
-async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T | null> {
-  if (!isAppsScriptConnected()) return null;
-  try {
-    const res = await fetch(process.env.APPS_SCRIPT_URL!, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        secret: process.env.APPS_SCRIPT_SECRET!,
-        action,
-        data,
-      }),
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { ok: boolean; data?: T; error?: string };
+    const res = await fetch(
+      url.toString(),
+      options?.noStore
+        ? { method: 'GET', cache: 'no-store', redirect: 'follow' }
+        : {
+            method: 'GET',
+            redirect: 'follow',
+            next: { revalidate: 30, tags: ['cms-data', resource] },
+          }
+    );
+    if (!res.ok) {
+      console.warn('[AppsScript GET HTTP fallback]', resource, res.status);
+      return null;
+    }
+    const text = await res.text();
+    const json = JSON.parse(text) as { ok: boolean; data?: T; error?: string };
     if (!json.ok) {
-      throw new Error(json.error || 'Apps Script request failed');
+      console.warn('[AppsScript GET fallback]', resource, json.error);
+      return null;
     }
     return json.data ?? null;
   } catch (err) {
-    console.error('[AppsScript POST error]', action, err);
+    console.warn('[AppsScript GET fallback]', resource, err instanceof Error ? err.message : err);
     return null;
   }
 }
 
-function parseSettingsRows(rows: Array<Record<string, string>>): SiteSettings {
+/**
+ * Sends a mutation to live Google Apps Script.
+ * NEVER silently swallows errors when APPS_SCRIPT_URL is connected — surfaces clear diagnostics
+ * so Admin UI never shows a false green "Saved!" if Google Sheet rejected the write.
+ */
+async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T | null> {
+  if (!isAppsScriptConnected()) return null;
+  const res = await fetch(process.env.APPS_SCRIPT_URL!.trim(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      secret: process.env.APPS_SCRIPT_SECRET!.trim(),
+      action,
+      data,
+    }),
+    redirect: 'follow',
+    cache: 'no-store',
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Google Apps Script returned HTTP ${res.status} for "${action}". Check deployment access & New Version.`);
+  }
+  let json: { ok: boolean; data?: T; error?: string };
+  try {
+    json = JSON.parse(text) as { ok: boolean; data?: T; error?: string };
+  } catch {
+    throw new Error(
+      `Google Apps Script returned non-JSON output for "${action}". Verify Web App is deployed with "Anyone" access and latest Code.gs.`
+    );
+  }
+  if (!json.ok) {
+    if (String(json.error || '').toLowerCase().includes('unauthorized')) {
+      throw new Error(
+        'Google Apps Script returned Unauthorized. Ensure APPS_SCRIPT_SECRET matches Google Apps Script -> Project Settings -> Script Properties, then Deploy -> Manage deployments -> Edit -> New version.'
+      );
+    }
+    throw new Error(json.error || `Google Apps Script rejected action "${action}".`);
+  }
+  return json.data ?? null;
+}
+
+function parseSettingsRows(rows: Array<Record<string, unknown>>): SiteSettings {
   const merged: SiteSettings = { ...DEFAULT_SETTINGS };
   const record = merged as unknown as Record<string, string>;
   for (const row of rows) {
     const key = String(row.key || '').trim();
     if (!key) continue;
-    if (key in record && row.value !== undefined && row.value !== '') {
-      record[key] = String(row.value);
+    const rawVal = row.value !== undefined && row.value !== null ? String(row.value) : '';
+    const rawValBn = row.value_bn !== undefined && row.value_bn !== null ? String(row.value_bn) : '';
+    if (key in record && rawVal !== '') {
+      record[key] = rawVal;
     }
     const bnKey = `${key}_bn`;
-    if (bnKey in record && row.value_bn !== undefined && row.value_bn !== '') {
-      record[bnKey] = String(row.value_bn);
+    if (bnKey in record && rawValBn !== '') {
+      record[bnKey] = rawValBn;
+    }
+    // Also support direct *_bn / *_en keys stored flat in Settings
+    if (key.endsWith('_bn') && key in record && rawVal !== '') {
+      record[key] = rawVal;
     }
   }
   return merged;
@@ -148,13 +272,109 @@ function parseJsonSafe<T>(val: unknown, fallback: T): T {
   }
 }
 
+function normalizeCountry(c: Record<string, unknown>): CountryProgram {
+  return {
+    slug: String(c.slug || ''),
+    name_en: String(c.name_en || ''),
+    name_bn: String(c.name_bn || c.name_en || ''),
+    region: String(c.region || ''),
+    visa_types: String(c.visa_types || ''),
+    processing_time: String(c.processing_time || ''),
+    tuition_or_fee_range: String(c.tuition_or_fee_range || ''),
+    intake_months: String(c.intake_months || ''),
+    short_summary_en: String(c.short_summary_en || ''),
+    short_summary_bn: String(c.short_summary_bn || c.short_summary_en || ''),
+    requirements: parseJsonSafe<string[]>(c.requirements_json ?? c.requirements, []),
+    faqs: parseJsonSafe(c.faqs_json ?? c.faqs, []),
+    cover_image_url: String(c.cover_image_url || '/images/hero-consultancy.jpg'),
+    featured: String(c.featured).toLowerCase() === 'true',
+    status: c.status === 'Draft' ? 'Draft' : 'Active',
+    updated_at: String(c.updated_at || new Date().toISOString()),
+  };
+}
+
+function normalizeLead(raw: Record<string, unknown>): Lead {
+  return {
+    ...(raw as unknown as Lead),
+    lead_id: String(raw.lead_id || ''),
+    phone: String(raw.phone || ''),
+    passport_no: String(raw.passport_no || ''),
+    notes: String(raw.notes || ''),
+    notes_log: parseJsonSafe<ClientNoteEntry[]>(raw.notes_log_json ?? raw.notes_log, []),
+    partner_id: raw.partner_id ? String(raw.partner_id) : '',
+    partner_name: raw.partner_name ? String(raw.partner_name) : '',
+    contract_fee_bdt: Number(raw.contract_fee_bdt || 0),
+  };
+}
+
+function normalizeStudent(raw: Record<string, unknown>): StudentFile {
+  return {
+    ...(raw as unknown as StudentFile),
+    student_id: String(raw.student_id || ''),
+    phone: String(raw.phone || ''),
+    passport_no: String(raw.passport_no || ''),
+    documents: parseJsonSafe<StudentDocument[]>(raw.documents_json ?? raw.documents, []),
+    checklist: parseJsonSafe<ChecklistItem[]>(raw.checklist_json ?? raw.checklist, []),
+    notes_log: parseJsonSafe<ClientNoteEntry[]>(raw.notes_log_json ?? raw.notes_log, []),
+    partner_id: raw.partner_id ? String(raw.partner_id) : '',
+    partner_name: raw.partner_name ? String(raw.partner_name) : '',
+    service_partner_id: raw.service_partner_id ? String(raw.service_partner_id) : '',
+    university_partner_id: raw.university_partner_id ? String(raw.university_partner_id) : '',
+    contract_fee_bdt: Number(raw.contract_fee_bdt || 0),
+  };
+}
+
+function normalizeEmployee(raw: Record<string, unknown>): Employee {
+  const role = normalizeRole(String(raw.role || ''));
+  const parsedPerms = parseJsonSafe<PermissionKey[]>(raw.permissions_json ?? raw.permissions, []);
+  return {
+    ...(raw as unknown as Employee),
+    employee_id: String(raw.employee_id || ''),
+    email: String(raw.email || '').trim().toLowerCase(),
+    phone: String(raw.phone || ''),
+    role,
+    permissions: resolvePermissionsForEmployee({ role, permissions: parsedPerms }),
+    assigned_tasks: parseJsonSafe(raw.assigned_tasks_json ?? raw.assigned_tasks, []),
+    status: raw.status === 'Inactive' ? 'Inactive' : 'Active',
+  };
+}
+
+export async function recordAuditLog(entry: {
+  actor_email: string;
+  actor_name: string;
+  action: string;
+  target: string;
+  summary: string;
+}): Promise<AuditLogEntry> {
+  const db = loadLocalDb();
+  const audit: AuditLogEntry = {
+    audit_id: `AUD-${Date.now().toString().slice(-6)}`,
+    actor_email: entry.actor_email,
+    actor_name: entry.actor_name,
+    action: entry.action,
+    target: entry.target,
+    summary: entry.summary,
+    created_at: new Date().toISOString(),
+  };
+  db.auditLogs = [audit, ...db.auditLogs].slice(0, 200);
+  persistLocalDb(db);
+  if (isAppsScriptConnected()) {
+    try {
+      await callAppsScriptPost('log_audit', audit);
+    } catch {
+      // Non-blocking if user hasn't run upgradeDatabaseSchema yet
+    }
+  }
+  return audit;
+}
+
 export async function dispatchAutomationEvent(
   event: AutomationLog['event'],
   recipient: string,
   summary: string,
   payload: Record<string, unknown>
 ): Promise<AutomationLog> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const webhookUrl = process.env.AUTOMATION_WEBHOOK_URL?.trim();
   let channel = 'Internal Log + Apps Script Email';
 
@@ -191,7 +411,8 @@ export async function dispatchAutomationEvent(
     summary,
     created_at: new Date().toISOString(),
   };
-  db.automationLogs.unshift(log);
+  db.automationLogs = [log, ...db.automationLogs].slice(0, 100);
+  persistLocalDb(db);
   return log;
 }
 
@@ -203,14 +424,15 @@ export async function getPublicBundle(): Promise<{
   successStories: SuccessStory[];
   connected: boolean;
 }> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
 
   if (isAppsScriptConnected()) {
     const remote = await callAppsScriptGet<{
-      settings?: Array<Record<string, string>>;
+      settings?: Array<Record<string, unknown>>;
       countries?: Array<Record<string, unknown>>;
       notices?: Array<Record<string, unknown>>;
       blogs?: Array<Record<string, unknown>>;
+      successStories?: Array<Record<string, unknown>>;
     }>('public_bundle');
 
     if (remote) {
@@ -219,44 +441,29 @@ export async function getPublicBundle(): Promise<{
           ? parseSettingsRows(remote.settings)
           : db.settings;
 
-      const countries: CountryProgram[] =
-        remote.countries && remote.countries.length > 0
-          ? remote.countries.map((c) => ({
-              slug: String(c.slug || ''),
-              name_en: String(c.name_en || ''),
-              name_bn: String(c.name_bn || c.name_en || ''),
-              region: String(c.region || ''),
-              visa_types: String(c.visa_types || ''),
-              processing_time: String(c.processing_time || ''),
-              tuition_or_fee_range: String(c.tuition_or_fee_range || ''),
-              intake_months: String(c.intake_months || ''),
-              short_summary_en: String(c.short_summary_en || ''),
-              short_summary_bn: String(c.short_summary_bn || c.short_summary_en || ''),
-              requirements: parseJsonSafe<string[]>(c.requirements_json, []),
-              faqs: parseJsonSafe(c.faqs_json, []),
-              cover_image_url: String(c.cover_image_url || '/images/hero-consultancy.jpg'),
-              featured: String(c.featured).toLowerCase() === 'true',
-              status: c.status === 'Draft' ? 'Draft' : 'Active',
-              updated_at: String(c.updated_at || new Date().toISOString()),
-            }))
-          : db.countries;
+      const countries: CountryProgram[] = Array.isArray(remote.countries) && remote.countries.length > 0
+        ? remote.countries.map(normalizeCountry)
+        : db.countries;
 
-      const notices: NoticeItem[] =
-        remote.notices && remote.notices.length > 0
-          ? (remote.notices as unknown as NoticeItem[])
-          : db.notices;
+      const notices: NoticeItem[] = Array.isArray(remote.notices)
+        ? (remote.notices as unknown as NoticeItem[])
+        : db.notices;
 
-      const blogs: BlogPost[] =
-        remote.blogs && remote.blogs.length > 0
-          ? (remote.blogs as unknown as BlogPost[])
-          : db.blogs;
+      const blogs: BlogPost[] = Array.isArray(remote.blogs)
+        ? (remote.blogs as unknown as BlogPost[])
+        : db.blogs;
+
+      const successStories: SuccessStory[] =
+        Array.isArray(remote.successStories) && remote.successStories.length > 0
+          ? (remote.successStories as unknown as SuccessStory[])
+          : db.successStories;
 
       return {
         settings,
         countries: countries.filter((c) => c.status === 'Active'),
         notices: notices.filter((n) => n.status === 'Published'),
         blogs: blogs.filter((b) => b.status === 'Published'),
-        successStories: db.successStories,
+        successStories: successStories.filter((s) => s.status !== 'Draft'),
         connected: true,
       };
     }
@@ -267,68 +474,67 @@ export async function getPublicBundle(): Promise<{
     countries: db.countries.filter((c) => c.status === 'Active'),
     notices: db.notices.filter((n) => n.status === 'Published'),
     blogs: db.blogs.filter((b) => b.status === 'Published'),
-    successStories: db.successStories,
+    successStories: db.successStories.filter((s) => s.status !== 'Draft'),
     connected: isAppsScriptConnected(),
   };
 }
 
 export async function getAdminBundle() {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
 
   if (isAppsScriptConnected()) {
-    const remote = await callAppsScriptGet<Record<string, unknown[]>>('admin_bundle');
+    // CRITICAL FIX: always cache: 'no-store' for Admin Bundle so edits reflect immediately on Vercel!
+    const remote = await callAppsScriptGet<Record<string, unknown[]>>('admin_bundle', undefined, {
+      noStore: true,
+    });
     if (remote) {
       return {
         connected: true,
         settings:
           remote.settings && remote.settings.length > 0
-            ? parseSettingsRows(remote.settings as Array<Record<string, string>>)
+            ? parseSettingsRows(remote.settings as Array<Record<string, unknown>>)
             : db.settings,
         countries:
-          remote.countries && remote.countries.length > 0
-            ? (remote.countries as Array<Record<string, unknown>>).map((c) => ({
-                slug: String(c.slug || ''),
-                name_en: String(c.name_en || ''),
-                name_bn: String(c.name_bn || c.name_en || ''),
-                region: String(c.region || ''),
-                visa_types: String(c.visa_types || ''),
-                processing_time: String(c.processing_time || ''),
-                tuition_or_fee_range: String(c.tuition_or_fee_range || ''),
-                intake_months: String(c.intake_months || ''),
-                short_summary_en: String(c.short_summary_en || ''),
-                short_summary_bn: String(c.short_summary_bn || ''),
-                requirements: parseJsonSafe<string[]>(c.requirements_json, []),
-                faqs: parseJsonSafe(c.faqs_json, []),
-                cover_image_url: String(c.cover_image_url || '/images/hero-consultancy.jpg'),
-                featured: String(c.featured).toLowerCase() === 'true',
-                status: c.status === 'Draft' ? 'Draft' : 'Active',
-                updated_at: String(c.updated_at || new Date().toISOString()),
-              }))
+          Array.isArray(remote.countries) && remote.countries.length > 0
+            ? (remote.countries as Array<Record<string, unknown>>).map(normalizeCountry)
             : db.countries,
-        leads: (remote.leads as Lead[])?.length ? (remote.leads as Lead[]) : db.leads,
-        students: (remote.students as Array<Record<string, unknown>>)?.length
-          ? (remote.students as Array<Record<string, unknown>>).map((s) => ({
-              ...(s as unknown as StudentFile),
-              documents: parseJsonSafe<StudentDocument[]>(s.documents_json, []),
-            }))
+        leads: Array.isArray(remote.leads)
+          ? (remote.leads as Array<Record<string, unknown>>).map(normalizeLead)
+          : db.leads,
+        students: Array.isArray(remote.students)
+          ? (remote.students as Array<Record<string, unknown>>).map(normalizeStudent)
           : db.students,
-        payments: (remote.payments as PaymentRecord[])?.length
-          ? (remote.payments as PaymentRecord[])
+        partners: Array.isArray(remote.partners)
+          ? (remote.partners as unknown as Partner[])
+          : db.partners,
+        partnerLedger: Array.isArray(remote.partnerLedger)
+          ? (remote.partnerLedger as unknown as PartnerLedgerEntry[])
+          : db.partnerLedger,
+        payments: Array.isArray(remote.payments)
+          ? (remote.payments as unknown as PaymentRecord[])
           : db.payments,
-        notices: (remote.notices as NoticeItem[])?.length ? (remote.notices as NoticeItem[]) : db.notices,
-        blogs: (remote.blogs as BlogPost[])?.length ? (remote.blogs as BlogPost[]) : db.blogs,
-        employees: (remote.employees as Array<Record<string, unknown>>)?.length
-          ? (remote.employees as Array<Record<string, unknown>>).map((e) => ({
-              ...(e as unknown as Employee),
-              assigned_tasks: parseJsonSafe(e.assigned_tasks_json, []),
-            }))
-          : db.employees,
-        attendance: (remote.attendance as AttendanceLog[])?.length
-          ? (remote.attendance as AttendanceLog[])
+        notices: Array.isArray(remote.notices)
+          ? (remote.notices as unknown as NoticeItem[])
+          : db.notices,
+        blogs: Array.isArray(remote.blogs) ? (remote.blogs as unknown as BlogPost[]) : db.blogs,
+        successStories: Array.isArray(remote.successStories)
+          ? (remote.successStories as unknown as SuccessStory[])
+          : db.successStories,
+        employees: Array.isArray(remote.employees) && remote.employees.length > 0
+          ? (remote.employees as Array<Record<string, unknown>>).map(normalizeEmployee)
+          : db.employees.map((e) => normalizeEmployee(e as unknown as Record<string, unknown>)),
+        attendance: Array.isArray(remote.attendance)
+          ? (remote.attendance as unknown as AttendanceLog[])
           : db.attendance,
-        marketing: (remote.marketing as MarketingPost[])?.length
-          ? (remote.marketing as MarketingPost[])
+        marketing: Array.isArray(remote.marketing)
+          ? (remote.marketing as unknown as MarketingPost[])
           : db.marketing,
+        pushSubscribers: Array.isArray(remote.pushSubscribers)
+          ? (remote.pushSubscribers as unknown as PushSubscriptionRecord[])
+          : db.pushSubscribers,
+        auditLogs: Array.isArray(remote.auditLogs)
+          ? (remote.auditLogs as unknown as AuditLogEntry[])
+          : db.auditLogs,
         automationLogs: db.automationLogs,
       };
     }
@@ -337,6 +543,7 @@ export async function getAdminBundle() {
   return {
     connected: false,
     ...db,
+    employees: db.employees.map((e) => normalizeEmployee(e as unknown as Record<string, unknown>)),
   };
 }
 
@@ -346,10 +553,14 @@ export async function trackApplicationByQuery(rawQuery: string): Promise<PublicT
   const lower = cleaned.toLowerCase();
   const digits = normalizeDigits(cleaned);
 
-  const db = getMemoryDb();
+  const db = loadLocalDb();
 
   if (isAppsScriptConnected()) {
-    const remote = await callAppsScriptGet<Record<string, string>>('track', { query: cleaned });
+    const remote = await callAppsScriptGet<Record<string, string>>(
+      'track',
+      { query: cleaned },
+      { noStore: true }
+    );
     if (remote) {
       return {
         reference_id: remote.student_id || remote.lead_id || 'FILE',
@@ -417,9 +628,12 @@ export async function createLeadRecord(input: {
   visa_category: string;
   education_or_profile: string;
   source?: string;
+  partner_id?: string;
+  partner_name?: string;
+  assigned_to?: string;
   notes?: string;
 }): Promise<Lead> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const now = new Date().toISOString();
   const newLead: Lead = {
     lead_id: `LD-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -433,14 +647,32 @@ export async function createLeadRecord(input: {
     education_or_profile: input.education_or_profile.trim(),
     source: input.source || 'Website Assessment',
     stage: 'New Lead',
-    assigned_to: db.employees[0]?.email || 'Unassigned',
+    assigned_to: input.assigned_to || db.employees[0]?.email || 'Unassigned',
     next_followup_date: now.slice(0, 10),
     notes: (input.notes || '').trim(),
+    notes_log: input.notes
+      ? [
+          {
+            note_id: `NOTE-${Date.now().toString().slice(-4)}`,
+            author: 'System / Intake',
+            text: input.notes.trim(),
+            created_at: now,
+          },
+        ]
+      : [],
+    partner_id: input.partner_id || '',
+    partner_name: input.partner_name || '',
+    contract_fee_bdt: 0,
     updated_at: now,
   };
 
+  await callAppsScriptPost('create_lead', {
+    ...newLead,
+    notes_log_json: JSON.stringify(newLead.notes_log || []),
+  });
+
   db.leads.unshift(newLead);
-  await callAppsScriptPost('create_lead', newLead);
+  persistLocalDb(db);
   await dispatchAutomationEvent(
     'lead.created',
     db.settings.email,
@@ -451,26 +683,36 @@ export async function createLeadRecord(input: {
 }
 
 export async function updateLeadRecord(updated: Partial<Lead> & { lead_id: string }): Promise<Lead | null> {
-  const db = getMemoryDb();
-  const idx = db.leads.findIndex((l) => l.lead_id === updated.lead_id);
-  if (idx === -1) return null;
+  const db = loadLocalDb();
+  let existing = db.leads.find((l) => l.lead_id === updated.lead_id);
+  if (!existing && isAppsScriptConnected()) {
+    const bundle = await getAdminBundle();
+    existing = bundle.leads.find((l) => l.lead_id === updated.lead_id);
+  }
+  if (!existing) return null;
 
-  const prevStage = db.leads[idx].stage;
+  const prevStage = existing.stage;
   const nextLead: Lead = {
-    ...db.leads[idx],
+    ...existing,
     ...updated,
     updated_at: new Date().toISOString(),
   };
-  db.leads[idx] = nextLead;
 
-  // Keep linked student stage synchronized
+  await callAppsScriptPost('upsert_lead', {
+    ...nextLead,
+    notes_log_json: JSON.stringify(nextLead.notes_log || []),
+  });
+
+  const idx = db.leads.findIndex((l) => l.lead_id === nextLead.lead_id);
+  if (idx >= 0) db.leads[idx] = nextLead;
+  else db.leads.unshift(nextLead);
+
   const linkedStudent = db.students.find((s) => s.lead_id === nextLead.lead_id);
   if (linkedStudent && updated.stage) {
     linkedStudent.current_stage = updated.stage;
     linkedStudent.updated_at = nextLead.updated_at;
   }
-
-  await callAppsScriptPost('upsert_lead', nextLead);
+  persistLocalDb(db);
 
   if (nextLead.stage === 'Visa Approved' && prevStage !== 'Visa Approved') {
     await dispatchAutomationEvent(
@@ -483,56 +725,81 @@ export async function updateLeadRecord(updated: Partial<Lead> & { lead_id: strin
   return nextLead;
 }
 
+export async function deleteLeadRecord(leadId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Leads', id_key: 'lead_id', id_value: leadId });
+  db.leads = db.leads.filter((l) => l.lead_id !== leadId);
+  persistLocalDb(db);
+  return true;
+}
+
 export async function upsertStudentRecord(
   input: Partial<StudentFile> & { full_name: string; phone: string; target_country: string }
 ): Promise<StudentFile> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const now = new Date().toISOString();
-  const existingIdx = input.student_id
-    ? db.students.findIndex((s) => s.student_id === input.student_id)
-    : -1;
-
-  const prevStage = existingIdx >= 0 ? db.students[existingIdx].current_stage : null;
-
-  const record: StudentFile =
-    existingIdx >= 0
-      ? {
-          ...db.students[existingIdx],
-          ...input,
-          updated_at: now,
-        }
-      : {
-          student_id: `STD-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
-          lead_id: input.lead_id || '',
-          full_name: input.full_name.trim(),
-          phone: input.phone.trim(),
-          email: (input.email || '').trim(),
-          passport_no: (input.passport_no || '').trim().toUpperCase(),
-          target_country: input.target_country.trim(),
-          university_or_employer: input.university_or_employer || 'Pending Allocation',
-          visa_type: input.visa_type || 'Student / Work Visa',
-          current_stage: input.current_stage || 'Documents Collected',
-          status_note_public:
-            input.status_note_public ||
-            'Your student dossier has been registered and is undergoing document audit.',
-          drive_folder_id: input.drive_folder_id || `folder-${Date.now()}`,
-          drive_folder_url: input.drive_folder_url || 'https://drive.google.com',
-          documents: input.documents || [],
-          counselor_email: input.counselor_email || db.employees[0]?.email || '',
-          created_at: now,
-          updated_at: now,
-        };
-
-  if (existingIdx >= 0) {
-    db.students[existingIdx] = record;
-  } else {
-    db.students.unshift(record);
+  let existing = input.student_id ? db.students.find((s) => s.student_id === input.student_id) : undefined;
+  if (!existing && input.student_id && isAppsScriptConnected()) {
+    const bundle = await getAdminBundle();
+    existing = bundle.students.find((s) => s.student_id === input.student_id);
   }
+  const prevStage = existing ? existing.current_stage : null;
+
+  const defaultChecklist: ChecklistItem[] = [
+    { item_id: 'chk-1', label: 'Passport Copy (12+ Months Validity)', status: 'Pending' },
+    { item_id: 'chk-2', label: 'Academic Transcripts & Certificates', status: 'Pending' },
+    { item_id: 'chk-3', label: 'IELTS / TOPIK / Language Score', status: 'Pending' },
+    { item_id: 'chk-4', label: 'Financial Solvency / Blocked Account', status: 'Pending' },
+    { item_id: 'chk-5', label: 'Offer Letter / CoA / CAS', status: 'Pending' },
+    { item_id: 'chk-6', label: 'Embassy Filing & Biometrics', status: 'Pending' },
+  ];
+
+  const record: StudentFile = existing
+    ? {
+        ...existing,
+        ...input,
+        updated_at: now,
+      }
+    : {
+        student_id: `STD-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+        lead_id: input.lead_id || '',
+        full_name: input.full_name.trim(),
+        phone: input.phone.trim(),
+        email: (input.email || '').trim(),
+        passport_no: (input.passport_no || '').trim().toUpperCase(),
+        target_country: input.target_country.trim(),
+        university_or_employer: input.university_or_employer || 'Pending Allocation',
+        visa_type: input.visa_type || 'Student / Work Visa',
+        current_stage: input.current_stage || 'Documents Collected',
+        status_note_public:
+          input.status_note_public ||
+          'Your student dossier has been registered and is undergoing document audit.',
+        drive_folder_id: input.drive_folder_id || `folder-${Date.now()}`,
+        drive_folder_url: input.drive_folder_url || 'https://drive.google.com',
+        documents: input.documents || [],
+        checklist: input.checklist || defaultChecklist,
+        notes_log: input.notes_log || [],
+        partner_id: input.partner_id || '',
+        partner_name: input.partner_name || '',
+        service_partner_id: input.service_partner_id || '',
+        university_partner_id: input.university_partner_id || '',
+        contract_fee_bdt: Number(input.contract_fee_bdt || 0),
+        counselor_email: input.counselor_email || db.employees[0]?.email || '',
+        created_at: now,
+        updated_at: now,
+      };
 
   await callAppsScriptPost('upsert_student', {
     ...record,
     documents_json: JSON.stringify(record.documents),
+    checklist_json: JSON.stringify(record.checklist || []),
+    notes_log_json: JSON.stringify(record.notes_log || []),
   });
+
+  const idx = db.students.findIndex((s) => s.student_id === record.student_id);
+  if (idx >= 0) db.students[idx] = record;
+  else db.students.unshift(record);
+  persistLocalDb(db);
 
   if (record.current_stage === 'Visa Approved' && prevStage !== 'Visa Approved') {
     await dispatchAutomationEvent(
@@ -546,18 +813,25 @@ export async function upsertStudentRecord(
   return record;
 }
 
+export async function deleteStudentRecord(studentId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Students', id_key: 'student_id', id_value: studentId });
+  db.students = db.students.filter((s) => s.student_id !== studentId);
+  persistLocalDb(db);
+  return true;
+}
+
 export async function attachStudentDocument(
   studentId: string,
   doc: Omit<StudentDocument, 'doc_id' | 'uploaded_at'>,
   base64Content?: string,
   mimeType?: string
 ): Promise<StudentFile | null> {
-  const db = getMemoryDb();
-  const student = db.students.find((s) => s.student_id === studentId);
+  const bundle = await getAdminBundle();
+  const student = bundle.students.find((s) => s.student_id === studentId);
   if (!student) return null;
 
   let finalUrl = doc.url || 'https://drive.google.com';
-
   if (base64Content && isAppsScriptConnected()) {
     const uploaded = await callAppsScriptPost<{ url: string }>('upload_file', {
       bucket: 'students',
@@ -566,9 +840,7 @@ export async function attachStudentDocument(
       mimeType: mimeType || 'application/pdf',
       base64Content,
     });
-    if (uploaded?.url) {
-      finalUrl = uploaded.url;
-    }
+    if (uploaded?.url) finalUrl = uploaded.url;
   }
 
   const entry: StudentDocument = {
@@ -580,15 +852,169 @@ export async function attachStudentDocument(
     uploaded_by: doc.uploaded_by,
   };
 
-  student.documents = [entry, ...student.documents];
-  student.updated_at = new Date().toISOString();
-
-  await callAppsScriptPost('upsert_student', {
+  return upsertStudentRecord({
     ...student,
-    documents_json: JSON.stringify(student.documents),
+    documents: [entry, ...student.documents],
   });
+}
 
-  return student;
+export async function updateOrDeleteStudentDocument(
+  studentId: string,
+  docId: string,
+  mode: 'update' | 'delete',
+  updates?: { title?: string; url?: string }
+): Promise<StudentFile | null> {
+  const bundle = await getAdminBundle();
+  const student = bundle.students.find((s) => s.student_id === studentId);
+  if (!student) return null;
+
+  const nextDocs =
+    mode === 'delete'
+      ? student.documents.filter((d) => d.doc_id !== docId)
+      : student.documents.map((d) =>
+          d.doc_id === docId
+            ? {
+                ...d,
+                title: updates?.title?.trim() || d.title,
+                url: updates?.url?.trim() || d.url,
+              }
+            : d
+        );
+
+  return upsertStudentRecord({
+    ...student,
+    documents: nextDocs,
+  });
+}
+
+export async function upsertPartnerRecord(
+  input: Partial<Partner> & { organization_name: string; partner_type: Partner['partner_type'] }
+): Promise<Partner> {
+  const db = loadLocalDb();
+  const now = new Date().toISOString();
+  const existing = input.partner_id
+    ? db.partners.find((p) => p.partner_id === input.partner_id)
+    : undefined;
+
+  const prefix =
+    input.partner_type === 'B2B Agent'
+      ? 'PRT-B2B'
+      : input.partner_type === 'Service Partner'
+      ? 'PRT-SVC'
+      : 'PRT-UNI';
+
+  const record: Partner = {
+    partner_id: existing?.partner_id || `${prefix}-${Math.floor(100 + Math.random() * 900)}`,
+    partner_type: input.partner_type,
+    organization_name: input.organization_name.trim(),
+    contact_person: (input.contact_person ?? existing?.contact_person ?? '').trim(),
+    phone: (input.phone ?? existing?.phone ?? '').trim(),
+    email: (input.email ?? existing?.email ?? '').trim(),
+    country_focus: (input.country_focus ?? existing?.country_focus ?? 'All Destinations').trim(),
+    service_scope: (input.service_scope ?? existing?.service_scope ?? '').trim(),
+    business_model:
+      input.business_model ??
+      existing?.business_model ??
+      (input.partner_type === 'B2B Agent'
+        ? 'Commission Payable'
+        : input.partner_type === 'Service Partner'
+        ? 'Service Fee'
+        : 'University Commission'),
+    rate_or_commission: (input.rate_or_commission ?? existing?.rate_or_commission ?? '').trim(),
+    payout_account: (input.payout_account ?? existing?.payout_account ?? '').trim(),
+    portal_or_doc_url: (input.portal_or_doc_url ?? existing?.portal_or_doc_url ?? '').trim(),
+    status: input.status ?? existing?.status ?? 'Active',
+    notes: (input.notes ?? existing?.notes ?? '').trim(),
+    created_at: existing?.created_at || now,
+    updated_at: now,
+  };
+
+  await callAppsScriptPost('upsert_partner', record);
+
+  const idx = db.partners.findIndex((p) => p.partner_id === record.partner_id);
+  if (idx >= 0) db.partners[idx] = record;
+  else db.partners.unshift(record);
+  persistLocalDb(db);
+  return record;
+}
+
+export async function deletePartnerRecord(partnerId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Partners', id_key: 'partner_id', id_value: partnerId });
+  db.partners = db.partners.filter((p) => p.partner_id !== partnerId);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function upsertPartnerLedgerRecord(input: {
+  entry_id?: string;
+  entry_date?: string;
+  partner_id: string;
+  partner_name: string;
+  partner_type: Partner['partner_type'];
+  linked_client_id?: string;
+  linked_client_name?: string;
+  direction: PartnerLedgerEntry['direction'];
+  amount_bdt: number;
+  payment_method: unknown;
+  transaction_id?: string;
+  status: 'Settled' | 'Pending';
+  verified_by: string;
+  notes?: string;
+}): Promise<PartnerLedgerEntry> {
+  if (!Number.isFinite(input.amount_bdt) || input.amount_bdt <= 0) {
+    throw new Error('Ledger amount must be greater than zero.');
+  }
+  const check = validatePartnerSettlementPayment(
+    input.status,
+    input.payment_method,
+    input.transaction_id || ''
+  );
+  if (!check.valid) {
+    throw new Error(check.error || 'Invalid settlement method.');
+  }
+
+  const db = loadLocalDb();
+  const now = new Date().toISOString();
+  const record: PartnerLedgerEntry = {
+    entry_id: input.entry_id || `PLG-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+    entry_date: input.entry_date || now.slice(0, 10),
+    partner_id: input.partner_id,
+    partner_name: input.partner_name.trim(),
+    partner_type: input.partner_type,
+    linked_client_id: (input.linked_client_id || '').trim(),
+    linked_client_name: (input.linked_client_name || '').trim(),
+    direction: input.direction,
+    amount_bdt: Math.round(input.amount_bdt),
+    payment_method: (input.status === 'Pending' && !isAllowedPaymentMethod(input.payment_method)
+      ? 'Pending'
+      : input.payment_method) as PartnerLedgerEntry['payment_method'],
+    transaction_id: (input.transaction_id || '').trim().toUpperCase(),
+    status: input.status,
+    verified_by: input.verified_by,
+    notes: (input.notes || '').trim(),
+    created_at: now,
+  };
+
+  await callAppsScriptPost('upsert_partner_ledger', record);
+
+  const idx = db.partnerLedger.findIndex((e) => e.entry_id === record.entry_id);
+  if (idx >= 0) db.partnerLedger[idx] = record;
+  else db.partnerLedger.unshift(record);
+  persistLocalDb(db);
+  return record;
+}
+
+export async function deletePartnerLedgerRecord(entryId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', {
+    tab: 'PartnerLedger',
+    id_key: 'entry_id',
+    id_value: entryId,
+  });
+  db.partnerLedger = db.partnerLedger.filter((e) => e.entry_id !== entryId);
+  persistLocalDb(db);
+  return true;
 }
 
 export async function createPaymentRecord(input: {
@@ -614,7 +1040,7 @@ export async function createPaymentRecord(input: {
     throw new Error('Payment amount must be greater than zero.');
   }
 
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const now = new Date().toISOString();
   const record: PaymentRecord = {
     receipt_no: `REC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -634,109 +1060,233 @@ export async function createPaymentRecord(input: {
     created_at: now,
   };
 
-  db.payments.unshift(record);
   await callAppsScriptPost('create_payment', record);
+  db.payments.unshift(record);
+  persistLocalDb(db);
   return record;
 }
 
+export async function deletePaymentRecord(receiptNo: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', {
+    tab: 'Payments',
+    id_key: 'receipt_no',
+    id_value: receiptNo,
+  });
+  db.payments = db.payments.filter((p) => p.receipt_no !== receiptNo);
+  persistLocalDb(db);
+  return true;
+}
+
 export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<SiteSettings> {
-  const db = getMemoryDb();
-  db.settings = { ...db.settings, ...partial };
+  const db = loadLocalDb();
+  const nextSettings: SiteSettings = { ...db.settings, ...partial };
+  // If user updated English phone but didn't manually override phone_bn, keep phone_bn synchronized if it was previously default
+  if (partial.phone && partial.phone_bn === undefined) {
+    nextSettings.phone_bn = partial.phone;
+  }
 
   const baseKeys = [
     'company_name',
     'tagline',
     'logo_url',
+    'hero_image_url',
     'phone',
     'whatsapp_number',
     'email',
     'address',
     'office_hours',
     'facebook_url',
+    'instagram_url',
     'youtube_url',
     'linkedin_url',
     'hero_title',
     'hero_subtitle',
+    'stat_1_value',
+    'stat_1_label_en',
+    'stat_1_label_bn',
+    'stat_2_value',
+    'stat_2_label_en',
+    'stat_2_label_bn',
+    'stat_3_value',
+    'stat_3_label_en',
+    'stat_3_label_bn',
+    'stat_4_value',
+    'stat_4_label_en',
+    'stat_4_label_bn',
     'whatsapp_menu_intro',
     'footer_disclaimer',
   ];
-  const record = db.settings as unknown as Record<string, string>;
+
+  const record = nextSettings as unknown as Record<string, string>;
   const rows = baseKeys.map((key) => ({
     key,
     value: record[key] ?? '',
     value_bn: record[`${key}_bn`] ?? record[key] ?? '',
-    category: 'general',
+    category: key.startsWith('stat_') ? 'metrics' : key.includes('url') ? 'social' : 'general',
   }));
 
   await callAppsScriptPost('save_settings', rows);
-  return db.settings;
+  db.settings = nextSettings;
+  persistLocalDb(db);
+  return nextSettings;
 }
 
 export async function upsertCountryProgram(country: CountryProgram): Promise<CountryProgram> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const normalized: CountryProgram = {
     ...country,
     slug: country.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
     updated_at: new Date().toISOString(),
   };
-  const idx = db.countries.findIndex((c) => c.slug === normalized.slug);
-  if (idx >= 0) {
-    db.countries[idx] = normalized;
-  } else {
-    db.countries.push(normalized);
-  }
   await callAppsScriptPost('upsert_country', {
     ...normalized,
     requirements_json: JSON.stringify(normalized.requirements),
     faqs_json: JSON.stringify(normalized.faqs),
   });
+  const idx = db.countries.findIndex((c) => c.slug === normalized.slug);
+  if (idx >= 0) db.countries[idx] = normalized;
+  else db.countries.push(normalized);
+  persistLocalDb(db);
   return normalized;
 }
 
-export async function upsertNoticeItem(notice: NoticeItem): Promise<NoticeItem> {
-  const db = getMemoryDb();
+export async function deleteCountryProgram(slug: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Countries', id_key: 'slug', id_value: slug });
+  db.countries = db.countries.filter((c) => c.slug !== slug);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function upsertNoticeItem(
+  notice: NoticeItem,
+  sendPush?: boolean
+): Promise<{ notice: NoticeItem; pushResult: PushBroadcastResult | null }> {
+  const db = loadLocalDb();
   const entry: NoticeItem = {
     ...notice,
     notice_id: notice.notice_id || `NTC-${new Date().getFullYear()}-${Math.floor(10 + Math.random() * 90)}`,
     publish_date: notice.publish_date || new Date().toISOString().slice(0, 10),
   };
+  await callAppsScriptPost('upsert_notice', entry);
   const idx = db.notices.findIndex((n) => n.notice_id === entry.notice_id);
   if (idx >= 0) db.notices[idx] = entry;
   else db.notices.unshift(entry);
-  await callAppsScriptPost('upsert_notice', entry);
-  return entry;
+  persistLocalDb(db);
+
+  let pushResult: PushBroadcastResult | null = null;
+  if (sendPush && entry.status === 'Published') {
+    pushResult = await triggerPushBroadcast({
+      title: entry.title_bn || entry.title_en,
+      body: entry.summary_bn || entry.summary_en,
+      url: '/notices',
+      tag: `notice-${entry.notice_id}`,
+    });
+  }
+  return { notice: entry, pushResult };
 }
 
-export async function upsertBlogPost(post: BlogPost): Promise<BlogPost> {
-  const db = getMemoryDb();
+export async function deleteNoticeItem(noticeId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Notices', id_key: 'notice_id', id_value: noticeId });
+  db.notices = db.notices.filter((n) => n.notice_id !== noticeId);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function upsertBlogPost(
+  post: BlogPost,
+  sendPush?: boolean
+): Promise<{ blog: BlogPost; pushResult: PushBroadcastResult | null }> {
+  const db = loadLocalDb();
   const entry: BlogPost = {
     ...post,
     slug: post.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
     published_at: post.published_at || new Date().toISOString().slice(0, 10),
   };
+  await callAppsScriptPost('upsert_blog', entry);
   const idx = db.blogs.findIndex((b) => b.slug === entry.slug);
   if (idx >= 0) db.blogs[idx] = entry;
   else db.blogs.unshift(entry);
-  await callAppsScriptPost('upsert_blog', entry);
+  persistLocalDb(db);
+
+  let pushResult: PushBroadcastResult | null = null;
+  if (sendPush && entry.status === 'Published') {
+    pushResult = await triggerPushBroadcast({
+      title: entry.title_bn || entry.title_en,
+      body: entry.excerpt_bn || entry.excerpt_en,
+      url: `/blog/${entry.slug}`,
+      tag: `blog-${entry.slug}`,
+    });
+  }
+  return { blog: entry, pushResult };
+}
+
+export async function deleteBlogPost(slug: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Blogs', id_key: 'slug', id_value: slug });
+  db.blogs = db.blogs.filter((b) => b.slug !== slug);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function upsertSuccessStory(story: SuccessStory): Promise<SuccessStory> {
+  const db = loadLocalDb();
+  const entry: SuccessStory = {
+    ...story,
+    id: story.id || `SS-${Date.now().toString().slice(-5)}`,
+    status: story.status || 'Published',
+  };
+  await callAppsScriptPost('upsert_story', entry);
+  const idx = db.successStories.findIndex((s) => s.id === entry.id);
+  if (idx >= 0) db.successStories[idx] = entry;
+  else db.successStories.unshift(entry);
+  persistLocalDb(db);
   return entry;
 }
 
+export async function deleteSuccessStory(storyId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'SuccessStories', id_key: 'id', id_value: storyId });
+  db.successStories = db.successStories.filter((s) => s.id !== storyId);
+  persistLocalDb(db);
+  return true;
+}
+
 export async function upsertEmployeeRecord(emp: Employee): Promise<Employee> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
+  const normalizedRole = normalizeRole(emp.role);
   const entry: Employee = {
     ...emp,
     employee_id: emp.employee_id || `EMP-${Math.floor(100 + Math.random() * 900)}`,
     email: emp.email.trim().toLowerCase(),
+    role: normalizedRole,
+    permissions: resolvePermissionsForEmployee({ role: normalizedRole, permissions: emp.permissions }),
     joined_at: emp.joined_at || new Date().toISOString().slice(0, 10),
   };
-  const idx = db.employees.findIndex((e) => e.employee_id === entry.employee_id);
-  if (idx >= 0) db.employees[idx] = entry;
-  else db.employees.push(entry);
   await callAppsScriptPost('upsert_employee', {
     ...entry,
     assigned_tasks_json: JSON.stringify(entry.assigned_tasks),
+    permissions_json: JSON.stringify(entry.permissions || []),
   });
+  const idx = db.employees.findIndex((e) => e.employee_id === entry.employee_id);
+  if (idx >= 0) db.employees[idx] = entry;
+  else db.employees.push(entry);
+  persistLocalDb(db);
   return entry;
+}
+
+export async function deleteEmployeeRecord(employeeId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', {
+    tab: 'Employees',
+    id_key: 'employee_id',
+    id_value: employeeId,
+  });
+  db.employees = db.employees.filter((e) => e.employee_id !== employeeId);
+  persistLocalDb(db);
+  return true;
 }
 
 export async function recordAttendanceLog(input: {
@@ -746,7 +1296,7 @@ export async function recordAttendanceLog(input: {
   status: AttendanceLog['status'];
   note?: string;
 }): Promise<AttendanceLog> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const timeStr = now.toTimeString().slice(0, 5);
@@ -773,9 +1323,10 @@ export async function recordAttendanceLog(input: {
           note: input.note || 'Logged via Admin Portal',
         };
 
+  await callAppsScriptPost('log_attendance', entry);
   if (existingIdx >= 0) db.attendance[existingIdx] = entry;
   else db.attendance.unshift(entry);
-  await callAppsScriptPost('log_attendance', entry);
+  persistLocalDb(db);
   return entry;
 }
 
@@ -784,12 +1335,12 @@ export async function runMorningAttendanceCheck(): Promise<{
   missingStaff: Array<{ employee_id: string; full_name: string; email: string; department: string }>;
   alertLog: AutomationLog | null;
 }> {
-  const db = getMemoryDb();
+  const bundle = await getAdminBundle();
   const today = new Date().toISOString().slice(0, 10);
   const presentEmails = new Set(
-    db.attendance.filter((a) => a.date === today).map((a) => a.email.toLowerCase())
+    bundle.attendance.filter((a) => a.date === today).map((a) => a.email.toLowerCase())
   );
-  const missingStaff = db.employees
+  const missingStaff = bundle.employees
     .filter((e) => e.status === 'Active' && !presentEmails.has(e.email.toLowerCase()))
     .map((e) => ({
       employee_id: e.employee_id,
@@ -802,7 +1353,7 @@ export async function runMorningAttendanceCheck(): Promise<{
   if (missingStaff.length > 0) {
     alertLog = await dispatchAutomationEvent(
       'attendance.missing',
-      db.settings.email,
+      bundle.settings.email,
       `Morning Attendance Alert (${today}): ${missingStaff.map((m) => m.full_name).join(', ')} not checked in.`,
       { date: today, missingStaff }
     );
@@ -812,16 +1363,122 @@ export async function runMorningAttendanceCheck(): Promise<{
 }
 
 export async function upsertMarketingPost(post: MarketingPost): Promise<MarketingPost> {
-  const db = getMemoryDb();
+  const db = loadLocalDb();
   const entry: MarketingPost = {
     ...post,
     post_id: post.post_id || `MKT-${new Date().getFullYear()}-${Math.floor(10 + Math.random() * 90)}`,
   };
+  await callAppsScriptPost('upsert_marketing', entry);
   const idx = db.marketing.findIndex((m) => m.post_id === entry.post_id);
   if (idx >= 0) db.marketing[idx] = entry;
   else db.marketing.unshift(entry);
-  await callAppsScriptPost('upsert_marketing', entry);
+  persistLocalDb(db);
   return entry;
+}
+
+export async function deleteMarketingPost(postId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'Marketing', id_key: 'post_id', id_value: postId });
+  db.marketing = db.marketing.filter((m) => m.post_id !== postId);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function savePushSubscriber(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  lang?: 'en' | 'bn';
+  device_type?: string;
+}): Promise<PushSubscriptionRecord> {
+  const db = loadLocalDb();
+  const existing = db.pushSubscribers.find((s) => s.endpoint === input.endpoint);
+  const record: PushSubscriptionRecord = {
+    sub_id: existing?.sub_id || `SUB-${Date.now().toString().slice(-6)}`,
+    endpoint: input.endpoint.trim(),
+    p256dh: input.p256dh.trim(),
+    auth: input.auth.trim(),
+    lang: input.lang === 'bn' ? 'bn' : 'en',
+    device_type: input.device_type || 'Web / PWA',
+    status: 'Active',
+    created_at: existing?.created_at || new Date().toISOString(),
+  };
+
+  if (isAppsScriptConnected()) {
+    try {
+      await callAppsScriptPost('upsert_push_subscriber', record);
+    } catch {
+      // Non-blocking if PushSubscribers tab hasn't been created yet
+    }
+  }
+
+  const idx = db.pushSubscribers.findIndex((s) => s.endpoint === record.endpoint);
+  if (idx >= 0) db.pushSubscribers[idx] = record;
+  else db.pushSubscribers.unshift(record);
+  persistLocalDb(db);
+  return record;
+}
+
+export async function triggerPushBroadcast(payload: {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+}): Promise<PushBroadcastResult> {
+  const bundle = await getAdminBundle();
+  const result = await sendPushBroadcast(bundle.pushSubscribers, payload);
+
+  // Mark expired endpoints cleanly
+  if (result.expiredSubIds.length > 0) {
+    const db = loadLocalDb();
+    db.pushSubscribers = db.pushSubscribers.map((s) =>
+      result.expiredSubIds.includes(s.sub_id) ? { ...s, status: 'Expired' } : s
+    );
+    persistLocalDb(db);
+  }
+
+  await dispatchAutomationEvent(
+    'push.broadcast',
+    `${result.attempted} Subscribers`,
+    `Push Notification "${payload.title}" — ${result.note}`,
+    { ...payload, result }
+  );
+
+  return result;
+}
+
+export async function clearDemoData(): Promise<{ cleared: string[] }> {
+  const db = loadLocalDb();
+  if (isAppsScriptConnected()) {
+    await callAppsScriptPost('clear_demo_data', {});
+  }
+  db.leads = [];
+  db.students = [];
+  db.partners = [];
+  db.partnerLedger = [];
+  db.payments = [];
+  db.notices = [];
+  db.blogs = [];
+  db.successStories = [];
+  db.marketing = [];
+  db.attendance = [];
+  db.automationLogs = [];
+  // Keep settings, countries, and configured admin/staff accounts safe!
+  persistLocalDb(db);
+  return {
+    cleared: [
+      'Leads',
+      'Students',
+      'Partners',
+      'PartnerLedger',
+      'Payments',
+      'Notices',
+      'Blogs',
+      'SuccessStories',
+      'Marketing',
+      'Attendance',
+    ],
+  };
 }
 
 export async function getAllEmployeesForAuth(): Promise<Employee[]> {

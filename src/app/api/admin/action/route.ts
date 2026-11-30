@@ -1,34 +1,81 @@
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { extractBearerSession, hashPin } from '@/lib/auth';
 import {
   attachStudentDocument,
+  clearDemoData,
+  createLeadRecord,
   createPaymentRecord,
+  deleteBlogPost,
+  deleteCountryProgram,
+  deleteEmployeeRecord,
+  deleteLeadRecord,
+  deleteMarketingPost,
+  deleteNoticeItem,
+  deletePartnerLedgerRecord,
+  deletePartnerRecord,
+  deletePaymentRecord,
+  deleteStudentRecord,
+  deleteSuccessStory,
   dispatchAutomationEvent,
+  getAdminBundle,
   getAllEmployeesForAuth,
   recordAttendanceLog,
+  recordAuditLog,
   runMorningAttendanceCheck,
   saveSiteSettings,
+  triggerPushBroadcast,
   updateLeadRecord,
+  updateOrDeleteStudentDocument,
   upsertBlogPost,
   upsertCountryProgram,
   upsertEmployeeRecord,
   upsertMarketingPost,
   upsertNoticeItem,
+  upsertPartnerLedgerRecord,
+  upsertPartnerRecord,
   upsertStudentRecord,
+  upsertSuccessStory,
 } from '@/lib/dataStore';
+import { publishToSocialChannel } from '@/lib/metaPublisher';
+import {
+  getRequiredPermissionsForAction,
+  hasAllPermissions,
+  hasPermission,
+  normalizeRole,
+  resolvePermissionsForEmployee,
+} from '@/lib/permissions';
 import { sanitizeExternalUrl } from '@/lib/security';
 import type {
   AttendanceLog,
   BlogPost,
+  ClientNoteEntry,
   CountryProgram,
   Employee,
   Lead,
   MarketingPost,
   NoticeItem,
+  Partner,
+  PartnerLedgerEntry,
+  PermissionKey,
   SiteSettings,
   StudentFile,
+  SuccessStory,
 } from '@/lib/types';
+
+function revalidatePublicSite(extraPaths: string[] = []) {
+  try {
+    revalidateTag('cms-data');
+    revalidateTag('public_bundle');
+    revalidatePath('/', 'layout');
+    revalidatePath('/');
+    for (const p of extraPaths) {
+      revalidatePath(p);
+    }
+  } catch {
+    // Ignore outside request lifecycle
+  }
+}
 
 export async function POST(request: Request) {
   const session = extractBearerSession(request);
@@ -41,15 +88,115 @@ export async function POST(request: Request) {
     const action = body.action || '';
     const payload = body.payload || {};
 
+    // Resolve freshest permissions on server before executing any action
+    const employees = await getAllEmployeesForAuth();
+    const matchedEmp = employees.find((e) => e.email.toLowerCase() === session.email.toLowerCase());
+    if (matchedEmp && matchedEmp.status === 'Inactive') {
+      return NextResponse.json({ ok: false, error: 'Your staff account is inactive.' }, { status: 403 });
+    }
+    const permissions =
+      session.role === 'Super Admin'
+        ? resolvePermissionsForEmployee({ role: 'Super Admin' })
+        : matchedEmp
+        ? resolvePermissionsForEmployee(matchedEmp)
+        : session.permissions;
+
+    const reqCheck = getRequiredPermissionsForAction(action, payload);
+    if (!reqCheck) {
+      return NextResponse.json({ ok: false, error: `Unknown action: ${action}` }, { status: 400 });
+    }
+    const allowed =
+      reqCheck.mode === 'all'
+        ? hasAllPermissions(permissions, reqCheck.required)
+        : hasPermission(permissions, reqCheck.required);
+    if (!allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Permission denied: requires ${reqCheck.required.join(' or ')}.`,
+        },
+        { status: 403 }
+      );
+    }
+
     switch (action) {
+      case 'create_lead': {
+        const created = await createLeadRecord({
+          full_name: String(payload.full_name || ''),
+          phone: String(payload.phone || ''),
+          email: String(payload.email || ''),
+          passport_no: String(payload.passport_no || ''),
+          target_country: String(payload.target_country || ''),
+          visa_category: String(payload.visa_category || 'Study / Work Visa'),
+          education_or_profile: String(payload.education_or_profile || ''),
+          source: String(payload.source || 'Admin Manual Entry'),
+          partner_id: String(payload.partner_id || ''),
+          partner_name: String(payload.partner_name || ''),
+          assigned_to: String(payload.assigned_to || session.email),
+          notes: String(payload.notes || ''),
+        });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: created.lead_id,
+          summary: `Added new lead ${created.full_name} (${created.target_country}).`,
+        });
+        return NextResponse.json({ ok: true, data: created }, { status: 201 });
+      }
+
       case 'update_lead': {
         const updated = await updateLeadRecord(payload as unknown as Partial<Lead> & { lead_id: string });
         if (!updated) {
           return NextResponse.json({ ok: false, error: 'Lead not found.' }, { status: 404 });
         }
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: updated.lead_id,
+          summary: `Updated lead ${updated.full_name} (Stage: ${updated.stage}).`,
+        });
         return NextResponse.json({ ok: true, data: updated });
       }
 
+      case 'add_lead_note': {
+        const leadId = String(payload.lead_id || '');
+        const text = String(payload.text || '').trim();
+        if (!leadId || !text) {
+          return NextResponse.json({ ok: false, error: 'Note text is required.' }, { status: 400 });
+        }
+        const bundle = await getAdminBundle();
+        const lead = bundle.leads.find((l) => l.lead_id === leadId);
+        if (!lead) return NextResponse.json({ ok: false, error: 'Lead not found.' }, { status: 404 });
+        const newNote: ClientNoteEntry = {
+          note_id: `NOTE-${Date.now().toString().slice(-5)}`,
+          author: session.fullName,
+          text,
+          created_at: new Date().toISOString(),
+        };
+        const updated = await updateLeadRecord({
+          lead_id: leadId,
+          notes: text,
+          notes_log: [newNote, ...(lead.notes_log || [])],
+        });
+        return NextResponse.json({ ok: true, data: updated });
+      }
+
+      case 'delete_lead': {
+        const leadId = String(payload.lead_id || '');
+        await deleteLeadRecord(leadId);
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: leadId,
+          summary: `Deleted lead ${leadId}.`,
+        });
+        return NextResponse.json({ ok: true });
+      }
+
+      case 'convert_lead_to_student':
       case 'upsert_student': {
         const student = await upsertStudentRecord(
           payload as unknown as Partial<StudentFile> & {
@@ -58,7 +205,49 @@ export async function POST(request: Request) {
             target_country: string;
           }
         );
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: student.student_id,
+          summary: `Saved student file ${student.full_name} (${student.current_stage}).`,
+        });
         return NextResponse.json({ ok: true, data: student });
+      }
+
+      case 'add_student_note': {
+        const studentId = String(payload.student_id || '');
+        const text = String(payload.text || '').trim();
+        if (!studentId || !text) {
+          return NextResponse.json({ ok: false, error: 'Note text is required.' }, { status: 400 });
+        }
+        const bundle = await getAdminBundle();
+        const student = bundle.students.find((s) => s.student_id === studentId);
+        if (!student) return NextResponse.json({ ok: false, error: 'Student not found.' }, { status: 404 });
+        const newNote: ClientNoteEntry = {
+          note_id: `NOTE-${Date.now().toString().slice(-5)}`,
+          author: session.fullName,
+          text,
+          created_at: new Date().toISOString(),
+        };
+        const updated = await upsertStudentRecord({
+          ...student,
+          notes_log: [newNote, ...(student.notes_log || [])],
+        });
+        return NextResponse.json({ ok: true, data: updated });
+      }
+
+      case 'delete_student': {
+        const studentId = String(payload.student_id || '');
+        await deleteStudentRecord(studentId);
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: studentId,
+          summary: `Deleted student file ${studentId}.`,
+        });
+        return NextResponse.json({ ok: true });
       }
 
       case 'upload_student_doc': {
@@ -71,12 +260,7 @@ export async function POST(request: Request) {
 
         const updated = await attachStudentDocument(
           studentId,
-          {
-            title,
-            file_name: fileName,
-            url,
-            uploaded_by: session.fullName,
-          },
+          { title, file_name: fileName, url, uploaded_by: session.fullName },
           base64Content,
           mimeType
         );
@@ -84,6 +268,87 @@ export async function POST(request: Request) {
           return NextResponse.json({ ok: false, error: 'Student file not found.' }, { status: 404 });
         }
         return NextResponse.json({ ok: true, data: updated });
+      }
+
+      case 'update_student_doc': {
+        const updated = await updateOrDeleteStudentDocument(
+          String(payload.student_id || ''),
+          String(payload.doc_id || ''),
+          'update',
+          {
+            title: String(payload.title || ''),
+            url: sanitizeExternalUrl(String(payload.url || '')),
+          }
+        );
+        if (!updated) return NextResponse.json({ ok: false, error: 'Student not found.' }, { status: 404 });
+        return NextResponse.json({ ok: true, data: updated });
+      }
+
+      case 'delete_student_doc': {
+        const updated = await updateOrDeleteStudentDocument(
+          String(payload.student_id || ''),
+          String(payload.doc_id || ''),
+          'delete'
+        );
+        if (!updated) return NextResponse.json({ ok: false, error: 'Student not found.' }, { status: 404 });
+        return NextResponse.json({ ok: true, data: updated });
+      }
+
+      case 'upsert_partner': {
+        const p = payload as unknown as Partial<Partner> & {
+          organization_name: string;
+          partner_type: Partner['partner_type'];
+        };
+        const saved = await upsertPartnerRecord({
+          ...p,
+          portal_or_doc_url: sanitizeExternalUrl(p.portal_or_doc_url || ''),
+        });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: saved.partner_id,
+          summary: `Saved ${saved.partner_type}: ${saved.organization_name}.`,
+        });
+        return NextResponse.json({ ok: true, data: saved });
+      }
+
+      case 'delete_partner': {
+        const partnerId = String(payload.partner_id || '');
+        await deletePartnerRecord(partnerId);
+        return NextResponse.json({ ok: true });
+      }
+
+      case 'upsert_partner_ledger': {
+        const entry = await upsertPartnerLedgerRecord({
+          entry_id: payload.entry_id ? String(payload.entry_id) : undefined,
+          entry_date: payload.entry_date ? String(payload.entry_date) : undefined,
+          partner_id: String(payload.partner_id || ''),
+          partner_name: String(payload.partner_name || ''),
+          partner_type: (payload.partner_type as Partner['partner_type']) || 'B2B Agent',
+          linked_client_id: String(payload.linked_client_id || ''),
+          linked_client_name: String(payload.linked_client_name || ''),
+          direction: (payload.direction as PartnerLedgerEntry['direction']) || 'Receivable from B2B',
+          amount_bdt: Number(payload.amount_bdt || 0),
+          payment_method: payload.payment_method,
+          transaction_id: String(payload.transaction_id || ''),
+          status: payload.status === 'Settled' ? 'Settled' : 'Pending',
+          verified_by: session.fullName,
+          notes: String(payload.notes || ''),
+        });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: entry.entry_id,
+          summary: `Recorded partner ledger ${entry.direction} BDT ${entry.amount_bdt} for ${entry.partner_name} (${entry.status}).`,
+        });
+        return NextResponse.json({ ok: true, data: entry }, { status: 201 });
+      }
+
+      case 'delete_partner_ledger': {
+        await deletePartnerLedgerRecord(String(payload.entry_id || ''));
+        return NextResponse.json({ ok: true });
       }
 
       case 'create_payment': {
@@ -100,7 +365,20 @@ export async function POST(request: Request) {
           verified_by: session.fullName,
           notes: String(payload.notes || ''),
         });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: payment.receipt_no,
+          summary: `Verified ${payment.payment_method} payment BDT ${payment.amount_bdt} from ${payment.student_name}.`,
+        });
         return NextResponse.json({ ok: true, data: payment }, { status: 201 });
+      }
+
+      case 'delete_payment': {
+        const receiptNo = String(payload.receipt_no || '');
+        await deletePaymentRecord(receiptNo);
+        return NextResponse.json({ ok: true });
       }
 
       case 'save_settings': {
@@ -108,12 +386,25 @@ export async function POST(request: Request) {
         const clean: Partial<SiteSettings> = {
           ...raw,
           logo_url: raw.logo_url !== undefined ? sanitizeExternalUrl(raw.logo_url) : undefined,
+          hero_image_url:
+            raw.hero_image_url !== undefined
+              ? sanitizeExternalUrl(raw.hero_image_url) || '/images/hero-consultancy.jpg'
+              : undefined,
           facebook_url: raw.facebook_url !== undefined ? sanitizeExternalUrl(raw.facebook_url) : undefined,
+          instagram_url:
+            raw.instagram_url !== undefined ? sanitizeExternalUrl(raw.instagram_url) : undefined,
           youtube_url: raw.youtube_url !== undefined ? sanitizeExternalUrl(raw.youtube_url) : undefined,
           linkedin_url: raw.linkedin_url !== undefined ? sanitizeExternalUrl(raw.linkedin_url) : undefined,
         };
         const saved = await saveSiteSettings(clean);
-        revalidatePath('/', 'layout');
+        revalidatePublicSite(['/apply', '/track', '/notices', '/blog', '/llms.txt']);
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: 'Settings',
+          summary: `Updated live branding & contact settings (${saved.company_name}, ${saved.phone}).`,
+        });
         return NextResponse.json({ ok: true, data: saved });
       }
 
@@ -123,45 +414,94 @@ export async function POST(request: Request) {
           ...c,
           cover_image_url: sanitizeExternalUrl(c.cover_image_url) || '/images/hero-consultancy.jpg',
         });
-        revalidatePath('/', 'layout');
-        revalidatePath(`/countries/${saved.slug}`);
+        revalidatePublicSite([`/countries/${saved.slug}`, '/llms.txt']);
         return NextResponse.json({ ok: true, data: saved });
+      }
+
+      case 'delete_country': {
+        const slug = String(payload.slug || '');
+        await deleteCountryProgram(slug);
+        revalidatePublicSite([`/countries/${slug}`, '/llms.txt']);
+        return NextResponse.json({ ok: true });
       }
 
       case 'upsert_notice': {
+        const sendPush = payload.send_push !== false;
         const n = payload as unknown as NoticeItem;
-        const saved = await upsertNoticeItem({
-          ...n,
-          attachment_drive_url: sanitizeExternalUrl(n.attachment_drive_url),
-        });
-        revalidatePath('/', 'layout');
-        revalidatePath('/notices');
-        return NextResponse.json({ ok: true, data: saved });
+        const { notice, pushResult } = await upsertNoticeItem(
+          {
+            ...n,
+            attachment_drive_url: sanitizeExternalUrl(n.attachment_drive_url),
+          },
+          sendPush
+        );
+        revalidatePublicSite(['/notices', '/llms.txt']);
+        return NextResponse.json({ ok: true, data: notice, pushResult });
+      }
+
+      case 'delete_notice': {
+        await deleteNoticeItem(String(payload.notice_id || ''));
+        revalidatePublicSite(['/notices']);
+        return NextResponse.json({ ok: true });
       }
 
       case 'upsert_blog': {
+        const sendPush = payload.send_push !== false;
         const b = payload as unknown as BlogPost;
-        const saved = await upsertBlogPost({
-          ...b,
-          cover_image_url: sanitizeExternalUrl(b.cover_image_url) || '/images/country-korea-asia.jpg',
-        });
-        revalidatePath('/', 'layout');
-        revalidatePath('/blog');
+        const { blog, pushResult } = await upsertBlogPost(
+          {
+            ...b,
+            cover_image_url: sanitizeExternalUrl(b.cover_image_url) || '/images/country-korea-asia.jpg',
+          },
+          sendPush
+        );
+        revalidatePublicSite(['/blog', `/blog/${blog.slug}`, '/llms.txt']);
+        return NextResponse.json({ ok: true, data: blog, pushResult });
+      }
+
+      case 'delete_blog': {
+        const slug = String(payload.slug || '');
+        await deleteBlogPost(slug);
+        revalidatePublicSite(['/blog', `/blog/${slug}`]);
+        return NextResponse.json({ ok: true });
+      }
+
+      case 'upsert_story': {
+        const s = payload as unknown as SuccessStory;
+        const saved = await upsertSuccessStory(s);
+        revalidatePublicSite();
         return NextResponse.json({ ok: true, data: saved });
+      }
+
+      case 'delete_story': {
+        await deleteSuccessStory(String(payload.id || ''));
+        revalidatePublicSite();
+        return NextResponse.json({ ok: true });
       }
 
       case 'upsert_employee': {
         const rawEmp = payload as unknown as Employee & { new_pin?: string };
-        const existingList = await getAllEmployeesForAuth();
-        const existing = existingList.find((e) => e.employee_id === rawEmp.employee_id);
+        const existing = employees.find((e) => e.employee_id === rawEmp.employee_id);
         let pinHash = existing?.pin_hash || '';
         if (rawEmp.new_pin && rawEmp.new_pin.trim().length >= 4) {
           pinHash = hashPin(rawEmp.new_pin.trim());
         }
+        const role = normalizeRole(rawEmp.role);
         const saved = await upsertEmployeeRecord({
           ...rawEmp,
+          role,
           pin_hash: pinHash,
+          permissions: Array.isArray(rawEmp.permissions)
+            ? rawEmp.permissions
+            : existing?.permissions || resolvePermissionsForEmployee({ role }),
           doc_folder_url: sanitizeExternalUrl(rawEmp.doc_folder_url) || 'https://drive.google.com',
+        });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: saved.employee_id,
+          summary: `Saved staff profile ${saved.full_name} (${saved.role}).`,
         });
         return NextResponse.json({
           ok: true,
@@ -169,11 +509,53 @@ export async function POST(request: Request) {
         });
       }
 
+      case 'update_employee_permissions': {
+        const employeeId = String(payload.employee_id || '');
+        const nextPerms = Array.isArray(payload.permissions)
+          ? (payload.permissions as PermissionKey[])
+          : [];
+        const existing = employees.find((e) => e.employee_id === employeeId);
+        if (!existing) {
+          return NextResponse.json({ ok: false, error: 'Employee not found.' }, { status: 404 });
+        }
+        const saved = await upsertEmployeeRecord({
+          ...existing,
+          permissions: nextPerms,
+        });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: saved.employee_id,
+          summary: `Updated granular RBAC permissions (${nextPerms.length} permissions) for ${saved.full_name}.`,
+        });
+        return NextResponse.json({
+          ok: true,
+          data: { ...saved, pin_hash: saved.pin_hash ? 'configured' : '' },
+        });
+      }
+
+      case 'delete_employee': {
+        const empId = String(payload.employee_id || '');
+        await deleteEmployeeRecord(empId);
+        return NextResponse.json({ ok: true });
+      }
+
       case 'log_attendance': {
+        const targetEmail = String(payload.email || session.email).trim().toLowerCase();
+        if (
+          targetEmail !== session.email.toLowerCase() &&
+          !hasPermission(permissions, 'attendance.view_all')
+        ) {
+          return NextResponse.json(
+            { ok: false, error: 'You may only check in your own attendance.' },
+            { status: 403 }
+          );
+        }
         const log = await recordAttendanceLog({
           employee_id: String(payload.employee_id || ''),
-          employee_name: String(payload.employee_name || ''),
-          email: String(payload.email || ''),
+          employee_name: String(payload.employee_name || session.fullName),
+          email: targetEmail,
           status: (payload.status as AttendanceLog['status']) || 'Present',
           note: String(payload.note || ''),
         });
@@ -195,6 +577,71 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: true, data: saved });
       }
 
+      case 'delete_marketing': {
+        await deleteMarketingPost(String(payload.post_id || ''));
+        return NextResponse.json({ ok: true });
+      }
+
+      case 'publish_social_post': {
+        const post = payload as unknown as MarketingPost;
+        if (
+          (post.platform === 'Facebook' || post.platform === 'Instagram') &&
+          !hasPermission(permissions, 'marketing.publish_meta')
+        ) {
+          return NextResponse.json(
+            { ok: false, error: 'Permission denied: requires marketing.publish_meta.' },
+            { status: 403 }
+          );
+        }
+        if (
+          post.platform !== 'Facebook' &&
+          post.platform !== 'Instagram' &&
+          !hasPermission(permissions, 'marketing.trigger_webhook')
+        ) {
+          return NextResponse.json(
+            { ok: false, error: 'Permission denied: requires marketing.trigger_webhook.' },
+            { status: 403 }
+          );
+        }
+
+        const result = await publishToSocialChannel(post);
+        const saved = await upsertMarketingPost({
+          ...post,
+          status: result.ok ? 'Published' : 'Failed',
+          external_post_id: result.externalPostId || post.external_post_id || '',
+          published_link: result.publishedLink || post.published_link || '',
+          publish_log: result.log,
+        });
+        await dispatchAutomationEvent(
+          'social.published',
+          post.platform,
+          `${post.platform} publish (${result.ok ? 'Success' : 'Action Needed'}): ${result.log}`,
+          { post_id: saved.post_id, result }
+        );
+        if (!result.ok) {
+          return NextResponse.json({ ok: false, error: result.log, data: saved }, { status: 400 });
+        }
+        return NextResponse.json({ ok: true, data: saved, message: result.log });
+      }
+
+      case 'broadcast_push': {
+        const title = String(payload.title || '').trim();
+        const msgBody = String(payload.body || '').trim();
+        const url = sanitizeExternalUrl(String(payload.url || '/notices')) || '/notices';
+        if (!title || !msgBody) {
+          return NextResponse.json({ ok: false, error: 'Push title and message body are required.' }, { status: 400 });
+        }
+        const pushResult = await triggerPushBroadcast({ title, body: msgBody, url });
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: 'PushSubscribers',
+          summary: `Sent Push Broadcast "${title}" (${pushResult.note}).`,
+        });
+        return NextResponse.json({ ok: true, data: pushResult });
+      }
+
       case 'test_webhook': {
         const log = await dispatchAutomationEvent(
           'webhook.test',
@@ -203,6 +650,19 @@ export async function POST(request: Request) {
           { triggeredBy: session.email }
         );
         return NextResponse.json({ ok: true, data: log });
+      }
+
+      case 'clear_demo_data': {
+        const cleared = await clearDemoData();
+        revalidatePublicSite(['/notices', '/blog', '/llms.txt']);
+        await recordAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: 'Database',
+          summary: `Cleared demo data across ${cleared.cleared.join(', ')}.`,
+        });
+        return NextResponse.json({ ok: true, data: cleared });
       }
 
       default:

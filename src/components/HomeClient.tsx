@@ -44,20 +44,20 @@ export function HomeClient({
 
   const metrics = [
     {
-      value: '98.2%',
-      label: t('Verified dossier approval accuracy (2024–2026)', 'যাচাইকৃত ফাইল অ্যাপ্রুভাল সাফল্যের হার'),
+      value: settings.stat_1_value || '98.2%',
+      label: t(settings.stat_1_label_en, settings.stat_1_label_bn),
     },
     {
-      value: `${countries.length}+`,
-      label: t('Active destination desks with 10-FAQ guides', 'সক্রিয় দেশভিত্তিক ভিসা ডেস্ক'),
+      value: settings.stat_2_value || `${countries.length}+`,
+      label: t(settings.stat_2_label_en, settings.stat_2_label_bn),
     },
     {
-      value: '10 Stages',
-      label: t('Live online passport & phone tracking pipeline', 'লাইভ পাসপোর্ট ও ফোন স্ট্যাটাস ট্র্যাকিং'),
+      value: settings.stat_3_value || '10 Stages',
+      label: t(settings.stat_3_label_en, settings.stat_3_label_bn),
     },
     {
-      value: '100%',
-      label: t('Cash-free bKash & Bank verified receipts', 'ক্যাশবিহীন বিকাশ ও ব্যাংক ভেরিফায়েড রিসিট'),
+      value: settings.stat_4_value || '100%',
+      label: t(settings.stat_4_label_en, settings.stat_4_label_bn),
     },
   ];
 
@@ -101,7 +101,7 @@ export function HomeClient({
             <div className="lg:col-span-6">
               <div className="relative h-full min-h-[300px] sm:min-h-[380px] rounded-lg overflow-hidden border border-slate-200 bg-[#0B1F3A]">
                 <ResilientImage
-                  src="/images/hero-consultancy.jpg"
+                  src={settings.hero_image_url || '/images/hero-consultancy.jpg'}
                   alt={`${settings.company_name} advisory office`}
                   fallbackTitle={settings.company_name}
                   className="w-full h-full object-cover"
@@ -117,8 +117,8 @@ export function HomeClient({
 
           {/* 4-column quantitative proof strip */}
           <div className="mt-14 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {metrics.map((m) => (
-              <div key={m.value} className="space-y-1.5">
+            {metrics.map((m, idx) => (
+              <div key={`${idx}-${m.value}`} className="space-y-1.5">
                 <p className="font-mono tabular-nums text-2xl sm:text-3xl font-medium text-[#0B1F3A] tracking-tight">
                   {m.value}
                 </p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileStack,
   FolderOpen,
+  Handshake,
   Kanban,
   LayoutDashboard,
   LogOut,
@@ -16,12 +17,24 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { canAccessTab, type AdminTabId } from '@/lib/permissions';
 import { AdminAuthGate, type AdminUser } from './AdminAuthGate';
 import { CrmTab, DashboardTab, FinanceTab, StudentsTab } from './AdminModulesA';
-import { CmsTab, MarketingTab, SettingsTab, TeamTab } from './AdminModulesB';
+import {
+  CmsTab,
+  MarketingTab,
+  SettingsTab,
+  TeamTab,
+  type AdminMetaInfo,
+} from './AdminModulesB';
+import { Client360Drawer } from './Client360Drawer';
+import { PartnersTab } from './PartnersTab';
+import { PartnerVoucherModal } from './PartnerVoucherModal';
+import { PermissionsDrawer } from './PermissionsDrawer';
 import { ReceiptModal } from './ReceiptModal';
 import type {
   AttendanceLog,
+  AuditLogEntry,
   AutomationLog,
   BlogPost,
   CountryProgram,
@@ -29,9 +42,13 @@ import type {
   Lead,
   MarketingPost,
   NoticeItem,
+  Partner,
+  PartnerLedgerEntry,
   PaymentRecord,
+  PermissionKey,
   SiteSettings,
   StudentFile,
+  SuccessStory,
 } from '@/lib/types';
 
 interface AdminBundle {
@@ -40,49 +57,54 @@ interface AdminBundle {
   countries: CountryProgram[];
   leads: Lead[];
   students: StudentFile[];
+  partners: Partner[];
+  partnerLedger: PartnerLedgerEntry[];
   payments: PaymentRecord[];
   notices: NoticeItem[];
   blogs: BlogPost[];
+  successStories: SuccessStory[];
   employees: Employee[];
   attendance: AttendanceLog[];
   marketing: MarketingPost[];
+  pushSubscribersCount: number;
+  auditLogs: AuditLogEntry[];
   automationLogs: AutomationLog[];
 }
 
-type AdminTab =
-  | 'dashboard'
-  | 'crm'
-  | 'students'
-  | 'finance'
-  | 'cms'
-  | 'team'
-  | 'marketing'
-  | 'settings';
-
-const NAV_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
+const NAV_ITEMS: { id: AdminTabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'crm', label: 'CRM Pipeline', icon: Kanban },
   { id: 'students', label: 'Students & Files', icon: FolderOpen },
-  { id: 'finance', label: 'Finance & Receipts', icon: CreditCard },
+  { id: 'partners', label: 'Partners Hub', icon: Handshake },
+  { id: 'finance', label: 'Finance & Ledgers', icon: CreditCard },
   { id: 'cms', label: 'Content (CMS)', icon: FileStack },
-  { id: 'team', label: 'Team & Attendance', icon: Users },
-  { id: 'marketing', label: 'Marketing Calendar', icon: CalendarDays },
-  { id: 'settings', label: 'Settings & Branding', icon: SettingsIcon },
+  { id: 'marketing', label: 'Marketing & Push', icon: CalendarDays },
+  { id: 'team', label: 'Team & RBAC', icon: Users },
+  { id: 'settings', label: 'Settings & Audit', icon: SettingsIcon },
 ];
 
 export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AdminUser | null>(null);
   const [bundle, setBundle] = useState<AdminBundle | null>(null);
+  const [meta, setMeta] = useState<AdminMetaInfo | undefined>(undefined);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<AdminTabId>('dashboard');
+  const [financeInitialSub, setFinanceInitialSub] = useState<'student' | 'partner'>('student');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Modals & Slide-Over Drawers
   const [activeReceipt, setActiveReceipt] = useState<PaymentRecord | null>(null);
+  const [activePartnerVoucher, setActivePartnerVoucher] = useState<PartnerLedgerEntry | null>(null);
+  const [client360Target, setClient360Target] = useState<
+    { mode: 'lead'; id: string } | { mode: 'student'; id: string } | null
+  >(null);
+  const [permDrawerEmpId, setPermDrawerEmpId] = useState<string | null>(null);
 
   const showToast = (type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
-    window.setTimeout(() => setToast(null), 4500);
+    window.setTimeout(() => setToast(null), 5000);
   };
 
   const fetchBundle = useCallback(async (authToken: string) => {
@@ -90,15 +112,23 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
     try {
       const res = await fetch('/api/admin/bundle', {
         headers: { Authorization: `Bearer ${authToken}` },
+        cache: 'no-store',
       });
-      if (res.status === 401) {
+      if (res.status === 401 || res.status === 403) {
         setToken(null);
         setUser(null);
         return;
       }
-      const json = (await res.json()) as { ok: boolean; data?: AdminBundle };
+      const json = (await res.json()) as {
+        ok: boolean;
+        user?: AdminUser;
+        meta?: AdminMetaInfo;
+        data?: AdminBundle;
+      };
       if (json.ok && json.data) {
         setBundle(json.data);
+        if (json.meta) setMeta(json.meta);
+        if (json.user) setUser(json.user);
       }
     } finally {
       setLoading(false);
@@ -110,6 +140,19 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
       void fetchBundle(token);
     }
   }, [token, fetchBundle]);
+
+  const permissions: PermissionKey[] = useMemo(() => user?.permissions || [], [user]);
+
+  const visibleNav = useMemo(
+    () => NAV_ITEMS.filter((item) => canAccessTab(permissions, item.id)),
+    [permissions]
+  );
+
+  useEffect(() => {
+    if (visibleNav.length > 0 && !visibleNav.some((n) => n.id === activeTab)) {
+      setActiveTab(visibleNav[0].id);
+    }
+  }, [visibleNav, activeTab]);
 
   const handleAction = async (
     action: string,
@@ -135,11 +178,40 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
       if (action === 'create_payment' && json.data) {
         setActiveReceipt(json.data as PaymentRecord);
       }
+      if (action === 'upsert_partner_ledger' && json.data) {
+        const entry = json.data as PartnerLedgerEntry;
+        if (entry.status === 'Settled') setActivePartnerVoucher(entry);
+      }
       await fetchBundle(token);
       return true;
     } catch {
       showToast('err', 'Network error while saving changes.');
       return false;
+    }
+  };
+
+  const handleExportCsv = async (dataset: 'leads' | 'payments' | 'partner_ledger' | 'partners') => {
+    if (!token) return;
+    try {
+      const res = await fetch(`/api/admin/export?dataset=${dataset}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        showToast('err', 'CSV export denied or failed.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `export-${dataset}-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('ok', `Exported ${dataset}.csv successfully.`);
+    } catch {
+      showToast('err', 'Could not download CSV export.');
     }
   };
 
@@ -156,7 +228,31 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
   }
 
   const companyName = bundle?.settings.company_name || initialCompanyName;
-  const activeNav = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
+  const activeNav = visibleNav.find((n) => n.id === activeTab) || visibleNav[0] || NAV_ITEMS[0];
+
+  // Resolve live lead & student for Client360Drawer so mutations reflect immediately
+  const activeLead =
+    client360Target && bundle
+      ? client360Target.mode === 'lead'
+        ? bundle.leads.find((l) => l.lead_id === client360Target.id)
+        : bundle.leads.find(
+            (l) =>
+              l.lead_id ===
+              bundle.students.find((s) => s.student_id === client360Target.id)?.lead_id
+          )
+      : undefined;
+
+  const activeStudent =
+    client360Target && bundle
+      ? client360Target.mode === 'student'
+        ? bundle.students.find((s) => s.student_id === client360Target.id)
+        : bundle.students.find((s) => s.lead_id === client360Target.id)
+      : undefined;
+
+  const permDrawerEmp =
+    permDrawerEmpId && bundle
+      ? bundle.employees.find((e) => e.employee_id === permDrawerEmpId) || null
+      : null;
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#0B1F3A] flex">
@@ -166,7 +262,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div>
+        <div className="overflow-y-auto">
           <div className="h-16 px-5 border-b border-white/10 flex items-center justify-between">
             <span className="font-serif text-base font-semibold tracking-tight truncate">
               {companyName}
@@ -182,7 +278,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           </div>
 
           <nav aria-label="Admin sections" className="p-3 space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNav.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
@@ -190,6 +286,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (item.id === 'finance') setFinanceInitialSub('student');
                     setActiveTab(item.id);
                     setSidebarOpen(false);
                   }}
@@ -211,7 +308,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           <div>
             <p className="font-medium text-white truncate">{user.fullName}</p>
             <p className="text-[11px] text-slate-400 truncate">
-              {user.role} · {user.email}
+              {user.role} · {permissions.length} perms
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -294,21 +391,65 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   leads={bundle.leads}
                   students={bundle.students}
                   payments={bundle.payments}
+                  partners={bundle.partners}
+                  partnerLedger={bundle.partnerLedger}
+                  pushSubscribersCount={bundle.pushSubscribersCount}
                   automationLogs={bundle.automationLogs}
-                  onNavigate={(tab) => setActiveTab(tab as AdminTab)}
+                  permissions={permissions}
+                  onNavigate={(tab) => setActiveTab(tab as AdminTabId)}
+                  onExportCsv={handleExportCsv}
                 />
               )}
-              {activeTab === 'crm' && <CrmTab leads={bundle.leads} onAction={handleAction} />}
+              {activeTab === 'crm' && (
+                <CrmTab
+                  leads={bundle.leads}
+                  employees={bundle.employees}
+                  partners={bundle.partners}
+                  permissions={permissions}
+                  onAction={handleAction}
+                  onOpenLead360={(l) => setClient360Target({ mode: 'lead', id: l.lead_id })}
+                  onExportCsv={handleExportCsv}
+                />
+              )}
               {activeTab === 'students' && (
-                <StudentsTab students={bundle.students} onAction={handleAction} />
+                <StudentsTab
+                  students={bundle.students}
+                  payments={bundle.payments}
+                  permissions={permissions}
+                  onAction={handleAction}
+                  onOpenStudent360={(s) =>
+                    setClient360Target({ mode: 'student', id: s.student_id })
+                  }
+                />
+              )}
+              {activeTab === 'partners' && (
+                <PartnersTab
+                  partners={bundle.partners}
+                  leads={bundle.leads}
+                  students={bundle.students}
+                  permissions={permissions}
+                  onAction={handleAction}
+                  onExportCsv={handleExportCsv}
+                  onOpenPartnerLedger={() => {
+                    setFinanceInitialSub('partner');
+                    setActiveTab('finance');
+                  }}
+                />
               )}
               {activeTab === 'finance' && (
                 <FinanceTab
+                  key={financeInitialSub}
                   payments={bundle.payments}
                   students={bundle.students}
+                  partners={bundle.partners}
+                  partnerLedger={bundle.partnerLedger}
                   settings={bundle.settings}
+                  permissions={permissions}
+                  initialSubTab={financeInitialSub}
                   onAction={handleAction}
                   onOpenReceipt={(p) => setActiveReceipt(p)}
+                  onOpenPartnerVoucher={(e) => setActivePartnerVoucher(e)}
+                  onExportCsv={handleExportCsv}
                 />
               )}
               {activeTab === 'cms' && (
@@ -316,6 +457,16 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   countries={bundle.countries}
                   notices={bundle.notices}
                   blogs={bundle.blogs}
+                  successStories={bundle.successStories}
+                  permissions={permissions}
+                  onAction={handleAction}
+                />
+              )}
+              {activeTab === 'marketing' && (
+                <MarketingTab
+                  posts={bundle.marketing}
+                  meta={meta}
+                  permissions={permissions}
                   onAction={handleAction}
                 />
               )}
@@ -323,25 +474,71 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                 <TeamTab
                   employees={bundle.employees}
                   attendance={bundle.attendance}
+                  currentUserEmail={user.email}
+                  permissions={permissions}
                   onAction={handleAction}
+                  onOpenPermissions={(emp) => setPermDrawerEmpId(emp.employee_id)}
                 />
               )}
-              {activeTab === 'marketing' && (
-                <MarketingTab posts={bundle.marketing} onAction={handleAction} />
-              )}
               {activeTab === 'settings' && (
-                <SettingsTab settings={bundle.settings} onAction={handleAction} />
+                <SettingsTab
+                  settings={bundle.settings}
+                  auditLogs={bundle.auditLogs}
+                  permissions={permissions}
+                  onAction={handleAction}
+                />
               )}
             </>
           ) : null}
         </main>
       </div>
 
+      {/* Slide-Over 360° Unified Client Profile Drawer */}
+      {client360Target && bundle && (activeLead || activeStudent) && (
+        <Client360Drawer
+          mode={activeStudent && client360Target.mode === 'student' ? 'student' : 'lead'}
+          lead={activeLead}
+          student={activeStudent}
+          partners={bundle.partners}
+          employees={bundle.employees}
+          payments={bundle.payments}
+          permissions={permissions}
+          onClose={() => setClient360Target(null)}
+          onAction={handleAction}
+          onOpenReceipt={(p) => setActiveReceipt(p)}
+        />
+      )}
+
+      {/* Ultra-Granular 51-Permission RBAC Drawer */}
+      {permDrawerEmp && (
+        <PermissionsDrawer
+          employee={permDrawerEmp}
+          onClose={() => setPermDrawerEmpId(null)}
+          onSave={(employeeId, nextPerms) =>
+            handleAction(
+              'update_employee_permissions',
+              { employee_id: employeeId, permissions: nextPerms },
+              `Updated granular permissions for ${permDrawerEmp.full_name}.`
+            )
+          }
+        />
+      )}
+
+      {/* Official Printable Student Payment Receipt */}
       {activeReceipt && bundle && (
         <ReceiptModal
           payment={activeReceipt}
           settings={bundle.settings}
           onClose={() => setActiveReceipt(null)}
+        />
+      )}
+
+      {/* Official Printable Cash-Free Partner Settlement Voucher */}
+      {activePartnerVoucher && bundle && (
+        <PartnerVoucherModal
+          entry={activePartnerVoucher}
+          settings={bundle.settings}
+          onClose={() => setActivePartnerVoucher(null)}
         />
       )}
     </div>

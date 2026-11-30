@@ -13,6 +13,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
   const { t } = useLanguage();
 
   const facebook = sanitizeExternalUrl(settings.facebook_url);
+  const instagram = sanitizeExternalUrl(settings.instagram_url);
   const youtube = sanitizeExternalUrl(settings.youtube_url);
   const linkedin = sanitizeExternalUrl(settings.linkedin_url);
 
@@ -43,10 +44,15 @@ export function SiteFooter({ settings }: SiteFooterProps) {
             <p className="text-xs text-slate-500">
               {t(settings.office_hours, settings.office_hours_bn)}
             </p>
-            <div className="flex items-center gap-4 pt-2 text-xs font-medium text-slate-600">
+            <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-medium text-slate-600">
               {facebook && (
                 <a href={facebook} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B1F3A] underline-offset-4 hover:underline">
                   Facebook
+                </a>
+              )}
+              {instagram && (
+                <a href={instagram} target="_blank" rel="noopener noreferrer" className="hover:text-[#0B1F3A] underline-offset-4 hover:underline">
+                  Instagram
                 </a>
               )}
               {youtube && (

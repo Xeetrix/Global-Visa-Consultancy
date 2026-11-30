@@ -1,0 +1,148 @@
+'use client';
+
+import { Printer, X } from 'lucide-react';
+import { sanitizeExternalUrl } from '@/lib/security';
+import type { PartnerLedgerEntry, SiteSettings } from '@/lib/types';
+
+interface PartnerVoucherModalProps {
+  entry: PartnerLedgerEntry;
+  settings: SiteSettings;
+  onClose: () => void;
+}
+
+export function PartnerVoucherModal({ entry, settings, onClose }: PartnerVoucherModalProps) {
+  const logoSrc = sanitizeExternalUrl(settings.logo_url);
+  const isReceivable = entry.direction === 'Receivable from B2B';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Partner Settlement Voucher ${entry.entry_id}`}
+      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div className="print-only-receipt bg-white border border-slate-200 rounded-lg max-w-2xl w-full overflow-hidden shadow-xl">
+        <div className="no-print px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-[#F8F9FA]">
+          <p className="text-sm font-semibold text-[#0B1F3A]">
+            {isReceivable ? 'B2B Receivable Invoice' : 'Partner Settlement Voucher'}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+              Print / Save PDF
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close partner voucher"
+              className="p-1.5 text-slate-500 hover:text-[#0B1F3A] rounded-md cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-slate-200">
+            <div>
+              {logoSrc ? (
+                <img
+                  src={logoSrc}
+                  alt={settings.company_name}
+                  referrerPolicy="no-referrer"
+                  className="h-9 w-auto object-contain mb-2"
+                />
+              ) : (
+                <h2 className="font-serif text-2xl font-semibold text-[#0B1F3A]">
+                  {settings.company_name}
+                </h2>
+              )}
+              <p className="text-xs text-slate-500 mt-1">{settings.address}</p>
+              <p className="font-mono text-xs text-slate-500">
+                {settings.phone} · {settings.email}
+              </p>
+            </div>
+            <div className="sm:text-right">
+              <p className="text-xs text-slate-500">Voucher / Invoice No.</p>
+              <p className="font-mono text-lg font-semibold text-[#0B1F3A]">{entry.entry_id}</p>
+              <p className="font-mono text-xs text-slate-500 mt-1">Date: {entry.entry_date}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="text-xs text-slate-500">Partner ({entry.partner_type})</p>
+              <p className="font-semibold text-[#0B1F3A]">{entry.partner_name}</p>
+              <p className="font-mono text-xs text-slate-600 mt-0.5">
+                Partner ID: {entry.partner_id || 'N/A'}
+              </p>
+            </div>
+            <div className="sm:text-right">
+              <p className="text-xs text-slate-500">Settlement Channel (Cash-Free)</p>
+              <p className="font-semibold text-[#0B1F3A]">{entry.payment_method}</p>
+              <p className="font-mono text-xs text-slate-600 mt-0.5">
+                Trx / Ref: {entry.transaction_id || 'Pending Settlement'}
+              </p>
+            </div>
+          </div>
+
+          <div className="border border-slate-200 rounded-md overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F8F9FA] border-b border-slate-200 text-xs text-slate-500">
+                <tr>
+                  <th className="text-left px-4 py-2.5 font-medium">Ledger Type</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Linked Client File</th>
+                  <th className="text-right px-4 py-2.5 font-medium">Amount (BDT)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="px-4 py-4 font-medium text-[#0B1F3A]">{entry.direction}</td>
+                  <td className="px-4 py-4 text-xs text-slate-600">
+                    {entry.linked_client_name || 'General Account'}
+                    {entry.linked_client_id ? ` (${entry.linked_client_id})` : ''}
+                  </td>
+                  <td className="px-4 py-4 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                    ৳ {entry.amount_bdt.toLocaleString('en-US')}
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot className="bg-[#F8F9FA] border-t border-slate-200">
+                <tr>
+                  <td colSpan={2} className="px-4 py-3 text-right text-xs font-semibold text-slate-600">
+                    Total ({entry.status})
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono tabular-nums text-base font-semibold text-[#0B1F3A]">
+                    ৳ {entry.amount_bdt.toLocaleString('en-US')}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {entry.notes && (
+            <p className="text-xs text-slate-600">
+              <span className="font-semibold text-[#0B1F3A]">Remarks:</span> {entry.notes}
+            </p>
+          )}
+
+          <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-xs text-slate-500">
+            <p className="max-w-md leading-relaxed">
+              Cash-Free Institutional Settlement Policy: All B2B receivables, agent commissions, and
+              Service Partner fees are settled strictly via Bank Transfer or bKash with verified
+              transaction references.
+            </p>
+            <div className="sm:text-right shrink-0">
+              <p className="font-semibold text-[#0B1F3A]">{entry.verified_by || 'Accounts Desk'}</p>
+              <p>Authorized Partner Accounts</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
