@@ -266,7 +266,13 @@ export function HomeClient({
           <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-10">
             <div
               className={`grid grid-cols-2 ${
-                stats.length >= 4 ? 'lg:grid-cols-4' : `lg:grid-cols-${stats.length}`
+                stats.length === 1
+                  ? 'lg:grid-cols-1'
+                  : stats.length === 2
+                  ? 'lg:grid-cols-2'
+                  : stats.length === 3
+                  ? 'lg:grid-cols-3'
+                  : 'lg:grid-cols-4'
               } gap-8`}
             >
               {stats.map((stat, idx) => (

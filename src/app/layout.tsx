@@ -4,6 +4,8 @@ import { PwaAndPushExperience } from '@/components/PwaAndPushExperience';
 import { getPublicBundle } from '@/lib/dataStore';
 import './globals.css';
 
+export const dynamic = 'force-dynamic';
+
 export const viewport: Viewport = {
   themeColor: '#0B1F3A',
   width: 'device-width',

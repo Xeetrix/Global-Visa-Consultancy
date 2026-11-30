@@ -40,7 +40,8 @@ export default async function ApplyPage({
           </h1>
           <p className="text-base text-slate-600 leading-relaxed">
             Submit your credentials below. Your dossier is routed directly to our{' '}
-            {settings.company_name} specialist desk with an instant tracking reference.
+            {settings.company_name ? `${settings.company_name} ` : ''}specialist desk with an instant
+            tracking reference.
           </p>
         </div>
 

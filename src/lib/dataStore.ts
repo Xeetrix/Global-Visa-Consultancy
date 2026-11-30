@@ -485,6 +485,26 @@ function normalizeCountry(c: Record<string, unknown>): CountryProgram {
   };
 }
 
+function normalizeNotice(raw: Record<string, unknown>): NoticeItem {
+  const pinnedRaw = raw.is_pinned;
+  const isPinned =
+    typeof pinnedRaw === 'boolean'
+      ? pinnedRaw
+      : String(pinnedRaw || '').trim().toLowerCase() === 'true';
+  return {
+    notice_id: String(raw.notice_id || ''),
+    title_en: String(raw.title_en || ''),
+    title_bn: String(raw.title_bn || ''),
+    summary_en: String(raw.summary_en || ''),
+    summary_bn: String(raw.summary_bn || ''),
+    category: (String(raw.category || 'Embassy Update') as NoticeItem['category']),
+    attachment_drive_url: String(raw.attachment_drive_url || ''),
+    is_pinned: isPinned,
+    publish_date: String(raw.publish_date || ''),
+    status: String(raw.status || '') === 'Archived' ? 'Archived' : 'Published',
+  };
+}
+
 function normalizeLead(raw: Record<string, unknown>): Lead {
   return {
     ...(raw as unknown as Lead),
@@ -634,7 +654,7 @@ export async function getPublicBundle(): Promise<{
         : db.settings;
 
       const countries = mergeRemoteCollection(remote.countries, db.countries, normalizeCountry);
-      const notices = mergeRemoteCollection<NoticeItem>(remote.notices, db.notices);
+      const notices = mergeRemoteCollection(remote.notices, db.notices, normalizeNotice);
       const blogs = mergeRemoteCollection<BlogPost>(remote.blogs, db.blogs);
       const successStories = mergeRemoteCollection<SuccessStory>(
         remote.successStories,
@@ -692,7 +712,7 @@ export async function getAdminBundle() {
           db.partnerLedger
         ),
         payments: mergeRemoteCollection<PaymentRecord>(remote.payments, db.payments),
-        notices: mergeRemoteCollection<NoticeItem>(remote.notices, db.notices),
+        notices: mergeRemoteCollection(remote.notices, db.notices, normalizeNotice),
         blogs: mergeRemoteCollection<BlogPost>(remote.blogs, db.blogs),
         successStories: mergeRemoteCollection<SuccessStory>(
           remote.successStories,
