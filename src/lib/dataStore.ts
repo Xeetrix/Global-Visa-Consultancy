@@ -1,23 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import {
-  DEFAULT_SETTINGS,
-  SEED_ATTENDANCE,
-  SEED_AUDIT_LOGS,
-  SEED_AUTOMATION_LOGS,
-  SEED_BLOGS,
-  SEED_COUNTRIES,
-  SEED_EMPLOYEES,
-  SEED_LEADS,
-  SEED_MARKETING,
-  SEED_NOTICES,
-  SEED_PARTNER_LEDGER,
-  SEED_PARTNERS,
-  SEED_PAYMENTS,
-  SEED_STUDENTS,
-  SEED_SUCCESS_STORIES,
-} from './seedData';
+import { EMPTY_SETTINGS } from './seedData';
 import { normalizeRole, resolvePermissionsForEmployee } from './permissions';
 import { validatePartnerSettlementPayment } from './finance';
 import { sendPushBroadcast, type PushBroadcastResult } from './push';
@@ -47,7 +31,10 @@ import type {
   SuccessStory,
 } from './types';
 
+const LOCAL_STORE_VERSION = 2;
+
 export interface LocalDatabase {
+  storeVersion?: number;
   settings: SiteSettings;
   countries: CountryProgram[];
   leads: Lead[];
@@ -77,24 +64,25 @@ function ensureConfinedPath(targetPath: string): string {
   return resolved;
 }
 
-function buildSeedDb(): LocalDatabase {
+export function buildEmptyDb(): LocalDatabase {
   return {
-    settings: structuredClone(DEFAULT_SETTINGS),
-    countries: structuredClone(SEED_COUNTRIES),
-    leads: structuredClone(SEED_LEADS),
-    students: structuredClone(SEED_STUDENTS),
-    partners: structuredClone(SEED_PARTNERS),
-    partnerLedger: structuredClone(SEED_PARTNER_LEDGER),
-    payments: structuredClone(SEED_PAYMENTS),
-    notices: structuredClone(SEED_NOTICES),
-    blogs: structuredClone(SEED_BLOGS),
-    employees: structuredClone(SEED_EMPLOYEES),
-    attendance: structuredClone(SEED_ATTENDANCE),
-    marketing: structuredClone(SEED_MARKETING),
-    successStories: structuredClone(SEED_SUCCESS_STORIES),
+    storeVersion: LOCAL_STORE_VERSION,
+    settings: structuredClone(EMPTY_SETTINGS),
+    countries: [],
+    leads: [],
+    students: [],
+    partners: [],
+    partnerLedger: [],
+    payments: [],
+    notices: [],
+    blogs: [],
+    employees: [],
+    attendance: [],
+    marketing: [],
+    successStories: [],
     pushSubscribers: [],
-    auditLogs: structuredClone(SEED_AUDIT_LOGS),
-    automationLogs: structuredClone(SEED_AUTOMATION_LOGS),
+    auditLogs: [],
+    automationLogs: [],
   };
 }
 
@@ -104,36 +92,34 @@ function loadLocalDb(): LocalDatabase {
     if (fs.existsSync(safeFile)) {
       const raw = fs.readFileSync(safeFile, 'utf8');
       const parsed = JSON.parse(raw) as Partial<LocalDatabase>;
-      const fallback = buildSeedDb();
-      return {
-        settings: { ...fallback.settings, ...(parsed.settings || {}) },
-        countries: Array.isArray(parsed.countries) ? parsed.countries : fallback.countries,
-        leads: Array.isArray(parsed.leads) ? parsed.leads : fallback.leads,
-        students: Array.isArray(parsed.students) ? parsed.students : fallback.students,
-        partners: Array.isArray(parsed.partners) ? parsed.partners : fallback.partners,
-        partnerLedger: Array.isArray(parsed.partnerLedger)
-          ? parsed.partnerLedger
-          : fallback.partnerLedger,
-        payments: Array.isArray(parsed.payments) ? parsed.payments : fallback.payments,
-        notices: Array.isArray(parsed.notices) ? parsed.notices : fallback.notices,
-        blogs: Array.isArray(parsed.blogs) ? parsed.blogs : fallback.blogs,
-        employees: Array.isArray(parsed.employees) ? parsed.employees : fallback.employees,
-        attendance: Array.isArray(parsed.attendance) ? parsed.attendance : fallback.attendance,
-        marketing: Array.isArray(parsed.marketing) ? parsed.marketing : fallback.marketing,
-        successStories: Array.isArray(parsed.successStories)
-          ? parsed.successStories
-          : fallback.successStories,
-        pushSubscribers: Array.isArray(parsed.pushSubscribers) ? parsed.pushSubscribers : [],
-        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : fallback.auditLogs,
-        automationLogs: Array.isArray(parsed.automationLogs)
-          ? parsed.automationLogs
-          : fallback.automationLogs,
-      };
+      // Automatically discard legacy v1 dummy-seeded local-store.json files
+      if (parsed.storeVersion === LOCAL_STORE_VERSION) {
+        const empty = buildEmptyDb();
+        return {
+          storeVersion: LOCAL_STORE_VERSION,
+          settings: { ...empty.settings, ...(parsed.settings || {}) },
+          countries: Array.isArray(parsed.countries) ? parsed.countries : [],
+          leads: Array.isArray(parsed.leads) ? parsed.leads : [],
+          students: Array.isArray(parsed.students) ? parsed.students : [],
+          partners: Array.isArray(parsed.partners) ? parsed.partners : [],
+          partnerLedger: Array.isArray(parsed.partnerLedger) ? parsed.partnerLedger : [],
+          payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+          notices: Array.isArray(parsed.notices) ? parsed.notices : [],
+          blogs: Array.isArray(parsed.blogs) ? parsed.blogs : [],
+          employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+          attendance: Array.isArray(parsed.attendance) ? parsed.attendance : [],
+          marketing: Array.isArray(parsed.marketing) ? parsed.marketing : [],
+          successStories: Array.isArray(parsed.successStories) ? parsed.successStories : [],
+          pushSubscribers: Array.isArray(parsed.pushSubscribers) ? parsed.pushSubscribers : [],
+          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+          automationLogs: Array.isArray(parsed.automationLogs) ? parsed.automationLogs : [],
+        };
+      }
     }
   } catch (err) {
     console.error('[LocalDB read fallback]', err);
   }
-  const fresh = buildSeedDb();
+  const fresh = buildEmptyDb();
   persistLocalDb(fresh);
   return fresh;
 }
@@ -159,11 +145,19 @@ export interface SyncDiagnostics {
   status: 'connected' | 'unauthorized' | 'error' | 'local';
   message: string;
   checkedAt: string;
+  details?: {
+    urlKind?: 'exec' | 'dev' | 'other';
+    scriptVersion?: string;
+    spreadsheetName?: string;
+    secretConfiguredInScript?: boolean;
+    secretPropertyName?: string | null;
+    tabCounts?: Record<string, number>;
+  };
 }
 
 /**
  * Pure helper: trusts an explicit remote array (even if empty `[]` after Clear Demo Data)
- * so deleted Google Sheet rows NEVER resurrect local dummy seed data.
+ * so deleted Google Sheet rows NEVER resurrect local rows.
  */
 export function mergeRemoteCollection<T>(
   remoteVal: unknown,
@@ -176,10 +170,16 @@ export function mergeRemoteCollection<T>(
     : (remoteVal as T[]);
 }
 
+function classifyAppsScriptUrl(rawUrl: string): 'exec' | 'dev' | 'other' {
+  if (rawUrl.includes('/exec')) return 'exec';
+  if (rawUrl.includes('/dev')) return 'dev';
+  return 'other';
+}
+
 async function callAppsScriptGetWithDiag<T>(
   resource: string,
   extraParams?: Record<string, string>,
-  options?: { noStore?: boolean }
+  options?: { noStore?: boolean; skipSecret?: boolean }
 ): Promise<{ data: T | null; diagnostics: SyncDiagnostics }> {
   const checkedAt = new Date().toISOString();
   if (!isAppsScriptConnected()) {
@@ -187,16 +187,47 @@ async function callAppsScriptGetWithDiag<T>(
       data: null,
       diagnostics: {
         status: 'local',
-        message: 'APPS_SCRIPT_URL or APPS_SCRIPT_SECRET not configured — using local store.',
+        message: 'APPS_SCRIPT_URL or APPS_SCRIPT_SECRET not configured — using clean local store.',
         checkedAt,
       },
     };
   }
   const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
   const secret = process.env.APPS_SCRIPT_SECRET!.trim();
-  const url = new URL(baseUrl);
+  const urlKind = classifyAppsScriptUrl(baseUrl);
+
+  if (urlKind === 'dev') {
+    return {
+      data: null,
+      diagnostics: {
+        status: 'error',
+        message:
+          'APPS_SCRIPT_URL ends with /dev (test deployment). Replace it with the /exec Web App URL from Deploy -> Manage deployments.',
+        checkedAt,
+        details: { urlKind },
+      },
+    };
+  }
+
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    return {
+      data: null,
+      diagnostics: {
+        status: 'error',
+        message: 'APPS_SCRIPT_URL is not a valid URL. Paste the full https://script.google.com/macros/s/.../exec URL.',
+        checkedAt,
+        details: { urlKind },
+      },
+    };
+  }
+
   url.searchParams.set('resource', resource);
-  url.searchParams.set('secret', secret);
+  if (!options?.skipSecret) {
+    url.searchParams.set('secret', secret);
+  }
   if (extraParams) {
     Object.entries(extraParams).forEach(([k, v]) => url.searchParams.set(k, v));
   }
@@ -204,18 +235,18 @@ async function callAppsScriptGetWithDiag<T>(
   try {
     const res = await fetch(
       url.toString(),
-      options?.noStore
+      options?.noStore !== false
         ? { method: 'GET', cache: 'no-store', redirect: 'follow' }
         : {
             method: 'GET',
             redirect: 'follow',
-            next: { revalidate: 30, tags: ['cms-data', resource] },
+            next: { revalidate: 10, tags: ['cms-data', resource] },
           }
     );
     if (!res.ok) {
       const msg = `Google Apps Script returned HTTP ${res.status} on "${resource}".`;
       console.warn('[AppsScript GET HTTP fallback]', resource, res.status);
-      return { data: null, diagnostics: { status: 'error', message: msg, checkedAt } };
+      return { data: null, diagnostics: { status: 'error', message: msg, checkedAt, details: { urlKind } } };
     }
     const text = await res.text();
     let json: { ok: boolean; data?: T; error?: string };
@@ -223,9 +254,9 @@ async function callAppsScriptGetWithDiag<T>(
       json = JSON.parse(text) as { ok: boolean; data?: T; error?: string };
     } catch {
       const msg =
-        'Apps Script returned HTML instead of JSON. Re-deploy Web App with Execute as: Me, Access: Anyone.';
+        'Apps Script returned HTML instead of JSON. Re-deploy Web App with Execute as: Me, Who has access: Anyone, and verify URL ends in /exec.';
       console.warn('[AppsScript GET parse fallback]', resource);
-      return { data: null, diagnostics: { status: 'error', message: msg, checkedAt } };
+      return { data: null, diagnostics: { status: 'error', message: msg, checkedAt, details: { urlKind } } };
     }
     if (!json.ok) {
       const errText = String(json.error || 'Unknown Apps Script error');
@@ -236,9 +267,10 @@ async function callAppsScriptGetWithDiag<T>(
         diagnostics: {
           status: isAuth ? 'unauthorized' : 'error',
           message: isAuth
-            ? 'Apps Script returned Unauthorized — verify APPS_SCRIPT_SECRET matches Script Properties & deploy a New Version.'
+            ? `${errText} — Verify Apps Script -> Project Settings -> Script Properties has API_SECRET (or APPS_SCRIPT_SECRET) matching your Vercel APPS_SCRIPT_SECRET, paste Code.gs v2.2, and Deploy -> Manage deployments -> Edit -> New version.`
             : errText,
           checkedAt,
+          details: { urlKind },
         },
       };
     }
@@ -248,12 +280,13 @@ async function callAppsScriptGetWithDiag<T>(
         status: 'connected',
         message: 'Live Google Sheets (VisaConsultancy_MasterDB) & Drive connected.',
         checkedAt,
+        details: { urlKind },
       },
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Network error connecting to Apps Script.';
     console.warn('[AppsScript GET fallback]', resource, msg);
-    return { data: null, diagnostics: { status: 'error', message: msg, checkedAt } };
+    return { data: null, diagnostics: { status: 'error', message: msg, checkedAt, details: { urlKind } } };
   }
 }
 
@@ -267,26 +300,101 @@ async function callAppsScriptGet<T>(
 }
 
 export async function testSheetsConnection(): Promise<SyncDiagnostics> {
-  const { diagnostics } = await callAppsScriptGetWithDiag<Record<string, unknown>>(
+  const checkedAt = new Date().toISOString();
+  if (!isAppsScriptConnected()) {
+    return {
+      status: 'local',
+      message: 'APPS_SCRIPT_URL or APPS_SCRIPT_SECRET is not set in environment variables.',
+      checkedAt,
+    };
+  }
+
+  // Step 1: Safe health probe (works even before secret matches on Code.gs v2.2+)
+  const healthProbe = await callAppsScriptGetWithDiag<{
+    version?: string;
+    spreadsheetName?: string;
+    secretConfigured?: boolean;
+    secretPropertyName?: string | null;
+    secretAuthorized?: boolean;
+    tabCounts?: Record<string, number>;
+  }>('health', undefined, { noStore: true });
+
+  // Step 2: Authenticated public_bundle verification
+  const authProbe = await callAppsScriptGetWithDiag<Record<string, unknown>>(
     'public_bundle',
     undefined,
     { noStore: true }
   );
-  return diagnostics;
+
+  const healthData = healthProbe.data;
+  const details: SyncDiagnostics['details'] = {
+    urlKind: classifyAppsScriptUrl(process.env.APPS_SCRIPT_URL!.trim()),
+    scriptVersion: healthData?.version || (authProbe.diagnostics.status === 'connected' ? '2.0' : 'old/unknown'),
+    spreadsheetName: healthData?.spreadsheetName,
+    secretConfiguredInScript: healthData?.secretConfigured,
+    secretPropertyName: healthData?.secretPropertyName,
+    tabCounts: healthData?.tabCounts,
+  };
+
+  if (authProbe.diagnostics.status === 'connected') {
+    const sheetLabel = details.spreadsheetName || 'VisaConsultancy_MasterDB';
+    return {
+      status: 'connected',
+      message: `Connected live to "${sheetLabel}" (Code.gs v${details.scriptVersion}).`,
+      checkedAt,
+      details,
+    };
+  }
+
+  if (healthData && healthData.secretConfigured === false) {
+    return {
+      status: 'unauthorized',
+      message:
+        'Connected to Apps Script, but NO secret is saved in Apps Script -> Project Settings -> Script Properties! Add property "API_SECRET" (or "APPS_SCRIPT_SECRET") with the exact same value as Vercel APPS_SCRIPT_SECRET.',
+      checkedAt,
+      details,
+    };
+  }
+
+  if (healthData && healthData.secretConfigured === true && healthData.secretAuthorized === false) {
+    return {
+      status: 'unauthorized',
+      message: `Secret mismatch: Apps Script has "${healthData.secretPropertyName}" configured, but it does not match this server's APPS_SCRIPT_SECRET. Make both identical (no extra spaces).`,
+      checkedAt,
+      details,
+    };
+  }
+
+  return {
+    ...authProbe.diagnostics,
+    details,
+  };
 }
 
 /**
  * Sends a mutation to live Google Apps Script.
- * NEVER silently swallows errors when APPS_SCRIPT_URL is connected — surfaces clear diagnostics
- * so Admin UI never shows a false green "Saved!" if Google Sheet rejected the write.
+ * Uses text/plain;charset=utf-8 (Apps Script redirect-safe POST format) AND passes
+ * secret in both query string and JSON body so 302 redirects never drop auth.
+ * NEVER silently swallows errors when APPS_SCRIPT_URL is connected.
  */
 async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T | null> {
   if (!isAppsScriptConnected()) return null;
-  const res = await fetch(process.env.APPS_SCRIPT_URL!.trim(), {
+  const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
+  const secret = process.env.APPS_SCRIPT_SECRET!.trim();
+  if (classifyAppsScriptUrl(baseUrl) === 'dev') {
+    throw new Error(
+      'APPS_SCRIPT_URL uses /dev instead of /exec. Update APPS_SCRIPT_URL to your deployed /exec Web App URL.'
+    );
+  }
+
+  const postUrl = new URL(baseUrl);
+  postUrl.searchParams.set('secret', secret);
+
+  const res = await fetch(postUrl.toString(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
-      secret: process.env.APPS_SCRIPT_SECRET!.trim(),
+      secret,
       action,
       data,
     }),
@@ -302,13 +410,13 @@ async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T |
     json = JSON.parse(text) as { ok: boolean; data?: T; error?: string };
   } catch {
     throw new Error(
-      `Google Apps Script returned non-JSON output for "${action}". Verify Web App is deployed with "Anyone" access and latest Code.gs.`
+      `Google Apps Script returned non-JSON output for "${action}". Verify Web App is deployed as Execute as: Me, Access: Anyone with latest Code.gs v2.2.`
     );
   }
   if (!json.ok) {
     if (String(json.error || '').toLowerCase().includes('unauthorized')) {
       throw new Error(
-        'Google Apps Script returned Unauthorized. Ensure APPS_SCRIPT_SECRET matches Google Apps Script -> Project Settings -> Script Properties, then Deploy -> Manage deployments -> Edit -> New version.'
+        `${json.error} — Ensure APPS_SCRIPT_SECRET matches Apps Script -> Project Settings -> Script Properties (API_SECRET or APPS_SCRIPT_SECRET), then Deploy -> Manage deployments -> Edit -> New version.`
       );
     }
     throw new Error(json.error || `Google Apps Script rejected action "${action}".`);
@@ -316,25 +424,31 @@ async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T |
   return json.data ?? null;
 }
 
-function parseSettingsRows(rows: Array<Record<string, unknown>>): SiteSettings {
-  const merged: SiteSettings = { ...DEFAULT_SETTINGS };
+/**
+ * Pure helper: parses Google Sheet `Settings` rows onto EMPTY_SETTINGS.
+ * Respects explicit empty strings ('') and NEVER injects dummy fallback strings!
+ */
+export function parseSettingsRows(rows: Array<Record<string, unknown>>): SiteSettings {
+  const merged: SiteSettings = { ...EMPTY_SETTINGS };
   const record = merged as unknown as Record<string, string>;
   for (const row of rows) {
     const key = String(row.key || '').trim();
     if (!key) continue;
     const rawVal = row.value !== undefined && row.value !== null ? String(row.value) : '';
-    const rawValBn = row.value_bn !== undefined && row.value_bn !== null ? String(row.value_bn) : '';
-    if (key in record && rawVal !== '') {
+    const hasBnCol = row.value_bn !== undefined && row.value_bn !== null;
+    const rawValBn = hasBnCol ? String(row.value_bn) : '';
+
+    if (key in record) {
       record[key] = rawVal;
     }
+
     const bnKey = `${key}_bn`;
-    if (bnKey in record && rawValBn !== '') {
+    if (bnKey in record && hasBnCol) {
       record[bnKey] = rawValBn;
     }
-    // Also support direct *_bn / *_en keys stored flat in Settings
-    if (key.endsWith('_bn') && key in record && rawVal !== '') {
-      record[key] = rawVal;
-    }
+  }
+  if (!merged.hero_image_url) {
+    merged.hero_image_url = '/images/hero-consultancy.jpg';
   }
   return merged;
 }
@@ -504,19 +618,19 @@ export async function getPublicBundle(): Promise<{
   const db = loadLocalDb();
 
   if (isAppsScriptConnected()) {
+    // Always fetch live (noStore: true) so Google Sheet or Admin edits reflect INSTANTLY!
     const remote = await callAppsScriptGet<{
       settings?: Array<Record<string, unknown>>;
       countries?: Array<Record<string, unknown>>;
       notices?: Array<Record<string, unknown>>;
       blogs?: Array<Record<string, unknown>>;
       successStories?: Array<Record<string, unknown>>;
-    }>('public_bundle');
+    }>('public_bundle', undefined, { noStore: true });
 
     if (remote) {
-      const settings =
-        remote.settings && remote.settings.length > 0
-          ? parseSettingsRows(remote.settings)
-          : db.settings;
+      const settings = Array.isArray(remote.settings)
+        ? parseSettingsRows(remote.settings)
+        : db.settings;
 
       const countries = mergeRemoteCollection(remote.countries, db.countries, normalizeCountry);
       const notices = mergeRemoteCollection<NoticeItem>(remote.notices, db.notices);
@@ -551,12 +665,11 @@ export async function getAdminBundle() {
   const db = loadLocalDb();
   let syncDiagnostics: SyncDiagnostics = {
     status: 'local',
-    message: 'Persistent local store active (connect APPS_SCRIPT_URL + APPS_SCRIPT_SECRET for Google Sheets sync).',
+    message: 'Clean local store active (connect APPS_SCRIPT_URL + APPS_SCRIPT_SECRET for live Google Sheets sync).',
     checkedAt: new Date().toISOString(),
   };
 
   if (isAppsScriptConnected()) {
-    // CRITICAL FIX: always cache: 'no-store' for Admin Bundle so edits reflect immediately on Vercel!
     const { data: remote, diagnostics } = await callAppsScriptGetWithDiag<
       Record<string, unknown[]>
     >('admin_bundle', undefined, { noStore: true });
@@ -566,10 +679,9 @@ export async function getAdminBundle() {
       return {
         connected: true,
         syncDiagnostics,
-        settings:
-          remote.settings && remote.settings.length > 0
-            ? parseSettingsRows(remote.settings as Array<Record<string, unknown>>)
-            : db.settings,
+        settings: Array.isArray(remote.settings)
+          ? parseSettingsRows(remote.settings as Array<Record<string, unknown>>)
+          : db.settings,
         countries: mergeRemoteCollection(remote.countries, db.countries, normalizeCountry),
         leads: mergeRemoteCollection(remote.leads, db.leads, normalizeLead),
         students: mergeRemoteCollection(remote.students, db.students, normalizeStudent),
@@ -585,10 +697,7 @@ export async function getAdminBundle() {
           remote.successStories,
           db.successStories
         ),
-        employees:
-          Array.isArray(remote.employees) && remote.employees.length > 0
-            ? (remote.employees as Array<Record<string, unknown>>).map(normalizeEmployee)
-            : db.employees.map((e) => normalizeEmployee(e as unknown as Record<string, unknown>)),
+        employees: mergeRemoteCollection(remote.employees, db.employees, normalizeEmployee),
         attendance: mergeRemoteCollection<AttendanceLog>(remote.attendance, db.attendance),
         marketing: mergeRemoteCollection<MarketingPost>(remote.marketing, db.marketing),
         pushSubscribers: mergeRemoteCollection<PushSubscriptionRecord>(
@@ -1142,9 +1251,21 @@ export async function deletePaymentRecord(receiptNo: string): Promise<boolean> {
 
 export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<SiteSettings> {
   const db = loadLocalDb();
-  const nextSettings: SiteSettings = { ...db.settings, ...partial };
-  // If user updated English phone but didn't manually override phone_bn, keep phone_bn synchronized if it was previously default
-  if (partial.phone && partial.phone_bn === undefined) {
+  // On serverless Vercel, merge against live remote settings first if connected
+  let currentSettings = db.settings;
+  if (isAppsScriptConnected()) {
+    const remoteRows = await callAppsScriptGet<Array<Record<string, unknown>>>(
+      'Settings',
+      undefined,
+      { noStore: true }
+    );
+    if (Array.isArray(remoteRows)) {
+      currentSettings = parseSettingsRows(remoteRows);
+    }
+  }
+
+  const nextSettings: SiteSettings = { ...currentSettings, ...partial };
+  if (partial.phone !== undefined && partial.phone_bn === undefined) {
     nextSettings.phone_bn = partial.phone;
   }
 
@@ -1181,12 +1302,16 @@ export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<
   ];
 
   const record = nextSettings as unknown as Record<string, string>;
-  const rows = baseKeys.map((key) => ({
-    key,
-    value: record[key] ?? '',
-    value_bn: record[`${key}_bn`] ?? record[key] ?? '',
-    category: key.startsWith('stat_') ? 'metrics' : key.includes('url') ? 'social' : 'general',
-  }));
+  const rows = baseKeys.map((key) => {
+    const bnField = `${key}_bn`;
+    const hasBnField = bnField in record;
+    return {
+      key,
+      value: record[key] ?? '',
+      value_bn: hasBnField ? record[bnField] ?? '' : record[key] ?? '',
+      category: key.startsWith('stat_') ? 'metrics' : key.includes('url') ? 'social' : 'general',
+    };
+  });
 
   await callAppsScriptPost('save_settings', rows);
   db.settings = nextSettings;
@@ -1509,10 +1634,13 @@ export async function triggerPushBroadcast(payload: {
   return result;
 }
 
-export async function clearDemoData(): Promise<{ cleared: string[] }> {
+export async function clearDemoData(options?: {
+  includeCountries?: boolean;
+}): Promise<{ cleared: string[] }> {
   const db = loadLocalDb();
+  const includeCountries = Boolean(options?.includeCountries);
   if (isAppsScriptConnected()) {
-    await callAppsScriptPost('clear_demo_data', {});
+    await callAppsScriptPost('clear_demo_data', { includeCountries });
   }
   db.leads = [];
   db.students = [];
@@ -1524,23 +1652,28 @@ export async function clearDemoData(): Promise<{ cleared: string[] }> {
   db.successStories = [];
   db.marketing = [];
   db.attendance = [];
+  db.auditLogs = [];
   db.automationLogs = [];
-  // Keep settings, countries, and configured admin/staff accounts safe!
+  if (includeCountries) {
+    db.countries = [];
+  }
+  // Keep settings and configured admin/staff accounts safe!
   persistLocalDb(db);
-  return {
-    cleared: [
-      'Leads',
-      'Students',
-      'Partners',
-      'PartnerLedger',
-      'Payments',
-      'Notices',
-      'Blogs',
-      'SuccessStories',
-      'Marketing',
-      'Attendance',
-    ],
-  };
+  const cleared = [
+    'Leads',
+    'Students',
+    'Partners',
+    'PartnerLedger',
+    'Payments',
+    'Notices',
+    'Blogs',
+    'SuccessStories',
+    'Marketing',
+    'Attendance',
+    'AuditLogs',
+  ];
+  if (includeCountries) cleared.push('Countries');
+  return { cleared };
 }
 
 export async function getAllEmployeesForAuth(): Promise<Employee[]> {

@@ -4,9 +4,9 @@ import { getPublicBundle } from '@/lib/dataStore';
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const { settings } = await getPublicBundle();
   return {
-    name: settings.company_name || 'Global Visa Consultancy',
+    name: settings.company_name || 'Visa Advisory Portal',
     short_name: (settings.company_name || 'Visa Portal').slice(0, 18),
-    description: settings.tagline || 'Structured study, work & residency visa advisory portal',
+    description: settings.tagline || 'Study, work & residency visa advisory portal',
     start_url: '/',
     display: 'standalone',
     background_color: '#F8F9FA',

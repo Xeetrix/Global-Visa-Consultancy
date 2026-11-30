@@ -14,7 +14,10 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
-  const companyName = lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name;
+  const companyName =
+    (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
+    t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
+  const tagline = lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
 
   const navLinks = [
     { href: '/#countries', label: t('Countries', 'দেশসমূহ'), match: '/countries' },
@@ -41,16 +44,18 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
             />
           ) : (
             <div className="h-9 w-9 rounded-md bg-[#0B1F3A] text-white flex items-center justify-center font-serif text-base font-semibold tracking-tight group-hover:bg-[#1D4ED8] transition-colors">
-              {(settings.company_name || 'V').slice(0, 1).toUpperCase()}
+              {companyName.slice(0, 1).toUpperCase()}
             </div>
           )}
           <div className="flex flex-col">
             <span className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#0B1F3A] leading-tight whitespace-nowrap">
               {companyName}
             </span>
-            <span className="text-[11px] text-slate-500 hidden sm:block leading-tight mt-0.5 max-w-[260px] truncate">
-              {lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline}
-            </span>
+            {tagline && (
+              <span className="text-[11px] text-slate-500 hidden sm:block leading-tight mt-0.5 max-w-[260px] truncate">
+                {tagline}
+              </span>
+            )}
           </div>
         </Link>
 

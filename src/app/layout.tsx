@@ -13,20 +13,25 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getPublicBundle();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  const title = `${settings.company_name} — ${settings.tagline}`;
+  const brandName = settings.company_name || 'Visa Advisory Portal';
+  const title = settings.tagline ? `${brandName} — ${settings.tagline}` : brandName;
+  const description =
+    settings.hero_subtitle ||
+    settings.tagline ||
+    'Visa advisory, eligibility assessment, and live passport file status tracking.';
 
   return {
     metadataBase: new URL(siteUrl),
     title: {
       default: title,
-      template: `%s | ${settings.company_name}`,
+      template: `%s | ${brandName}`,
     },
-    description: settings.hero_subtitle,
+    description,
     manifest: '/manifest.webmanifest',
     appleWebApp: {
       capable: true,
       statusBarStyle: 'black-translucent',
-      title: settings.company_name,
+      title: brandName,
     },
     icons: {
       icon: '/icons/pwa-192x192.png',
@@ -34,15 +39,15 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     openGraph: {
       type: 'website',
-      siteName: settings.company_name,
+      siteName: brandName,
       title,
-      description: settings.hero_subtitle,
+      description,
       url: siteUrl,
     },
     twitter: {
       card: 'summary_large_image',
       title,
-      description: settings.hero_subtitle,
+      description,
     },
   };
 }

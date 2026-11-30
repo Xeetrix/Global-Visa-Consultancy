@@ -1650,6 +1650,7 @@ export function SettingsTab({
 }) {
   const [form, setForm] = useState<SiteSettings>(settings);
   const [clearConfirm, setClearConfirm] = useState('');
+  const [clearCountries, setClearCountries] = useState(false);
 
   useEffect(() => {
     setForm(settings);
@@ -1672,10 +1673,15 @@ export function SettingsTab({
     if (clearConfirm.trim().toUpperCase() !== 'CLEAR') return;
     const ok = await onAction(
       'clear_demo_data',
-      {},
-      'All demo data cleared. Ready for live operations.'
+      { includeCountries: clearCountries },
+      clearCountries
+        ? 'All operational data & Countries cleared cleanly.'
+        : 'All operational data cleared. Ready for live operations.'
     );
-    if (ok) setClearConfirm('');
+    if (ok) {
+      setClearConfirm('');
+      setClearCountries(false);
+    }
   };
 
   const field = (
@@ -1705,7 +1711,7 @@ export function SettingsTab({
       {/* Live Sync Diagnostics Card */}
       {syncDiagnostics && (
         <div
-          className={`bg-white border rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 ${
+          className={`bg-white border rounded-lg p-5 space-y-3 ${
             syncDiagnostics.status === 'connected'
               ? 'border-[#16A34A]/40'
               : syncDiagnostics.status === 'local'
@@ -1713,37 +1719,73 @@ export function SettingsTab({
               : 'border-amber-300 bg-amber-50/40'
           }`}
         >
-          <div>
-            <p className="font-semibold text-[#0B1F3A]">
-              Google Sheets Sync Status:{' '}
-              <span
-                className={
-                  syncDiagnostics.status === 'connected'
-                    ? 'text-[#16A34A]'
-                    : syncDiagnostics.status === 'local'
-                    ? 'text-[#1D4ED8]'
-                    : 'text-amber-700'
-                }
-              >
-                {syncDiagnostics.status.toUpperCase()}
-              </span>
-            </p>
-            <p className="text-[11px] text-slate-600 mt-0.5">{syncDiagnostics.message}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold text-[#0B1F3A]">
+                Google Sheets Backend Status:{' '}
+                <span
+                  className={
+                    syncDiagnostics.status === 'connected'
+                      ? 'text-[#16A34A]'
+                      : syncDiagnostics.status === 'local'
+                      ? 'text-[#1D4ED8]'
+                      : 'text-amber-700'
+                  }
+                >
+                  {syncDiagnostics.status.toUpperCase()}
+                </span>
+              </p>
+              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                {syncDiagnostics.message}
+              </p>
+              {syncDiagnostics.details?.spreadsheetName && (
+                <p className="font-mono text-[11px] text-slate-500 mt-1">
+                  Sheet: {syncDiagnostics.details.spreadsheetName} · Code.gs v
+                  {syncDiagnostics.details.scriptVersion || '2.2'}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onAction(
+                  'test_sheets_connection',
+                  {},
+                  'Live Google Sheets connection verified!'
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white hover:border-[#0B1F3A] rounded-md font-medium cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              Test Live Sync
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              onAction(
-                'test_sheets_connection',
-                {},
-                'Live Google Sheets connection verified!'
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white hover:border-[#0B1F3A] rounded-md cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            Test Live Sync
-          </button>
+
+          {(syncDiagnostics.status === 'unauthorized' || syncDiagnostics.status === 'error') && (
+            <div className="bg-white border border-amber-200 rounded-md p-3.5 text-[11px] text-slate-700 space-y-1.5">
+              <p className="font-semibold text-[#0B1F3A]">
+                Quick Fix Checklist (Google Apps Script &rarr; VisaConsultancy_MasterDB):
+              </p>
+              <ol className="list-decimal list-inside space-y-1">
+                <li>
+                  Paste the latest <span className="font-mono">google-apps-script/Code.gs (v2.2)</span>{' '}
+                  into Extensions &rarr; Apps Script and Save.
+                </li>
+                <li>
+                  Open Apps Script &rarr; <span className="font-medium">Project Settings &rarr; Script Properties</span>{' '}
+                  and ensure <span className="font-mono">API_SECRET</span> (or{' '}
+                  <span className="font-mono">APPS_SCRIPT_SECRET</span>) matches your Vercel{' '}
+                  <span className="font-mono">APPS_SCRIPT_SECRET</span> exactly.
+                </li>
+                <li>
+                  Click <span className="font-medium">Deploy &rarr; Manage deployments &rarr; Edit</span>{' '}
+                  &rarr; Version: <span className="font-medium">New version</span> (Execute as: Me,
+                  Access: Anyone) &rarr; Deploy, and confirm your URL ends with{' '}
+                  <span className="font-mono">/exec</span>.
+                </li>
+              </ol>
+            </div>
+          )}
         </div>
       )}
 
@@ -1755,8 +1797,8 @@ export function SettingsTab({
                 100% Dynamic Branding, Contact, Social &amp; Hero Metrics
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Every edit saves straight to Google Sheet Settings (with Plain Text phone lock) &amp;
-                instantly revalidates the live site.
+                Every edit saves atomically to Google Sheet Settings (with Plain Text phone lock) &amp;
+                instantly updates the live site.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1807,7 +1849,7 @@ export function SettingsTab({
 
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <h4 className="font-semibold text-[#0B1F3A]">
-              Homepage 4 Dynamic Metrics (Zero Hardcoded Stats)
+              Homepage 4 Dynamic Metrics (Leave blank to hide)
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {field('set-s1v', 'Metric 1 Value', 'stat_1_value', true)}
@@ -1866,25 +1908,34 @@ export function SettingsTab({
         </div>
       )}
 
-      {/* Clear All Demo Data (Go-Live Fresh Start) */}
+      {/* Clear All Data (Go-Live Fresh Start) */}
       {canClearDemo && (
         <div className="bg-white border border-red-200 rounded-lg p-5 space-y-3">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <h3 className="text-sm font-semibold text-red-800">
-                Clear All Demo Data (Go-Live Fresh Start)
+                Reset Operational Data (Go-Live Fresh Start)
               </h3>
               <p className="text-slate-600 mt-0.5 leading-relaxed">
-                Removes sample Leads, Student Files, Payments, Partners, Partner Ledger, Notices,
-                Blogs, Success Stories, Marketing drafts, and Attendance rows. Keeps your Settings
-                and Super Admin login intact.
+                Removes all Leads, Student Files, Payments, Partners, Partner Ledger, Notices,
+                Blogs, Success Stories, Marketing drafts, Attendance, and Audit rows from Google
+                Sheets &amp; local cache. Keeps your Settings and Admin login intact.
               </p>
             </div>
           </div>
+          <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={clearCountries}
+              onChange={(e) => setClearCountries(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            Also clear all rows in the Countries tab
+          </label>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <input
-              aria-label="Type CLEAR to confirm demo reset"
+              aria-label="Type CLEAR to confirm data reset"
               value={clearConfirm}
               onChange={(e) => setClearConfirm(e.target.value)}
               placeholder='Type "CLEAR" to confirm'
@@ -1896,7 +1947,7 @@ export function SettingsTab({
               onClick={handleClearDemo}
               className="px-4 py-2 font-medium text-white bg-red-700 hover:bg-red-800 disabled:opacity-40 rounded-md cursor-pointer"
             >
-              Clear All Demo Data
+              Clear Selected Data
             </button>
           </div>
         </div>

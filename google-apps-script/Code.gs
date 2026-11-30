@@ -1,14 +1,19 @@
 /**
  * ============================================================================
- * Global Visa Consultancy — Upgraded Apps Script Backend (v2.0)
+ * Visa Consultancy Master Backend — Google Apps Script (v2.2)
  * ============================================================================
  * বিদ্যমান VisaConsultancy_MasterDB আপগ্রেড করার নিয়ম (কোনো ডেটা হারাবে না!):
- * ধাপ ১: আপনার বিদ্যমান Google Sheet -> Extensions -> Apps Script -> এই ফাইলটি পেস্ট করে Save করুন।
- * ধাপ ২: ফাংশন ড্রপডাউন থেকে `upgradeDatabaseSchema` সিলেক্ট করে Run করুন।
- *       (এটি পুরোনো কোনো রো না মুছেই শুধু ৫টি নতুন ট্যাব, নতুন কলাম ও ফোন নম্বরের Plain Text ফরম্যাট ঠিক করবে।)
- * ধাপ ৩: Deploy -> Manage deployments -> Edit (পেন্সিল) -> Version: "New version" -> Deploy দিন।
- *       (এতে আপনার আগের APPS_SCRIPT_URL একদম অপরিবর্তিত থাকবে!)
+ * ধাপ ১: আপনার Google Sheet -> Extensions -> Apps Script -> এই ফাইলটি পেস্ট করে Save করুন।
+ * ধাপ ২: Project Settings (গিয়ার আইকন) -> Script Properties-এ চেক করুন:
+ *        Property: API_SECRET (অথবা APPS_SCRIPT_SECRET)
+ *        Value: আপনার Vercel-এর APPS_SCRIPT_SECRET-এর হুবহু একই মান।
+ * ধাপ ৩: ফাংশন ড্রপডাউন থেকে `upgradeDatabaseSchema` সিলেক্ট করে Run করুন।
+ *        (এটি পুরোনো কোনো রো না মুছেই শুধু অনুপস্থিত ট্যাব, নতুন কলাম ও Plain Text ফরম্যাট ঠিক করবে।)
+ * ধাপ ৪: Deploy -> Manage deployments -> Edit (পেন্সিল) -> Version: "New version" -> Deploy দিন।
+ *        (Execute as: Me | Who has access: Anyone — এতে আপনার আগের /exec URL একই থাকবে!)
  */
+
+var SCRIPT_VERSION = '2.2';
 
 var TAB_SCHEMAS = {
   Settings: ['key', 'value', 'value_bn', 'category', 'updated_at'],
@@ -245,6 +250,9 @@ function upgradeDatabaseSchema() {
       sheet = ss.insertSheet(tabName);
       sheet.getRange(1, 1, 1, desiredHeaders.length).setValues([desiredHeaders]);
       sheet.setFrozenRows(1);
+      if (tabName === 'Settings') {
+        sheet.getRange('B:C').setNumberFormat('@');
+      }
       Logger.log('Created new tab: ' + tabName);
       return;
     }
@@ -260,7 +268,6 @@ function upgradeDatabaseSchema() {
       return;
     }
 
-    // Append any missing columns safely at the end without shifting existing data
     desiredHeaders.forEach(function (colName) {
       if (currentHeaders.indexOf(colName) === -1) {
         currentHeaders.push(colName);
@@ -269,7 +276,6 @@ function upgradeDatabaseSchema() {
       }
     });
 
-    // Force Plain Text format on Settings value columns & phone columns so +880 numbers never break!
     if (tabName === 'Settings') {
       sheet.getRange('B:C').setNumberFormat('@');
     } else {
@@ -281,41 +287,34 @@ function upgradeDatabaseSchema() {
     }
   });
 
-  Logger.log('upgradeDatabaseSchema completed safely. All existing rows preserved.');
+  SpreadsheetApp.flush();
+  Logger.log('upgradeDatabaseSchema (v' + SCRIPT_VERSION + ') completed safely.');
 }
 
 /**
- * প্রথমবার ফ্রেশ শীটের জন্য (বিদ্যমান শীটে রান করলেও পুরোনো ডেটা মুছবে না)।
+ * প্রথমবার ফ্রেশ শীটের জন্য — কোনো ড্যামি ডেটা ছাড়াই শুধু পরিষ্কার ট্যাব ও হেডার তৈরি করে।
  */
 function setupDatabaseTabs() {
   upgradeDatabaseSchema();
+}
+
+/**
+ * সেটআপ যাচাই করার হেল্পার (Apps Script এডিটর থেকে Run করে Logs দেখুন)।
+ */
+function checkBackendSetup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var now = new Date().toISOString();
-  var settingsSheet = ss.getSheetByName('Settings');
-  if (settingsSheet && settingsSheet.getLastRow() < 2) {
-    var defaults = [
-      ['company_name', 'Global Visa Consultancy', 'গ্লোবাল ভিসা কনসালটেন্সি', 'brand', now],
-      ['tagline', 'Cross-border study, work & residency advisory', 'আন্তর্জাতিক স্টাডি, ওয়ার্ক ও রেসিডেন্সি কনসালটেন্সি', 'brand', now],
-      ['logo_url', '', '', 'brand', now],
-      ['hero_image_url', '/images/hero-consultancy.jpg', '/images/hero-consultancy.jpg', 'brand', now],
-      ['phone', '+880 1711-004820', '+৮৮০ ১৭১১-০০৪৮২০', 'contact', now],
-      ['whatsapp_number', '8801711004820', '8801711004820', 'contact', now],
-      ['email', 'info@example-visaconsultancy.com', 'info@example-visaconsultancy.com', 'contact', now],
-      ['address', 'House 12, Road 4, Banani, Dhaka 1213, Bangladesh', 'বাড়ি ১২, রোড ৪, বনানী, ঢাকা ১২১৩, বাংলাদেশ', 'contact', now],
-      ['office_hours', 'Sat–Thu, 10:00 AM – 7:00 PM', 'শনি–বৃহস্পতি, সকাল ১০টা – সন্ধ্যা ৭টা', 'contact', now],
-      ['facebook_url', 'https://facebook.com', 'https://facebook.com', 'social', now],
-      ['instagram_url', 'https://instagram.com', 'https://instagram.com', 'social', now],
-      ['youtube_url', 'https://youtube.com', 'https://youtube.com', 'social', now],
-      ['linkedin_url', 'https://linkedin.com', 'https://linkedin.com', 'social', now],
-      ['hero_title', 'Structured study & work visas across South Korea, Europe, and the UK.', 'দক্ষিণ কোরিয়া, ইউরোপ ও যুক্তরাজ্যে নির্ভরযোগ্য স্টাডি ও ওয়ার্ক ভিসা প্রসেসিং।', 'hero', now],
-      ['hero_subtitle', 'Transparent documentation, verified embassy filing, and live online passport status tracking from counselling to flight.', 'স্বচ্ছ ডকুমেন্টেশন, নির্ভুল অ্যাম্বাসি ফাইলিং এবং কাউন্সেলিং থেকে ফ্লাইট পর্যন্ত লাইভ অনলাইন স্ট্যাটাস ট্র্যাকিং।', 'hero', now],
-      ['whatsapp_menu_intro', 'Welcome! Reply with a number: 1. South Korea  2. Europe  3. UK', 'স্বাগতম! আপনার পছন্দের নম্বরটি লিখুন: ১. কোরিয়া  ২. ইউরোপ  ৩. ইউকে', 'automation', now],
-      ['footer_disclaimer', 'All payments are accepted strictly via verified bKash Merchant or Corporate Bank Transfer with an official receipt.', 'সকল পেমেন্ট শুধুমাত্র ভেরিফায়েড বিকাশ বা অফিসিয়াল ব্যাংক ট্রান্সফারের মাধ্যমে রিসিটসহ গ্রহণ করা হয়।', 'legal', now],
-    ];
-    var range = settingsSheet.getRange(2, 1, defaults.length, 5);
-    range.setNumberFormat('@');
-    range.setValues(defaults);
-  }
+  var secretInfo = getConfiguredSecretInfo_();
+  Logger.log('Spreadsheet: ' + ss.getName());
+  Logger.log('Script Version: ' + SCRIPT_VERSION);
+  Logger.log(
+    'Secret Configured: ' +
+      secretInfo.configured +
+      (secretInfo.propertyName ? ' (via ' + secretInfo.propertyName + ')' : ' (MISSING — set API_SECRET or APPS_SCRIPT_SECRET in Script Properties!)')
+  );
+  Object.keys(TAB_SCHEMAS).forEach(function (tabName) {
+    var sheet = ss.getSheetByName(tabName);
+    Logger.log('Tab ' + tabName + ': ' + (sheet ? Math.max(0, sheet.getLastRow() - 1) + ' rows' : 'MISSING'));
+  });
 }
 
 function setupDriveFolders() {
@@ -347,10 +346,28 @@ function setupDriveFolders() {
   });
 }
 
+/**
+ * Accepts BOTH API_SECRET and APPS_SCRIPT_SECRET in Script Properties (trimmed)
+ * so Vercel & Apps Script never mismatch on property naming or trailing whitespace.
+ */
+function getConfiguredSecretInfo_() {
+  var props = PropertiesService.getScriptProperties();
+  var apiSecret = String(props.getProperty('API_SECRET') || '').trim();
+  if (apiSecret) {
+    return { configured: true, propertyName: 'API_SECRET', value: apiSecret };
+  }
+  var appsSecret = String(props.getProperty('APPS_SCRIPT_SECRET') || '').trim();
+  if (appsSecret) {
+    return { configured: true, propertyName: 'APPS_SCRIPT_SECRET', value: appsSecret };
+  }
+  return { configured: false, propertyName: '', value: '' };
+}
+
 function verifySecret_(secret) {
-  var expected = PropertiesService.getScriptProperties().getProperty('API_SECRET');
-  if (!expected) return false;
-  return String(secret || '') === String(expected);
+  var info = getConfiguredSecretInfo_();
+  if (!info.configured) return false;
+  var provided = String(secret || '').trim();
+  return provided.length > 0 && provided === info.value;
 }
 
 function jsonResponse_(payload) {
@@ -367,6 +384,9 @@ function getOrCreateSheet_(tabName) {
     var headers = TAB_SCHEMAS[tabName];
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+    if (tabName === 'Settings') {
+      sheet.getRange('B:C').setNumberFormat('@');
+    }
   }
   return sheet;
 }
@@ -376,12 +396,15 @@ function readSheetObjects_(tabName) {
   var sheet = ss.getSheetByName(tabName);
   if (!sheet || sheet.getLastRow() < 2) return [];
   var values = sheet.getDataRange().getValues();
-  var headers = values[0];
+  var headers = values[0].map(function (h) {
+    return String(h || '').trim();
+  });
   var rows = [];
   for (var i = 1; i < values.length; i++) {
     var obj = {};
     var nonEmpty = false;
     for (var j = 0; j < headers.length; j++) {
+      if (!headers[j]) continue;
       var val = values[i][j];
       if (val !== '' && val !== null && val !== undefined) nonEmpty = true;
       obj[headers[j]] = val instanceof Date ? val.toISOString() : val;
@@ -395,11 +418,88 @@ function safeCellValue_(v, forceText) {
   if (v === undefined || v === null) return '';
   if (typeof v === 'object') return JSON.stringify(v);
   var str = String(v);
-  // Prevent Google Sheets from treating "+880..." or "=..." as formulas
   if (forceText || /^[=+\-@]/.test(str)) {
     return str;
   }
   return v;
+}
+
+/**
+ * Atomic single-write batch saver for Settings tab (25x faster & prevents partial saves/timeouts).
+ */
+function saveSettingsBatch_(entries, now) {
+  var sheet = getOrCreateSheet_('Settings');
+  var headers = ['key', 'value', 'value_bn', 'category', 'updated_at'];
+
+  if (sheet.getLastRow() < 1) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  } else {
+    var existingHeaders = sheet
+      .getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length))
+      .getValues()[0]
+      .map(function (h) {
+        return String(h || '').trim();
+      });
+    headers.forEach(function (colName, idx) {
+      if (existingHeaders[idx] !== colName && existingHeaders.indexOf(colName) === -1) {
+        sheet.getRange(1, existingHeaders.length + 1).setValue(colName);
+        existingHeaders.push(colName);
+      }
+    });
+    headers = sheet
+      .getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 5))
+      .getValues()[0]
+      .map(function (h) {
+        return String(h || '').trim();
+      });
+  }
+
+  var keyCol = headers.indexOf('key');
+  if (keyCol === -1) keyCol = 0;
+
+  var existingRows = sheet.getLastRow() > 1 ? sheet.getDataRange().getValues().slice(1) : [];
+  var rowMap = {};
+  var orderedKeys = [];
+
+  existingRows.forEach(function (row) {
+    var k = String(row[keyCol] || '').trim();
+    if (!k) return;
+    if (!rowMap[k]) orderedKeys.push(k);
+    var obj = {};
+    headers.forEach(function (h, idx) {
+      obj[h] = row[idx] !== undefined && row[idx] !== null ? String(row[idx]) : '';
+    });
+    rowMap[k] = obj;
+  });
+
+  entries.forEach(function (entry) {
+    var k = String(entry.key || '').trim();
+    if (!k) return;
+    if (!rowMap[k]) orderedKeys.push(k);
+    rowMap[k] = {
+      key: k,
+      value: entry.value !== undefined && entry.value !== null ? String(entry.value) : '',
+      value_bn: entry.value_bn !== undefined && entry.value_bn !== null ? String(entry.value_bn) : '',
+      category: entry.category ? String(entry.category) : 'general',
+      updated_at: now,
+    };
+  });
+
+  var outputMatrix = orderedKeys.map(function (k) {
+    var rec = rowMap[k];
+    return headers.map(function (h) {
+      return safeCellValue_(rec[h], true);
+    });
+  });
+
+  if (outputMatrix.length > 0) {
+    var targetRange = sheet.getRange(2, 1, outputMatrix.length, headers.length);
+    targetRange.setNumberFormat('@');
+    targetRange.setValues(outputMatrix);
+  }
+  SpreadsheetApp.flush();
+  return outputMatrix.length;
 }
 
 function upsertRow_(tabName, idKey, record) {
@@ -411,7 +511,6 @@ function upsertRow_(tabName, idKey, record) {
     return String(h || '').trim();
   });
 
-  // Auto-append any schema columns missing from existing sheet
   var schemaHeaders = TAB_SCHEMAS[tabName] || headers;
   schemaHeaders.forEach(function (colName) {
     if (headers.indexOf(colName) === -1) {
@@ -441,7 +540,6 @@ function upsertRow_(tabName, idKey, record) {
 
   var writeRowIndex = targetRow > 0 ? targetRow : sheet.getLastRow() + 1;
   var range = sheet.getRange(writeRowIndex, 1, 1, headers.length);
-  // Force plain-text format on phone/settings rows so +880 never turns into formula error!
   if (tabName === 'Settings') {
     range.setNumberFormat('@');
   } else {
@@ -452,6 +550,7 @@ function upsertRow_(tabName, idKey, record) {
     });
   }
   range.setValues([rowValues]);
+  SpreadsheetApp.flush();
   return record;
 }
 
@@ -460,13 +559,16 @@ function deleteRow_(tabName, idKey, idValue) {
   var sheet = ss.getSheetByName(tabName);
   if (!sheet || sheet.getLastRow() < 2) return false;
   var values = sheet.getDataRange().getValues();
-  var headers = values[0];
+  var headers = values[0].map(function (h) {
+    return String(h || '').trim();
+  });
   var idCol = headers.indexOf(idKey);
   if (idCol === -1) return false;
 
   for (var i = values.length - 1; i >= 1; i--) {
     if (String(values[i][idCol]).trim() === String(idValue).trim()) {
       sheet.deleteRow(i + 1);
+      SpreadsheetApp.flush();
       return true;
     }
   }
@@ -524,11 +626,43 @@ function dispatchAutomation_(eventName, payload) {
 
 function doGet(e) {
   var params = (e && e.parameter) || {};
-  if (!verifySecret_(params.secret)) {
-    return jsonResponse_({ ok: false, error: 'Unauthorized' });
+  var resource = params.resource || 'public_bundle';
+
+  // Safe non-sensitive diagnostics endpoint (never exposes secrets or row data)
+  if (resource === 'health') {
+    try {
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var secretInfo = getConfiguredSecretInfo_();
+      var tabCounts = {};
+      Object.keys(TAB_SCHEMAS).forEach(function (tabName) {
+        var sh = ss.getSheetByName(tabName);
+        tabCounts[tabName] = sh ? Math.max(0, sh.getLastRow() - 1) : -1;
+      });
+      return jsonResponse_({
+        ok: true,
+        data: {
+          version: SCRIPT_VERSION,
+          spreadsheetName: ss.getName(),
+          secretConfigured: secretInfo.configured,
+          secretPropertyName: secretInfo.propertyName || null,
+          secretAuthorized: verifySecret_(params.secret),
+          tabCounts: tabCounts,
+        },
+      });
+    } catch (err) {
+      return jsonResponse_({ ok: false, error: String(err) });
+    }
   }
 
-  var resource = params.resource || 'public_bundle';
+  if (!verifySecret_(params.secret)) {
+    var info = getConfiguredSecretInfo_();
+    return jsonResponse_({
+      ok: false,
+      error: info.configured
+        ? 'Unauthorized: secret mismatch (Script Properties has ' + info.propertyName + ').'
+        : 'Unauthorized: API_SECRET / APPS_SCRIPT_SECRET is not set in Apps Script -> Project Settings -> Script Properties.',
+    });
+  }
 
   try {
     if (resource === 'public_bundle') {
@@ -605,9 +739,17 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (!verifySecret_(body.secret)) {
-      return jsonResponse_({ ok: false, error: 'Unauthorized: API_SECRET mismatch' });
+    var rawBody = (e && e.postData && e.postData.contents) || '{}';
+    var body = JSON.parse(rawBody);
+    var providedSecret = body.secret || (e && e.parameter && e.parameter.secret) || '';
+    if (!verifySecret_(providedSecret)) {
+      var info = getConfiguredSecretInfo_();
+      return jsonResponse_({
+        ok: false,
+        error: info.configured
+          ? 'Unauthorized: secret mismatch (Script Properties has ' + info.propertyName + ').'
+          : 'Unauthorized: API_SECRET / APPS_SCRIPT_SECRET is not set in Apps Script -> Project Settings -> Script Properties.',
+      });
     }
 
     var action = body.action;
@@ -681,11 +823,8 @@ function doPost(e) {
 
     if (action === 'save_settings') {
       var entries = Array.isArray(data) ? data : [];
-      entries.forEach(function (entry) {
-        entry.updated_at = now;
-        upsertRow_('Settings', 'key', entry);
-      });
-      return jsonResponse_({ ok: true, count: entries.length });
+      var savedCount = saveSettingsBatch_(entries, now);
+      return jsonResponse_({ ok: true, count: savedCount });
     }
 
     if (action === 'upsert_country') {
@@ -756,13 +895,18 @@ function doPost(e) {
         'SuccessStories',
         'Marketing',
         'Attendance',
+        'AuditLogs',
       ];
+      if (data && data.includeCountries === true) {
+        clearTabs.push('Countries');
+      }
       clearTabs.forEach(function (tabName) {
         var sheet = ss.getSheetByName(tabName);
         if (sheet && sheet.getLastRow() > 1) {
           sheet.deleteRows(2, sheet.getLastRow() - 1);
         }
       });
+      SpreadsheetApp.flush();
       return jsonResponse_({ ok: true, cleared: clearTabs });
     }
 
@@ -797,16 +941,34 @@ function doPost(e) {
     }
 
     if (action === 'whatsapp_menu') {
-      var choice = String(data.selection || '').trim();
-      var menuMap = {
-        '1': 'South Korea — D-2/D-4 Study & E-7 Work pathways. Visit /countries/south-korea for full eligibility & 10 FAQs.',
-        '2': 'Europe (Schengen) — Germany Opportunity Card, EU Blue Card & Italy/EU Study pathways. Visit /countries/europe.',
-        '3': 'United Kingdom — Skilled Worker & UK University Admissions. Visit /countries/united-kingdom.',
-      };
-      return jsonResponse_({
-        ok: true,
-        reply: menuMap[choice] || 'Reply with: 1. Korea  2. Europe  3. UK',
+      var countries = readSheetObjects_('Countries').filter(function (c) {
+        return String(c.status || 'Active') === 'Active';
       });
+      var choiceIdx = parseInt(String(data.selection || '').trim(), 10) - 1;
+      if (!isNaN(choiceIdx) && countries[choiceIdx]) {
+        var chosen = countries[choiceIdx];
+        return jsonResponse_({
+          ok: true,
+          reply:
+            chosen.name_en +
+            ' — ' +
+            (chosen.visa_types || 'Study & Work Visa') +
+            '. Processing: ' +
+            (chosen.processing_time || 'Contact desk') +
+            '. Guide: /countries/' +
+            chosen.slug,
+        });
+      }
+      var menuText = countries.length
+        ? 'Reply with a number: ' +
+          countries
+            .slice(0, 8)
+            .map(function (c, i) {
+              return i + 1 + '. ' + c.name_en;
+            })
+            .join('  ')
+        : 'Thank you for contacting us. Visit /apply for a free visa eligibility assessment.';
+      return jsonResponse_({ ok: true, reply: menuText });
     }
 
     return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });

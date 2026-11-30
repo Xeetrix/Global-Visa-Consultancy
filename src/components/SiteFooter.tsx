@@ -10,16 +10,21 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
   const { lang, t } = useLanguage();
 
   const companyName =
-    lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name;
+    (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
+    t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
   const tagline = lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
   const address = lang === 'bn' && settings.address_bn ? settings.address_bn : settings.address;
   const hours =
     lang === 'bn' && settings.office_hours_bn ? settings.office_hours_bn : settings.office_hours;
   const phoneDisplay = lang === 'bn' && settings.phone_bn ? settings.phone_bn : settings.phone;
   const disclaimer =
-    lang === 'bn' && settings.footer_disclaimer_bn
+    (lang === 'bn' && settings.footer_disclaimer_bn
       ? settings.footer_disclaimer_bn
-      : settings.footer_disclaimer;
+      : settings.footer_disclaimer) ||
+    t(
+      'All official payments are accepted strictly via verified bKash or Bank Transfer with an official receipt.',
+      'সকল অফিশিয়াল পেমেন্ট শুধুমাত্র ভেরিফায়েড বিকাশ অথবা ব্যাংক ট্রান্সফারের মাধ্যমে রিসিটসহ গ্রহণ করা হয়।'
+    );
 
   const socials = [
     { label: 'Facebook', url: sanitizeExternalUrl(settings.facebook_url) },
@@ -27,6 +32,8 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
     { label: 'YouTube', url: sanitizeExternalUrl(settings.youtube_url) },
     { label: 'LinkedIn', url: sanitizeExternalUrl(settings.linkedin_url) },
   ].filter((s) => Boolean(s.url));
+
+  const hasContactDetails = Boolean(address || settings.phone || settings.email || hours);
 
   return (
     <footer className="no-print bg-[#0B1F3A] text-slate-200 border-t border-white/10">
@@ -37,7 +44,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
             <h2 className="font-serif text-2xl font-semibold text-white tracking-tight">
               {companyName}
             </h2>
-            <p className="text-sm text-slate-300 leading-relaxed max-w-md">{tagline}</p>
+            {tagline && <p className="text-sm text-slate-300 leading-relaxed max-w-md">{tagline}</p>}
             {socials.length > 0 && (
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 {socials.map((s) => (
@@ -100,42 +107,51 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               {t('Head Office', 'প্রধান কার্যালয়')}
             </h3>
-            <ul className="space-y-3 text-sm text-slate-300">
-              {address && (
-                <li className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-[#38BDF8] shrink-0 mt-1" aria-hidden="true" />
-                  <span>{address}</span>
-                </li>
-              )}
-              {settings.phone && (
-                <li className="flex items-center gap-2.5">
-                  <Phone className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                  <a
-                    href={`tel:${settings.phone.replace(/\s+/g, '')}`}
-                    className="font-mono hover:text-white transition-colors"
-                  >
-                    {phoneDisplay}
-                  </a>
-                </li>
-              )}
-              {settings.email && (
-                <li className="flex items-center gap-2.5">
-                  <Mail className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                  <a
-                    href={`mailto:${settings.email}`}
-                    className="hover:text-white transition-colors break-all"
-                  >
-                    {settings.email}
-                  </a>
-                </li>
-              )}
-              {hours && (
-                <li className="flex items-center gap-2.5">
-                  <Clock className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                  <span>{hours}</span>
-                </li>
-              )}
-            </ul>
+            {hasContactDetails ? (
+              <ul className="space-y-3 text-sm text-slate-300">
+                {address && (
+                  <li className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-[#38BDF8] shrink-0 mt-1" aria-hidden="true" />
+                    <span>{address}</span>
+                  </li>
+                )}
+                {settings.phone && (
+                  <li className="flex items-center gap-2.5">
+                    <Phone className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                    <a
+                      href={`tel:${settings.phone.replace(/\s+/g, '')}`}
+                      className="font-mono hover:text-white transition-colors"
+                    >
+                      {phoneDisplay}
+                    </a>
+                  </li>
+                )}
+                {settings.email && (
+                  <li className="flex items-center gap-2.5">
+                    <Mail className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                    <a
+                      href={`mailto:${settings.email}`}
+                      className="hover:text-white transition-colors break-all"
+                    >
+                      {settings.email}
+                    </a>
+                  </li>
+                )}
+                {hours && (
+                  <li className="flex items-center gap-2.5">
+                    <Clock className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                    <span>{hours}</span>
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {t(
+                  'Office address, hotline, and business hours will appear here once configured in Settings.',
+                  'এডমিন সেটিংস থেকে অফিসের ঠিকানা, হটলাইন ও সময়সূচি যুক্ত করলে এখানে প্রদর্শিত হবে।'
+                )}
+              </p>
+            )}
           </div>
         </div>
 

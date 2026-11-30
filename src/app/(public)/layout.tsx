@@ -12,17 +12,19 @@ export default async function PublicLayout({ children }: { children: React.React
   const localBusinessSchema = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
-    name: settings.company_name,
-    alternateName: settings.company_name_bn,
-    description: settings.tagline,
+    name: settings.company_name || 'Visa Advisory Portal',
+    alternateName: settings.company_name_bn || undefined,
+    description: settings.tagline || undefined,
     url: siteUrl,
-    telephone: settings.phone,
-    email: settings.email,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: settings.address,
-    },
-    openingHours: settings.office_hours,
+    telephone: settings.phone || undefined,
+    email: settings.email || undefined,
+    address: settings.address
+      ? {
+          '@type': 'PostalAddress',
+          streetAddress: settings.address,
+        }
+      : undefined,
+    openingHours: settings.office_hours || undefined,
     sameAs: [
       settings.facebook_url,
       settings.instagram_url,

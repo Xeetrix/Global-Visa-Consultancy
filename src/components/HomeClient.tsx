@@ -45,10 +45,19 @@ export function HomeClient({
   const [regionFilter, setRegionFilter] = useState<string>('All');
   const [countrySearch, setCountrySearch] = useState('');
 
+  const taglineText =
+    lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
   const heroTitle =
-    lang === 'bn' && settings.hero_title_bn ? settings.hero_title_bn : settings.hero_title;
+    (lang === 'bn' && settings.hero_title_bn ? settings.hero_title_bn : settings.hero_title) ||
+    t('Transparent Study & Work Visa Advisory', 'স্বচ্ছ স্টাডি ও ওয়ার্ক ভিসা কনসালটেন্সি');
   const heroSubtitle =
-    lang === 'bn' && settings.hero_subtitle_bn ? settings.hero_subtitle_bn : settings.hero_subtitle;
+    (lang === 'bn' && settings.hero_subtitle_bn
+      ? settings.hero_subtitle_bn
+      : settings.hero_subtitle) ||
+    t(
+      'Verified documentation, structured embassy filing, cash-free official receipts, and live passport file status tracking.',
+      'নির্ভুল ডকুমেন্টেশন, স্বচ্ছ দূতাবাস ফাইলিং, ক্যাশ-ফ্রি অফিশিয়াল রিসিট এবং লাইভ পাসপোর্ট স্ট্যাটাস ট্র্যাকিং।'
+    );
   const addressText =
     lang === 'bn' && settings.address_bn ? settings.address_bn : settings.address;
   const hoursText =
@@ -172,9 +181,11 @@ export function HomeClient({
               transition={{ duration: 0.35, ease: 'easeOut' }}
               className="lg:col-span-6 space-y-6"
             >
-              <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8]">
-                {lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline}
-              </p>
+              {taglineText && (
+                <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8]">
+                  {taglineText}
+                </p>
+              )}
 
               <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-medium tracking-tight text-[#0B1F3A] leading-[1.1] text-balance">
                 {heroTitle}
@@ -223,21 +234,27 @@ export function HomeClient({
               <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
                 <Image
                   src={settings.hero_image_url || '/images/hero-consultancy.jpg'}
-                  alt={settings.company_name}
+                  alt={settings.company_name || 'Visa Advisory Office'}
                   fill
                   priority
                   referrerPolicy="no-referrer"
                   className="object-cover"
                 />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/45 to-transparent p-6 text-white">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-medium">
-                      <MapPin className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                      <span className="line-clamp-1">{addressText}</span>
-                    </span>
-                    <span className="text-slate-200 font-mono text-[11px]">{hoursText}</span>
+                {(addressText || hoursText) && (
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/45 to-transparent p-6 text-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      {addressText && (
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <MapPin className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                          <span className="line-clamp-1">{addressText}</span>
+                        </span>
+                      )}
+                      {hoursText && (
+                        <span className="text-slate-200 font-mono text-[11px]">{hoursText}</span>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </motion.div>
           </div>

@@ -6,9 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getPublicBundle();
+  const brand = settings.company_name || 'our consultancy';
   return {
     title: 'Track Visa File Status',
-    description: `Check real-time visa processing progress across our 10-stage pipeline with ${settings.company_name} using your Passport Number, Phone Number, or File ID.`,
+    description: `Check real-time visa processing progress across our 10-stage pipeline with ${brand} using your Passport Number, Phone Number, or File ID.`,
   };
 }
 

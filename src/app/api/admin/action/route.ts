@@ -662,14 +662,15 @@ export async function POST(request: Request) {
       }
 
       case 'clear_demo_data': {
-        const cleared = await clearDemoData();
+        const includeCountries = Boolean(payload.includeCountries);
+        const cleared = await clearDemoData({ includeCountries });
         revalidatePublicSite(['/notices', '/blog', '/llms.txt']);
         await recordAuditLog({
           actor_email: session.email,
           actor_name: session.fullName,
           action,
           target: 'Database',
-          summary: `Cleared demo data across ${cleared.cleared.join(', ')}.`,
+          summary: `Cleared data across ${cleared.cleared.join(', ')}.`,
         });
         return NextResponse.json({ ok: true, data: cleared });
       }

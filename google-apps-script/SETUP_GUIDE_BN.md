@@ -1,21 +1,24 @@
-# গাইড: বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড, Web Push, Meta API ও Vercel চূড়ান্ত চেকলিস্ট (বাংলায়)
+# গাইড: বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড (v2.2), Web Push, Meta API ও Vercel চূড়ান্ত চেকলিস্ট (বাংলায়)
 
-আপনার `VisaConsultancy_MasterDB` Google Sheet এবং Vercel যেহেতু ইতিমধ্যেই যুক্ত আছে, তাই কোনো ডেটা না মুছেই সিস্টেমটি v2.0-এ আপগ্রেড করার সহজ ধাপ নিচে দেওয়া হলো।
+আপনার `VisaConsultancy_MasterDB` Google Sheet এবং Vercel যেহেতু ইতিমধ্যেই যুক্ত আছে, তাই কোনো ডেটা না মুছেই সিস্টেমটি **v2.2**-এ আপগ্রেড ও কানেকশন ১০০% সচল করার সহজ ধাপ নিচে দেওয়া হলো।
 
 ---
 
-## ধাপ ১: আপনার বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড করা (২ মিনিট — কোনো ডেটা হারাবে না!)
+## ধাপ ১: আপনার বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড ও কানেকশন ফিক্স (২ মিনিট — কোনো ডেটা হারাবে না!)
 
 1. আপনার বিদ্যমান **`VisaConsultancy_MasterDB`** Google Sheet-এ যান → **Extensions → Apps Script** খুলুন।
-2. এই প্রজেক্টের নতুন **`google-apps-script/Code.gs`** ফাইলটির পুরো কোড কপি করে Apps Script এডিটরে রিপ্লেস করে **Save (Ctrl+S)** করুন।
-3. উপরের ফাংশন ড্রপডাউন থেকে **`upgradeDatabaseSchema`** সিলেক্ট করে **Run** বাটনে ক্লিক করুন।
-   - এটি আপনার পুরোনো কোনো ডেটা না মুছেই নিরাপদে ৫টি নতুন ট্যাব (`Partners`, `PartnerLedger`, `SuccessStories`, `PushSubscribers`, `AuditLogs`) এবং প্রয়োজনীয় নতুন কলামগুলো যোগ করবে।
-   - সাথে `+880...` ফোন নম্বর যেন ফর্মুলা হয়ে ভেঙে না যায় সেজন্য Plain Text (`@`) ফরম্যাট অটো-সেট করে দেবে।
-4. **খুবই জরুরি — New Version ডিপ্লয় করুন (URL বদলাবেন না!):**
-   - Apps Script-এর ডানদিকে উপরে **Deploy → Manage deployments** ক্লিক করুন।
+2. এই প্রজেক্টের নতুন **`google-apps-script/Code.gs` (v2.2)** ফাইলটির পুরো কোড কপি করে Apps Script এডিটরে রিপ্লেস করে **Save (Ctrl+S)** করুন।
+3. **সবচেয়ে গুরুত্বপূর্ণ — Secret ম্যাচিং চেক করুন (Unauthorized সমস্যার স্থায়ী সমাধান!):**
+   - Apps Script-এর বামদিকের **Project Settings (⚙️ গিয়ার আইকন)** → নিচে **Script Properties** → **Edit script properties** ক্লিক করুন।
+   - Property Name: **`API_SECRET`** *(অথবা `APPS_SCRIPT_SECRET` — v2.2 দুটোই সাপোর্ট করে!)*
+   - Value: আপনার Vercel-এর `APPS_SCRIPT_SECRET`-এর **হুবহু একই মান** (কোনো বাড়তি স্পেস ছাড়া) বসিয়ে **Save script properties** দিন।
+4. উপরের ফাংশন ড্রপডাউন থেকে **`upgradeDatabaseSchema`** সিলেক্ট করে **Run** করুন, তারপর **`checkBackendSetup`** Run করে Execution Log-এ `Secret Configured: true` দেখাচ্ছে কিনা নিশ্চিত হোন।
+5. **New Version ডিপ্লয় করুন (URL বদলাবেন না!):**
+   - ডানদিকে উপরে **Deploy → Manage deployments** ক্লিক করুন।
    - বর্তমান Web App-এর পাশে **Edit (পেন্সিল আইকন)** ক্লিক করুন।
+   - নিশ্চিত করুন: **Execute as: `Me`**, **Who has access: `Anyone`**।
    - **Version** ড্রপডাউন থেকে **`New version`** সিলেক্ট করে **Deploy** বাটনে ক্লিক করুন।
-   - *(এতে আপনার পুরোনো `APPS_SCRIPT_URL` একই থাকবে—Vercel-এ নতুন URL বসাতে হবে না!)*
+   - *(নিশ্চিত করুন Vercel-এর `APPS_SCRIPT_URL`-টি `/exec` দিয়ে শেষ হয়েছে, `/dev` দিয়ে নয়!)*
 
 ---
 

@@ -310,10 +310,12 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
     }
   };
 
+  const displayInitialName = initialCompanyName || 'Visa Advisory Portal';
+
   if (!token || !user) {
     return (
       <AdminAuthGate
-        companyName={initialCompanyName}
+        companyName={displayInitialName}
         onAuthenticated={(newToken, authUser) => {
           setToken(newToken);
           setUser(authUser);
@@ -322,7 +324,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
     );
   }
 
-  const companyName = bundle?.settings.company_name || initialCompanyName;
+  const companyName = bundle?.settings.company_name || displayInitialName;
   const activeNav = visibleNav.find((n) => n.id === activeTab) || visibleNav[0] || NAV_ITEMS[0];
 
   // Resolve live lead & student for Client360Drawer so mutations reflect immediately
