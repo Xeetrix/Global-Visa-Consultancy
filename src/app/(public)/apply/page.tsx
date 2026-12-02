@@ -23,14 +23,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ApplyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ country?: string }>;
+  searchParams: Promise<{ country?: string; visa?: string }>;
 }) {
-  const { country } = await searchParams;
+  const { country, visa } = await searchParams;
   const { countries, settings } = await getPublicBundle();
 
   return (
     <div className="py-14 lg:py-20">
-      <div className="max-w-[960px] mx-auto px-6 lg:px-10">
+      <div className="max-w-[960px] mx-auto px-5 sm:px-6 lg:px-10">
         <div className="max-w-2xl mb-10">
           <p className="text-xs font-medium tracking-wide uppercase text-[#1D4ED8] mb-3">
             Free Visa Eligibility &amp; Admission Intake
@@ -45,7 +45,12 @@ export default async function ApplyPage({
           </p>
         </div>
 
-        <AssessmentForm countries={countries} defaultCountry={country || ''} settings={settings} />
+        <AssessmentForm
+          countries={countries}
+          defaultCountry={country || ''}
+          defaultVisa={visa || ''}
+          settings={settings}
+        />
       </div>
     </div>
   );

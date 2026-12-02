@@ -6,6 +6,11 @@ import { normalizeRole, resolvePermissionsForEmployee } from './permissions';
 import { validatePartnerSettlementPayment } from './finance';
 import { isVapidConfigured, sendPushBroadcast, type PushBroadcastResult } from './push';
 import { isAllowedPaymentMethod, isSafeWebhookUrl, maskApplicantName, normalizeDigits } from './security';
+import {
+  normalizeDriveImageUrl,
+  normalizeVisaProgram,
+  summarizeCountryVisaTypes,
+} from './visaPrograms';
 import type {
   AttendanceLog,
   AuditLogEntry,
@@ -14,6 +19,7 @@ import type {
   ChecklistItem,
   ClientNoteEntry,
   CountryProgram,
+  CountryVisaProgram,
   CrmStage,
   Employee,
   Lead,
@@ -478,9 +484,8 @@ export function parseSettingsRows(rows: Array<Record<string, unknown>>): SiteSet
       record[bnKey] = rawValBn;
     }
   }
-  if (!merged.hero_image_url) {
-    merged.hero_image_url = '/images/hero-consultancy.jpg';
-  }
+  merged.logo_url = normalizeDriveImageUrl(merged.logo_url, 'image');
+  merged.hero_image_url = normalizeDriveImageUrl(merged.hero_image_url, 'image');
   return merged;
 }
 
@@ -495,23 +500,53 @@ function parseJsonSafe<T>(val: unknown, fallback: T): T {
 }
 
 function normalizeCountry(c: Record<string, unknown>): CountryProgram {
+  const rawVisaPrograms = parseJsonSafe<Array<Partial<CountryVisaProgram>>>(
+    c.visa_programs_json ?? c.visa_programs,
+    []
+  );
+  const visaPrograms = Array.isArray(rawVisaPrograms) && rawVisaPrograms.length > 0
+    ? rawVisaPrograms.map((vp, idx) => normalizeVisaProgram(vp, idx))
+    : undefined;
+  const computedVisaTypes = visaPrograms
+    ? summarizeCountryVisaTypes(visaPrograms)
+    : String(c.visa_types || '');
+
   return {
     slug: String(c.slug || ''),
     name_en: String(c.name_en || ''),
     name_bn: String(c.name_bn || c.name_en || ''),
     region: String(c.region || ''),
-    visa_types: String(c.visa_types || ''),
-    processing_time: String(c.processing_time || ''),
-    tuition_or_fee_range: String(c.tuition_or_fee_range || ''),
-    intake_months: String(c.intake_months || ''),
+    visa_types: computedVisaTypes,
+    processing_time: String(c.processing_time || visaPrograms?.[0]?.processing_time || ''),
+    tuition_or_fee_range: String(c.tuition_or_fee_range || visaPrograms?.[0]?.fee_or_tuition || ''),
+    intake_months: String(c.intake_months || visaPrograms?.[0]?.intake_or_validity || ''),
     short_summary_en: String(c.short_summary_en || ''),
     short_summary_bn: String(c.short_summary_bn || c.short_summary_en || ''),
     requirements: parseJsonSafe<string[]>(c.requirements_json ?? c.requirements, []),
     faqs: parseJsonSafe(c.faqs_json ?? c.faqs, []),
-    cover_image_url: String(c.cover_image_url || '/images/hero-consultancy.jpg'),
+    visa_programs: visaPrograms,
+    cover_image_url: normalizeDriveImageUrl(String(c.cover_image_url || ''), 'image'),
     featured: String(c.featured).toLowerCase() === 'true',
     status: c.status === 'Draft' ? 'Draft' : 'Active',
     updated_at: String(c.updated_at || new Date().toISOString()),
+  };
+}
+
+function normalizeBlog(raw: Record<string, unknown>): BlogPost {
+  return {
+    ...(raw as unknown as BlogPost),
+    slug: String(raw.slug || ''),
+    cover_image_url: normalizeDriveImageUrl(String(raw.cover_image_url || ''), 'image'),
+    status: String(raw.status || '') === 'Draft' ? 'Draft' : 'Published',
+  };
+}
+
+function normalizeSuccessStory(raw: Record<string, unknown>): SuccessStory {
+  return {
+    ...(raw as unknown as SuccessStory),
+    id: String(raw.id || ''),
+    photo_url: normalizeDriveImageUrl(String(raw.photo_url || ''), 'image'),
+    status: String(raw.status || '') === 'Draft' ? 'Draft' : 'Published',
   };
 }
 
@@ -685,10 +720,11 @@ export async function getPublicBundle(): Promise<{
 
       const countries = mergeRemoteCollection(remote.countries, db.countries, normalizeCountry);
       const notices = mergeRemoteCollection(remote.notices, db.notices, normalizeNotice);
-      const blogs = mergeRemoteCollection<BlogPost>(remote.blogs, db.blogs);
-      const successStories = mergeRemoteCollection<SuccessStory>(
+      const blogs = mergeRemoteCollection(remote.blogs, db.blogs, normalizeBlog);
+      const successStories = mergeRemoteCollection(
         remote.successStories,
-        db.successStories
+        db.successStories,
+        normalizeSuccessStory
       );
 
       return {
@@ -743,10 +779,11 @@ export async function getAdminBundle() {
         ),
         payments: mergeRemoteCollection<PaymentRecord>(remote.payments, db.payments),
         notices: mergeRemoteCollection(remote.notices, db.notices, normalizeNotice),
-        blogs: mergeRemoteCollection<BlogPost>(remote.blogs, db.blogs),
-        successStories: mergeRemoteCollection<SuccessStory>(
+        blogs: mergeRemoteCollection(remote.blogs, db.blogs, normalizeBlog),
+        successStories: mergeRemoteCollection(
           remote.successStories,
-          db.successStories
+          db.successStories,
+          normalizeSuccessStory
         ),
         employees: mergeRemoteCollection(remote.employees, db.employees, normalizeEmployee),
         attendance: mergeRemoteCollection<AttendanceLog>(remote.attendance, db.attendance),
@@ -1381,21 +1418,91 @@ export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<
 
 export async function upsertCountryProgram(country: CountryProgram): Promise<CountryProgram> {
   const db = loadLocalDb();
+  const normalizedPrograms =
+    Array.isArray(country.visa_programs) && country.visa_programs.length > 0
+      ? country.visa_programs.map((vp, idx) => normalizeVisaProgram(vp, idx))
+      : undefined;
+
   const normalized: CountryProgram = {
     ...country,
     slug: country.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+    cover_image_url: normalizeDriveImageUrl(country.cover_image_url, 'image'),
+    visa_programs: normalizedPrograms,
+    visa_types: normalizedPrograms
+      ? summarizeCountryVisaTypes(normalizedPrograms)
+      : country.visa_types,
+    processing_time:
+      country.processing_time || normalizedPrograms?.[0]?.processing_time || '',
+    tuition_or_fee_range:
+      country.tuition_or_fee_range || normalizedPrograms?.[0]?.fee_or_tuition || '',
+    intake_months:
+      country.intake_months || normalizedPrograms?.[0]?.intake_or_validity || '',
+    requirements:
+      Array.isArray(country.requirements) && country.requirements.length > 0
+        ? country.requirements
+        : normalizedPrograms?.[0]?.requirements || [],
     updated_at: new Date().toISOString(),
   };
+
   await callAppsScriptPost('upsert_country', {
     ...normalized,
     requirements_json: JSON.stringify(normalized.requirements),
     faqs_json: JSON.stringify(normalized.faqs),
+    visa_programs_json: JSON.stringify(normalized.visa_programs || []),
   });
   const idx = db.countries.findIndex((c) => c.slug === normalized.slug);
   if (idx >= 0) db.countries[idx] = normalized;
   else db.countries.push(normalized);
   persistLocalDb(db);
   return normalized;
+}
+
+export async function uploadMediaAsset(input: {
+  bucket: 'logos' | 'countries' | 'blogs' | 'stories' | 'notices' | 'marketing';
+  subfolder?: string;
+  fileName: string;
+  mimeType: string;
+  base64Content: string;
+}): Promise<{ fileId: string; fileName: string; url: string; directImageUrl?: string }> {
+  assertPersistentBackendForWrite();
+
+  if (isAppsScriptConnected()) {
+    const uploaded = await callAppsScriptPost<{
+      fileId: string;
+      fileName: string;
+      url: string;
+      directImageUrl?: string;
+    }>('upload_file', {
+      bucket: input.bucket,
+      subfolder: input.subfolder || '',
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      base64Content: input.base64Content,
+      publicAccess: true,
+    });
+    if (!uploaded?.url && !uploaded?.directImageUrl) {
+      throw new Error('Drive upload did not return a file link. Ensure Code.gs v2.3 is deployed.');
+    }
+    const isImg = input.mimeType.startsWith('image/');
+    const resolvedUrl = isImg
+      ? uploaded.directImageUrl || normalizeDriveImageUrl(uploaded.url, 'image')
+      : uploaded.url;
+    return {
+      fileId: uploaded.fileId || '',
+      fileName: uploaded.fileName || input.fileName,
+      url: resolvedUrl,
+      directImageUrl: uploaded.directImageUrl,
+    };
+  }
+
+  // Local dev fallback when Google Sheets/Drive is not connected
+  const dataUrl = `data:${input.mimeType};base64,${input.base64Content}`;
+  return {
+    fileId: `local-${Date.now()}`,
+    fileName: input.fileName,
+    url: dataUrl,
+    directImageUrl: input.mimeType.startsWith('image/') ? dataUrl : undefined,
+  };
 }
 
 export async function deleteCountryProgram(slug: string): Promise<boolean> {

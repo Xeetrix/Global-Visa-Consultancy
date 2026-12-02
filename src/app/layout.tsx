@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { LanguageProvider } from '@/components/LanguageProvider';
 import { PwaAndPushExperience } from '@/components/PwaAndPushExperience';
 import { getPublicBundle } from '@/lib/dataStore';
+import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -14,13 +15,14 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getPublicBundle();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
   const brandName = settings.company_name || 'Visa Advisory Portal';
   const title = settings.tagline ? `${brandName} — ${settings.tagline}` : brandName;
   const description =
     settings.hero_subtitle ||
     settings.tagline ||
     'Visa advisory, eligibility assessment, and live passport file status tracking.';
+  const ogImage = normalizeDriveImageUrl(settings.hero_image_url);
 
   return {
     metadataBase: new URL(siteUrl),
@@ -29,6 +31,9 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${brandName}`,
     },
     description,
+    alternates: {
+      canonical: siteUrl,
+    },
     manifest: '/manifest.webmanifest',
     appleWebApp: {
       capable: true,
@@ -45,11 +50,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       url: siteUrl,
+      ...(ogImage ? { images: [{ url: ogImage, alt: brandName }] } : {}),
     },
     twitter: {
-      card: 'summary_large_image',
+      card: ogImage ? 'summary_large_image' : 'summary',
       title,
       description,
+      ...(ogImage ? { images: [ogImage] } : {}),
     },
   };
 }

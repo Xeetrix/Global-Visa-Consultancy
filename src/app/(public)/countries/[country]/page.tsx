@@ -2,6 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CountryDetailClient } from '@/components/CountryDetailClient';
 import { getPublicBundle } from '@/lib/dataStore';
+import {
+  getAllCountryFaqs,
+  normalizeDriveImageUrl,
+  resolveCountryVisaPrograms,
+  summarizeCountryVisaTypes,
+} from '@/lib/visaPrograms';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,23 +23,47 @@ export async function generateMetadata({
     return { title: 'Destination Not Found' };
   }
 
+  const visas = resolveCountryVisaPrograms(match);
+  const visaSummary = summarizeCountryVisaTypes(visas);
+  const totalFaqs = getAllCountryFaqs(match).length;
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const coverUrl = normalizeDriveImageUrl(match.cover_image_url);
+  const brandName = settings.company_name || 'Visa Advisory Portal';
+  const title = `${match.name_en} Visa Guide (${visaSummary})`;
+  const description = `${match.short_summary_en || `Requirements, processing time, and ${totalFaqs} FAQs for ${match.name_en} (${visaSummary}).`} Guided by ${brandName}.`;
+
   return {
-    title: `${match.name_en} Study & Work Visa Guide (${match.faqs.length} FAQs)`,
-    description: `${match.short_summary_en} Processing: ${match.processing_time}. Guided by ${settings.company_name}.`,
+    title,
+    description,
+    alternates: {
+      canonical: `${siteUrl}/countries/${match.slug}`,
+    },
     openGraph: {
-      title: `${match.name_en} Visa Guide — ${settings.company_name}`,
-      description: match.short_summary_en,
+      type: 'article',
+      url: `${siteUrl}/countries/${match.slug}`,
+      title: `${match.name_en} Visa Guide — ${brandName}`,
+      description,
+      ...(coverUrl ? { images: [{ url: coverUrl, alt: `${match.name_en} Visa Guide` }] } : {}),
+    },
+    twitter: {
+      card: coverUrl ? 'summary_large_image' : 'summary',
+      title: `${match.name_en} Visa Guide — ${brandName}`,
+      description,
+      ...(coverUrl ? { images: [coverUrl] } : {}),
     },
   };
 }
 
 export default async function CountryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ country: string }>;
+  searchParams: Promise<{ visa?: string }>;
 }) {
   const { country: slug } = await params;
-  const { countries } = await getPublicBundle();
+  const { visa } = await searchParams;
+  const { settings, countries } = await getPublicBundle();
   const match = countries.find((c) => c.slug === slug);
 
   if (!match) {
@@ -41,11 +71,14 @@ export default async function CountryPage({
   }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const brandName = settings.company_name || 'Visa Advisory Portal';
+  const visas = resolveCountryVisaPrograms(match);
+  const allFaqs = getAllCountryFaqs(match);
 
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: match.faqs.map((f) => ({
+    mainEntity: allFaqs.map((f) => ({
       '@type': 'Question',
       name: f.question_en,
       acceptedAnswer: {
@@ -53,6 +86,32 @@ export default async function CountryPage({
         text: f.answer_en,
       },
     })),
+  };
+
+  const serviceSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: `${match.name_en} Visa Advisory`,
+    serviceType: 'Visa Consultancy',
+    areaServed: match.name_en,
+    provider: {
+      '@type': 'Organization',
+      name: brandName,
+      url: siteUrl,
+    },
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: `${match.name_en} Available Visa Categories`,
+      itemListElement: visas.map((v, idx) => ({
+        '@type': 'Offer',
+        position: idx + 1,
+        itemOffered: {
+          '@type': 'Service',
+          name: `${match.name_en} — ${v.label_en}`,
+          description: v.summary_en || v.eligibility_en || match.short_summary_en,
+        },
+      })),
+    },
   };
 
   const breadcrumbSchema = {
@@ -72,10 +131,18 @@ export default async function CountryPage({
 
   return (
     <>
+      {allFaqs.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(faqSchema).replace(/</g, '\\u003c'),
+          }}
+        />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqSchema).replace(/</g, '\\u003c'),
+          __html: JSON.stringify(serviceSchema).replace(/</g, '\\u003c'),
         }}
       />
       <script
@@ -86,6 +153,7 @@ export default async function CountryPage({
       />
       <CountryDetailClient
         country={match}
+        initialVisaParam={visa || ''}
         otherCountries={countries.filter((c) => c.slug !== match.slug).slice(0, 3)}
       />
     </>

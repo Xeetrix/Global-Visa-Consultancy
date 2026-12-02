@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  Globe2,
   Pencil,
   Plus,
+  RotateCcw,
   Send,
   Shield,
   Sparkles,
@@ -15,11 +17,19 @@ import {
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import { sanitizeExternalUrl } from '@/lib/security';
+import {
+  getAllCountryFaqs,
+  normalizeDriveImageUrl,
+  resolveCountryVisaPrograms,
+  summarizeCountryVisaTypes,
+} from '@/lib/visaPrograms';
+import type { ConfirmDialogOptions } from '../ConfirmDialog';
+import CountryBuilderModal from './CountryBuilderModal';
+import MediaUploader from './MediaUploader';
 import type {
   AttendanceLog,
   AuditLogEntry,
   BlogPost,
-  CountryFaq,
   CountryProgram,
   Employee,
   EmployeeRole,
@@ -35,6 +45,8 @@ type ActionHandler = (
   payload: Record<string, unknown>,
   successMsg: string
 ) => Promise<boolean>;
+
+type ConfirmHandler = (opts: ConfirmDialogOptions) => Promise<boolean>;
 
 export interface AdminMetaInfo {
   socialStatus: {
@@ -56,26 +68,38 @@ const EMPLOYEE_ROLES: EmployeeRole[] = [
   'Marketing & Social',
 ];
 
+const NOTICE_DRAFT_KEY = 'cms_draft_notice_v1';
+const BLOG_DRAFT_KEY = 'cms_draft_blog_v1';
+
 // ============================================================
-// 5. FULL CRUD WEBSITE CMS TAB (COUNTRIES+FAQS, NOTICES, BLOGS, STORIES)
+// 5. FULL CRUD WEBSITE CMS TAB (MULTI-VISA COUNTRY BUILDER + MEDIA + DRAFTS)
 // ============================================================
 export function CmsTab({
+  token,
   countries,
   notices,
   blogs,
   successStories,
   companyName,
   permissions,
+  lang = 'en',
+  saving = false,
   onAction,
+  onRequestConfirm,
 }: {
+  token: string;
   countries: CountryProgram[];
   notices: NoticeItem[];
   blogs: BlogPost[];
   successStories: SuccessStory[];
   companyName: string;
   permissions: PermissionKey[];
+  lang?: 'en' | 'bn';
+  saving?: boolean;
   onAction: ActionHandler;
+  onRequestConfirm: ConfirmHandler;
 }) {
+  const bn = lang === 'bn';
   const canCountries = hasPermission(permissions, 'cms.countries_manage');
   const canNotices = hasPermission(permissions, 'cms.notices_manage');
   const canBlogs = hasPermission(permissions, 'cms.blogs_manage');
@@ -96,12 +120,12 @@ export function CmsTab({
     year: 'numeric',
   });
 
-  // Country Editor State (with Requirements + 10-FAQ Editor)
+  // Multi-Visa Country Builder Modal State
+  const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [editingCountry, setEditingCountry] = useState<CountryProgram | null>(null);
-  const [reqDraft, setReqDraft] = useState('');
 
-  // Notice Editor State
-  const [noticeForm, setNoticeForm] = useState<Partial<NoticeItem> & { send_push: boolean }>({
+  // Notice Editor State + Local Draft
+  const emptyNotice = (): Partial<NoticeItem> & { send_push: boolean } => ({
     title_en: '',
     title_bn: '',
     category: 'Embassy Update',
@@ -112,9 +136,13 @@ export function CmsTab({
     status: 'Published',
     send_push: true,
   });
+  const [noticeForm, setNoticeForm] = useState<Partial<NoticeItem> & { send_push: boolean }>(
+    emptyNotice
+  );
+  const [noticeDraftAvailable, setNoticeDraftAvailable] = useState(false);
 
-  // Blog Editor State
-  const [blogForm, setBlogForm] = useState<Partial<BlogPost> & { send_push: boolean }>({
+  // Blog Editor State + Local Draft
+  const emptyBlog = (): Partial<BlogPost> & { send_push: boolean } => ({
     slug: '',
     title_en: '',
     title_bn: '',
@@ -124,14 +152,16 @@ export function CmsTab({
     excerpt_bn: '',
     content_en: '',
     content_bn: '',
-    cover_image_url: defaultCountry?.cover_image_url || '/images/hero-consultancy.jpg',
+    cover_image_url: '',
     author_name: companyName || 'Editorial Team',
     status: 'Published',
     send_push: true,
   });
+  const [blogForm, setBlogForm] = useState<Partial<BlogPost> & { send_push: boolean }>(emptyBlog);
+  const [blogDraftAvailable, setBlogDraftAvailable] = useState(false);
 
   // Success Story Editor State
-  const [storyForm, setStoryForm] = useState<Partial<SuccessStory>>({
+  const emptyStory = (): Partial<SuccessStory> => ({
     applicant_name: '',
     country_name_en: defaultCountry?.name_en || '',
     country_name_bn: defaultCountry?.name_bn || '',
@@ -141,75 +171,139 @@ export function CmsTab({
     quote_en: '',
     quote_bn: '',
     grant_month: currentMonthYear,
+    photo_url: '',
     status: 'Published',
   });
+  const [storyForm, setStoryForm] = useState<Partial<SuccessStory>>(emptyStory);
 
-  const startNewCountry = () => {
-    setEditingCountry({
-      slug: '',
-      name_en: '',
-      name_bn: '',
-      region: 'Europe',
-      visa_types: 'Study / Work Visa',
-      processing_time: '6–10 Weeks',
-      tuition_or_fee_range: 'EUR 3,000–8,000 / year',
-      intake_months: 'September, February',
-      short_summary_en: '',
-      short_summary_bn: '',
-      requirements: ['Valid Passport', 'Academic Transcripts', 'IELTS / Language Proof'],
-      faqs: [
-        {
-          question_en: 'What are the core entry requirements?',
-          answer_en: 'Valid passport, attested academic certificates, and financial proof.',
-          question_bn: 'আবেদনের মূল যোগ্যতা কী?',
-          answer_bn: 'বৈধ পাসপোর্ট, সত্যায়িত একাডেমিক সার্টিফিকেট এবং ফিন্যান্সিয়াল প্রুফ।',
-        },
-      ],
-      cover_image_url: '/images/country-europe-study.jpg',
-      featured: true,
-      status: 'Active',
-      updated_at: new Date().toISOString().slice(0, 10),
-    });
+  // Detect saved drafts on mount
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(NOTICE_DRAFT_KEY)) setNoticeDraftAvailable(true);
+      if (window.localStorage.getItem(BLOG_DRAFT_KEY)) setBlogDraftAvailable(true);
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, []);
+
+  // Auto-save Notice draft while typing
+  useEffect(() => {
+    if (!noticeForm.title_en && !noticeForm.summary_en) return;
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(NOTICE_DRAFT_KEY, JSON.stringify(noticeForm));
+      } catch {
+        // Ignore quota errors
+      }
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [noticeForm]);
+
+  // Auto-save Blog draft while typing
+  useEffect(() => {
+    if (!blogForm.title_en && !blogForm.content_en) return;
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(BLOG_DRAFT_KEY, JSON.stringify(blogForm));
+      } catch {
+        // Ignore quota errors
+      }
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [blogForm]);
+
+  const restoreNoticeDraft = () => {
+    try {
+      const raw = window.localStorage.getItem(NOTICE_DRAFT_KEY);
+      if (raw) {
+        setNoticeForm(JSON.parse(raw) as Partial<NoticeItem> & { send_push: boolean });
+        setNoticeDraftAvailable(false);
+      }
+    } catch {
+      setNoticeDraftAvailable(false);
+    }
   };
 
-  const handleSaveCountry = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!editingCountry) return;
+  const discardNoticeDraft = () => {
+    try {
+      window.localStorage.removeItem(NOTICE_DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+    setNoticeDraftAvailable(false);
+  };
+
+  const restoreBlogDraft = () => {
+    try {
+      const raw = window.localStorage.getItem(BLOG_DRAFT_KEY);
+      if (raw) {
+        setBlogForm(JSON.parse(raw) as Partial<BlogPost> & { send_push: boolean });
+        setBlogDraftAvailable(false);
+      }
+    } catch {
+      setBlogDraftAvailable(false);
+    }
+  };
+
+  const discardBlogDraft = () => {
+    try {
+      window.localStorage.removeItem(BLOG_DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+    setBlogDraftAvailable(false);
+  };
+
+  const handleSaveCountryFromModal = async (country: CountryProgram): Promise<boolean> => {
+    const visas = resolveCountryVisaPrograms(country);
+    const totalFaqs = getAllCountryFaqs(country).length;
     const ok = await onAction(
       'upsert_country',
-      editingCountry as unknown as Record<string, unknown>,
-      `Saved ${editingCountry.name_en} (${editingCountry.faqs.length} FAQs live on site).`
+      country as unknown as Record<string, unknown>,
+      bn
+        ? `${country.name_en} (${visas.length}টি ভিসা, ${totalFaqs}টি FAQ) লাইভ সেভ হয়েছে।`
+        : `Saved ${country.name_en} (${visas.length} visas, ${totalFaqs} FAQs live on site).`
     );
-    if (ok) setEditingCountry(null);
+    if (ok) {
+      setCountryModalOpen(false);
+      setEditingCountry(null);
+    }
+    return ok;
   };
 
-  const addFaqRow = () => {
-    if (!editingCountry) return;
-    const emptyFaq: CountryFaq = {
-      question_en: '',
-      answer_en: '',
-      question_bn: '',
-      answer_bn: '',
-    };
-    setEditingCountry({ ...editingCountry, faqs: [...editingCountry.faqs, emptyFaq] });
-  };
-
-  const updateFaqRow = (idx: number, field: keyof CountryFaq, value: string) => {
-    if (!editingCountry) return;
-    const next = editingCountry.faqs.map((f, i) => (i === idx ? { ...f, [field]: value } : f));
-    setEditingCountry({ ...editingCountry, faqs: next });
-  };
-
-  const removeFaqRow = (idx: number) => {
-    if (!editingCountry) return;
-    setEditingCountry({
-      ...editingCountry,
-      faqs: editingCountry.faqs.filter((_, i) => i !== idx),
+  const handleDeleteCountry = async (c: CountryProgram) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: bn ? `"${c.name_en}" দেশটি মুছে ফেলবেন?` : `Delete Country "${c.name_en}"?`,
+      description: bn
+        ? `এই দেশের সকল ভিসা প্রোগ্রাম, রিকোয়ারমেন্টস এবং FAQ ওয়েবসাইট থেকে স্থায়ীভাবে মুছে যাবে।`
+        : `All visa tracks, requirements, and FAQs under "${c.name_en}" will be permanently removed from the website.`,
+      confirmLabel: bn ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete Country',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
     });
+    if (!confirmed) return;
+    await onAction('delete_country', { slug: c.slug }, `Deleted country ${c.name_en}.`);
   };
 
   const handleSaveNotice = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: noticeForm.notice_id
+        ? bn
+          ? 'নোটিশ আপডেট করবেন?'
+          : 'Update Published Notice?'
+        : bn
+        ? 'নতুন নোটিশ পাবলিশ করবেন?'
+        : 'Publish New Notice?',
+      description: bn
+        ? `"${noticeForm.title_en}" ওয়েবসাইটের নোটিশ বোর্ডে লাইভ হবে।`
+        : `"${noticeForm.title_en}" will be published immediately to the public notice board.`,
+      confirmLabel: bn ? 'হ্যাঁ, পাবলিশ করুন' : 'Publish Notice',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     const ok = await onAction(
       'upsert_notice',
       noticeForm as unknown as Record<string, unknown>,
@@ -218,67 +312,104 @@ export function CmsTab({
         : 'Notice published live (Push notification triggered if enabled).'
     );
     if (ok) {
-      setNoticeForm({
-        title_en: '',
-        title_bn: '',
-        category: 'Embassy Update',
-        summary_en: '',
-        summary_bn: '',
-        attachment_drive_url: '',
-        is_pinned: false,
-        status: 'Published',
-        send_push: true,
-      });
+      discardNoticeDraft();
+      setNoticeForm(emptyNotice());
     }
+  };
+
+  const handleDeleteNotice = async (n: NoticeItem) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: bn ? 'নোটিশ ডিলিট করবেন?' : 'Delete Notice Permanently?',
+      description: bn
+        ? `"${n.title_en}" নোটিশটি ওয়েবসাইট থেকে মুছে ফেলা হবে।`
+        : `Delete "${n.title_en}" from the public notice board?`,
+      confirmLabel: bn ? 'হ্যাঁ, ডিলিট করুন' : 'Delete Notice',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+    await onAction('delete_notice', { notice_id: n.notice_id }, 'Notice deleted.');
   };
 
   const handleSaveBlog = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: blogForm.slug
+        ? bn
+          ? 'ব্লগ আর্টিকেল আপডেট করবেন?'
+          : 'Update Blog Article?'
+        : bn
+        ? 'নতুন ব্লগ আর্টিকেল পাবলিশ করবেন?'
+        : 'Publish New Blog Guide?',
+      description: bn
+        ? `"${blogForm.title_en}" ব্লগ সেকশনে লাইভ প্রকাশ করা হবে।`
+        : `"${blogForm.title_en}" will be published live on your blog.`,
+      confirmLabel: bn ? 'হ্যাঁ, পাবলিশ করুন' : 'Publish Article',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     const ok = await onAction(
       'upsert_blog',
       blogForm as unknown as Record<string, unknown>,
       'Blog article saved live.'
     );
     if (ok) {
-      setBlogForm({
-        slug: '',
-        title_en: '',
-        title_bn: '',
-        category: 'Study Abroad',
-        country_slug: defaultCountry?.slug || '',
-        excerpt_en: '',
-        excerpt_bn: '',
-        content_en: '',
-        content_bn: '',
-        cover_image_url: defaultCountry?.cover_image_url || '/images/hero-consultancy.jpg',
-        author_name: companyName || 'Editorial Team',
-        status: 'Published',
-        send_push: true,
-      });
+      discardBlogDraft();
+      setBlogForm(emptyBlog());
     }
+  };
+
+  const handleDeleteBlog = async (b: BlogPost) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: bn ? 'ব্লগ আর্টিকেল মুছে ফেলবেন?' : 'Delete Blog Article?',
+      description: bn
+        ? `"${b.title_en}" আর্টিকেলটি স্থায়ীভাবে মুছে ফেলা হবে।`
+        : `Permanently delete "${b.title_en}" from the website?`,
+      confirmLabel: bn ? 'হ্যাঁ, ডিলিট করুন' : 'Delete Article',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+    await onAction('delete_blog', { slug: b.slug }, 'Blog deleted.');
   };
 
   const handleSaveStory = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: bn ? 'সাকসেস স্টোরি সেভ করবেন?' : 'Save Visa Success Story?',
+      description: bn
+        ? `"${storyForm.applicant_name}" (${storyForm.country_name_en}) হোমপেজে ভিসা সাকসেস স্টোরি হিসেবে যুক্ত হবে।`
+        : `Publish "${storyForm.applicant_name}" (${storyForm.country_name_en}) to the public success stories section?`,
+      confirmLabel: bn ? 'হ্যাঁ, সেভ করুন' : 'Save Story',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     const ok = await onAction(
       'upsert_story',
       storyForm as unknown as Record<string, unknown>,
       'Visa Success Story published live.'
     );
     if (ok) {
-      setStoryForm({
-        applicant_name: '',
-        country_name_en: defaultCountry?.name_en || '',
-        country_name_bn: defaultCountry?.name_bn || '',
-        visa_type: '',
-        approval_days: '',
-        institution: '',
-        quote_en: '',
-        quote_bn: '',
-        grant_month: currentMonthYear,
-        status: 'Published',
-      });
+      setStoryForm(emptyStory());
     }
+  };
+
+  const handleDeleteStory = async (s: SuccessStory) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: bn ? 'সাকসেস স্টোরি মুছে ফেলবেন?' : 'Delete Success Story?',
+      description: bn
+        ? `"${s.applicant_name}"-এর সাকসেস স্টোরি স্থায়ীভাবে মুছে ফেলা হবে।`
+        : `Permanently remove "${s.applicant_name}" from success stories?`,
+      confirmLabel: bn ? 'হ্যাঁ, ডিলিট করুন' : 'Delete Story',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+    await onAction('delete_story', { id: s.id }, 'Success story deleted.');
   };
 
   return (
@@ -288,375 +419,214 @@ export function CmsTab({
           <button
             type="button"
             onClick={() => setSub('countries')}
-            className={`px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'countries'
                 ? 'bg-[#0B1F3A] text-white'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
-            Countries &amp; 10-FAQs ({countries.length})
+            {bn ? 'দেশ ও মাল্টি-ভিসা' : 'Countries & Multi-Visa'} ({countries.length})
           </button>
         )}
         {canNotices && (
           <button
             type="button"
             onClick={() => setSub('notices')}
-            className={`px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'notices'
                 ? 'bg-[#0B1F3A] text-white'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
-            Notices &amp; Circulars ({notices.length})
+            {bn ? 'নোটিশ ও সার্কুলার' : 'Notices & Circulars'} ({notices.length})
           </button>
         )}
         {canBlogs && (
           <button
             type="button"
             onClick={() => setSub('blogs')}
-            className={`px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'blogs'
                 ? 'bg-[#0B1F3A] text-white'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
-            Blog Guides ({blogs.length})
+            {bn ? 'ব্লগ গাইডস' : 'Blog Guides'} ({blogs.length})
           </button>
         )}
         {canStories && (
           <button
             type="button"
             onClick={() => setSub('stories')}
-            className={`px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'stories'
                 ? 'bg-[#0B1F3A] text-white'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
-            Success Stories ({successStories.length})
+            {bn ? 'সাকসেস স্টোরি' : 'Success Stories'} ({successStories.length})
           </button>
         )}
       </div>
 
-      {/* COUNTRIES + 10-FAQ LIVE EDITOR */}
+      {/* COUNTRIES + MULTI-VISA BUILDER */}
       {sub === 'countries' && canCountries && (
         <div className="space-y-5">
-          <div className="flex justify-between items-center">
-            <p className="text-xs text-slate-600">
-              Edit country tracks, requirements, and bilingual FAQs — changes publish immediately to
-              public pages &amp; SEO Schema.
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <p className="text-xs text-slate-600 max-w-2xl">
+              {bn
+                ? 'প্রতিটি দেশের জন্য কভার ফটো, উপলব্ধ ভিসা টাইপ (স্টুডেন্ট, ওয়ার্ক, টুরিস্ট, বিজনেস, ফ্যামিলি ও কাস্টম), প্রতিটি ভিসার আলাদা রিকোয়ারমেন্টস, ব্রোশিউর PDF এবং আলাদা FAQ যুক্ত করুন।'
+                : 'Configure cover photos, available visa tracks (Student, Work, Tourist, Business, Family/PR, or Custom), per-visa requirements, downloadable PDFs, and per-visa + default country FAQs.'}
             </p>
             <button
               type="button"
-              onClick={startNewCountry}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] rounded-md cursor-pointer"
+              onClick={() => {
+                setEditingCountry(null);
+                setCountryModalOpen(true);
+              }}
+              className="inline-flex min-h-[42px] items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              Add Country
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              {bn ? 'নতুন দেশ যোগ করুন' : 'Add Country'}
             </button>
           </div>
 
-          {editingCountry && (
-            <form
-              onSubmit={handleSaveCountry}
-              className="bg-white border border-slate-200 rounded-lg p-6 space-y-5 text-xs"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="text-sm font-semibold text-[#0B1F3A]">
-                  {editingCountry.name_en || 'New Destination'} — Full Program &amp; FAQ Editor
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setEditingCountry(null)}
-                  className="text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
+          {countries.length === 0 ? (
+            <div className="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center space-y-3">
+              <Globe2 className="w-8 h-8 text-[#1D4ED8] mx-auto" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[#0B1F3A]">
+                {bn ? 'এখনো কোনো দেশ যুক্ত করা হয়নি' : 'No countries added yet'}
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                {bn
+                  ? '"নতুন দেশ যোগ করুন" বাটনে ক্লিক করে আপনার প্রথম দেশের ভিসা প্রোগ্রাম, কভার ফটো ও FAQ তৈরি করুন।'
+                  : 'Click "Add Country" to configure your first destination with multi-visa tabs, cover photo, and FAQs.'}
+              </p>
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 text-xs">
+              {countries.map((c) => {
+                const visas = resolveCountryVisaPrograms(c);
+                const totalFaqs = getAllCountryFaqs(c).length;
+                const thumb = normalizeDriveImageUrl(c.cover_image_url);
+                return (
+                  <div
+                    key={c.slug}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-16 h-12 rounded-md overflow-hidden shrink-0 border border-slate-200 bg-gradient-to-br from-[#0B1F3A] to-[#1D4ED8] flex items-center justify-center text-white font-serif text-sm font-semibold">
+                        {thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumb}
+                            alt={c.name_en}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span>{(c.name_en || 'C').slice(0, 2).toUpperCase()}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-[#0B1F3A] truncate">
+                          {c.name_en} {c.name_bn ? `(${c.name_bn})` : ''}
+                        </p>
+                        <p className="text-[11px] text-slate-600 truncate mt-0.5">
+                          {summarizeCountryVisaTypes(visas)}
+                        </p>
+                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                          /{c.slug} · {visas.length} {bn ? 'ভিসা' : 'visas'} · {totalFaqs} FAQs
+                        </p>
+                      </div>
+                    </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  required
-                  value={editingCountry.name_en}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, name_en: e.target.value })
-                  }
-                  placeholder="Country Name (EN) *"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.name_bn}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, name_bn: e.target.value })
-                  }
-                  placeholder="দেশের নাম (বাংলা)"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  required
-                  value={editingCountry.slug}
-                  onChange={(e) => setEditingCountry({ ...editingCountry, slug: e.target.value })}
-                  placeholder="URL slug (e.g., south-korea)"
-                  className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.region}
-                  onChange={(e) => setEditingCountry({ ...editingCountry, region: e.target.value })}
-                  placeholder="Region (Asia / Europe / UK)"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.visa_types}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, visa_types: e.target.value })
-                  }
-                  placeholder="Visa Types"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.processing_time}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, processing_time: e.target.value })
-                  }
-                  placeholder="Processing Time"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.tuition_or_fee_range}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, tuition_or_fee_range: e.target.value })
-                  }
-                  placeholder="Tuition / Fee Range"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.intake_months}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, intake_months: e.target.value })
-                  }
-                  placeholder="Intake Months"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <input
-                  value={editingCountry.cover_image_url}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, cover_image_url: e.target.value })
-                  }
-                  placeholder="Cover Image URL"
-                  className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <textarea
-                  rows={2}
-                  value={editingCountry.short_summary_en}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, short_summary_en: e.target.value })
-                  }
-                  placeholder="Short Summary (EN)"
-                  className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-                <textarea
-                  rows={2}
-                  value={editingCountry.short_summary_bn}
-                  onChange={(e) =>
-                    setEditingCountry({ ...editingCountry, short_summary_bn: e.target.value })
-                  }
-                  placeholder="সংক্ষিপ্ত বিবরণ (বাংলা)"
-                  className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
-                />
-              </div>
-
-              {/* Requirements List Editor */}
-              <div className="border-t border-slate-200 pt-4 space-y-2.5">
-                <p className="font-semibold text-[#0B1F3A]">
-                  Eligibility Requirements ({editingCountry.requirements.length})
-                </p>
-                <div className="space-y-1.5">
-                  {editingCountry.requirements.map((req, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <input
-                        value={req}
-                        onChange={(e) => {
-                          const next = [...editingCountry.requirements];
-                          next[i] = e.target.value;
-                          setEditingCountry({ ...editingCountry, requirements: next });
-                        }}
-                        className="flex-1 h-8 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded"
-                      />
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() =>
-                          setEditingCountry({
-                            ...editingCountry,
-                            requirements: editingCountry.requirements.filter((_, idx) => idx !== i),
-                          })
-                        }
-                        aria-label={`Remove requirement ${i + 1}`}
-                        className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                        onClick={() => {
+                          setEditingCountry(c);
+                          setCountryModalOpen(true);
+                        }}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-md font-medium text-[#0B1F3A] hover:border-[#0B1F3A] cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        {bn ? 'এডিট ও ভিসা' : 'Edit & Visas'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteCountry(c)}
+                        aria-label={`Delete country ${c.name_en}`}
+                        className="min-h-[38px] min-w-[38px] flex items-center justify-center border border-red-200 text-red-600 hover:bg-red-50 rounded-md cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={reqDraft}
-                    onChange={(e) => setReqDraft(e.target.value)}
-                    placeholder="Add new requirement..."
-                    className="flex-1 h-8 px-2.5 bg-white border border-slate-300 rounded"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!reqDraft.trim()) return;
-                      setEditingCountry({
-                        ...editingCountry,
-                        requirements: [...editingCountry.requirements, reqDraft.trim()],
-                      });
-                      setReqDraft('');
-                    }}
-                    className="px-3 h-8 border border-slate-300 rounded hover:border-[#0B1F3A] cursor-pointer"
-                  >
-                    Add Requirement
-                  </button>
-                </div>
-              </div>
-
-              {/* Bilingual 10-FAQ Live Editor */}
-              <div className="border-t border-slate-200 pt-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-[#0B1F3A]">
-                    Bilingual SEO FAQs ({editingCountry.faqs.length})
-                  </p>
-                  <button
-                    type="button"
-                    onClick={addFaqRow}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[#1D4ED8] border border-[#1D4ED8]/30 rounded hover:bg-blue-50 cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" aria-hidden="true" />
-                    Add FAQ
-                  </button>
-                </div>
-                <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-                  {editingCountry.faqs.map((faq, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3.5 bg-[#F8F9FA] border border-slate-200 rounded-md space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[11px] font-semibold text-slate-500">
-                          FAQ #{idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeFaqRow(idx)}
-                          aria-label={`Remove FAQ ${idx + 1}`}
-                          className="text-slate-400 hover:text-red-700 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input
-                          value={faq.question_en}
-                          onChange={(e) => updateFaqRow(idx, 'question_en', e.target.value)}
-                          placeholder="Question (EN)"
-                          className="h-8 px-2.5 bg-white border border-slate-300 rounded"
-                        />
-                        <input
-                          value={faq.question_bn}
-                          onChange={(e) => updateFaqRow(idx, 'question_bn', e.target.value)}
-                          placeholder="প্রশ্ন (বাংলা)"
-                          className="h-8 px-2.5 bg-white border border-slate-300 rounded"
-                        />
-                        <textarea
-                          rows={2}
-                          value={faq.answer_en}
-                          onChange={(e) => updateFaqRow(idx, 'answer_en', e.target.value)}
-                          placeholder="Answer (EN)"
-                          className="p-2 bg-white border border-slate-300 rounded"
-                        />
-                        <textarea
-                          rows={2}
-                          value={faq.answer_bn}
-                          onChange={(e) => updateFaqRow(idx, 'answer_bn', e.target.value)}
-                          placeholder="উত্তর (বাংলা)"
-                          className="p-2 bg-white border border-slate-300 rounded"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={editingCountry.featured}
-                    onChange={(e) =>
-                      setEditingCountry({ ...editingCountry, featured: e.target.checked })
-                    }
-                  />
-                  Featured on Home Page
-                </label>
-                <button
-                  type="submit"
-                  className="px-5 py-2 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
-                >
-                  Save Country &amp; FAQs Live
-                </button>
-              </div>
-            </form>
+                  </div>
+                );
+              })}
+            </div>
           )}
 
-          <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 text-xs">
-            {countries.map((c) => (
-              <div key={c.slug} className="px-4 py-3.5 flex items-center justify-between gap-4">
-                <div>
-                  <p className="font-semibold text-[#0B1F3A]">
-                    {c.name_en} ({c.name_bn})
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    /{c.slug} · {c.visa_types} · {c.faqs.length} FAQs · {c.requirements.length}{' '}
-                    requirements
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setEditingCountry(c)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded hover:border-[#0B1F3A] cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" aria-hidden="true" />
-                    Edit + FAQs
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onAction('delete_country', { slug: c.slug }, `Deleted country ${c.name_en}.`)
-                    }
-                    aria-label={`Delete country ${c.name_en}`}
-                    className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          {countryModalOpen && (
+            <CountryBuilderModal
+              token={token}
+              initialCountry={editingCountry}
+              lang={lang}
+              saving={saving}
+              onRequestConfirm={onRequestConfirm}
+              onSave={handleSaveCountryFromModal}
+              onClose={() => {
+                setCountryModalOpen(false);
+                setEditingCountry(null);
+              }}
+            />
+          )}
         </div>
       )}
 
-      {/* NOTICES CRUD + AUTO-PUSH */}
+      {/* NOTICES CRUD + DRIVE UPLOAD + AUTO-DRAFT + CONFIRM */}
       {sub === 'notices' && canNotices && (
         <div className="space-y-5 text-xs">
+          {noticeDraftAvailable && !noticeForm.notice_id && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <span>
+                {bn
+                  ? 'আগের অসংরক্ষিত নোটিশ ড্রাফট পাওয়া গেছে।'
+                  : 'An unsaved local Notice draft was found.'}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={restoreNoticeDraft}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-700 text-white rounded font-medium cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  {bn ? 'পুনরুদ্ধার করুন' : 'Restore Draft'}
+                </button>
+                <button
+                  type="button"
+                  onClick={discardNoticeDraft}
+                  className="px-2.5 py-1 border border-amber-300 rounded cursor-pointer"
+                >
+                  {bn ? 'মুছুন' : 'Discard'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <form
             onSubmit={handleSaveNotice}
-            className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+            className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
             <h3 className="text-sm font-semibold text-[#0B1F3A]">
-              {noticeForm.notice_id ? `Edit Notice (${noticeForm.notice_id})` : 'Publish New Notice'}
+              {noticeForm.notice_id
+                ? bn
+                  ? `নোটিশ এডিট (${noticeForm.notice_id})`
+                  : `Edit Notice (${noticeForm.notice_id})`
+                : bn
+                ? 'নতুন নোটিশ / সার্কুলার পাবলিশ করুন'
+                : 'Publish New Notice / Circular'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
@@ -664,27 +634,19 @@ export function CmsTab({
                 value={noticeForm.title_en || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, title_en: e.target.value }))}
                 placeholder="Notice Title (EN) *"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={noticeForm.title_bn || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, title_bn: e.target.value }))}
                 placeholder="নোটিশ শিরোনাম (বাংলা)"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={noticeForm.category || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, category: e.target.value }))}
                 placeholder="Category (Embassy Update / Intake Deadline)"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-              />
-              <input
-                value={noticeForm.attachment_drive_url || ''}
-                onChange={(e) =>
-                  setNoticeForm((f) => ({ ...f, attachment_drive_url: e.target.value }))
-                }
-                placeholder="PDF / Google Drive Attachment URL"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-2 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <textarea
                 rows={2}
@@ -703,6 +665,24 @@ export function CmsTab({
               />
             </div>
 
+            <MediaUploader
+              token={token}
+              bucket="notices"
+              acceptPdf
+              label={
+                bn
+                  ? 'নোটিশ সার্কুলার ফাইল বা ছবি (PDF / JPG / PNG)'
+                  : 'Notice Circular Image or PDF Attachment'
+              }
+              hint={
+                bn
+                  ? 'Google Drive-এ আপলোড করুন অথবা সরাসরি লিংক দিন।'
+                  : 'Upload directly to Google Drive or paste a link.'
+              }
+              value={noticeForm.attachment_drive_url || ''}
+              onChange={(url) => setNoticeForm((f) => ({ ...f, attachment_drive_url: url }))}
+            />
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-4">
                 <label className="inline-flex items-center gap-1.5">
@@ -713,7 +693,7 @@ export function CmsTab({
                       setNoticeForm((f) => ({ ...f, is_pinned: e.target.checked }))
                     }
                   />
-                  Pin on Homepage
+                  {bn ? 'হোমপেজে পিন করুন' : 'Pin on Homepage'}
                 </label>
                 <label className="inline-flex items-center gap-1.5 text-[#1D4ED8] font-medium">
                   <input
@@ -723,36 +703,24 @@ export function CmsTab({
                       setNoticeForm((f) => ({ ...f, send_push: e.target.checked }))
                     }
                   />
-                  Auto-Send Push Notification to All Subscribers
+                  {bn ? 'সাবস্ক্রাইবারদের পুশ নোটিফিকেশন পাঠান' : 'Auto-Send Push Notification'}
                 </label>
               </div>
               <div className="flex items-center gap-2">
                 {noticeForm.notice_id && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setNoticeForm({
-                        title_en: '',
-                        title_bn: '',
-                        category: 'Embassy Update',
-                        summary_en: '',
-                        summary_bn: '',
-                        attachment_drive_url: '',
-                        is_pinned: false,
-                        status: 'Published',
-                        send_push: true,
-                      })
-                    }
-                    className="px-3 py-2 border border-slate-300 rounded-md cursor-pointer"
+                    onClick={() => setNoticeForm(emptyNotice())}
+                    className="min-h-[38px] px-3 py-2 border border-slate-300 rounded-md cursor-pointer"
                   >
-                    Cancel Edit
+                    {bn ? 'বাতিল' : 'Cancel Edit'}
                   </button>
                 )}
                 <button
                   type="submit"
-                  className="px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
                 >
-                  Save &amp; Publish Notice
+                  {bn ? 'নোটিশ পাবলিশ করুন' : 'Save & Publish Notice'}
                 </button>
               </div>
             </div>
@@ -761,8 +729,8 @@ export function CmsTab({
           <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
             {notices.map((n) => (
               <div key={n.notice_id} className="px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-[#0B1F3A]">
+                <div className="min-w-0">
+                  <p className="font-semibold text-[#0B1F3A] truncate">
                     {n.title_en}{' '}
                     {n.is_pinned && <span className="text-[#1D4ED8] font-normal">(Pinned)</span>}
                   </p>
@@ -775,17 +743,15 @@ export function CmsTab({
                     type="button"
                     onClick={() => setNoticeForm({ ...n, send_push: false })}
                     aria-label={`Edit notice ${n.title_en}`}
-                    className="p-1.5 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      onAction('delete_notice', { notice_id: n.notice_id }, 'Notice deleted.')
-                    }
+                    onClick={() => void handleDeleteNotice(n)}
                     aria-label={`Delete notice ${n.title_en}`}
-                    className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-red-700 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -796,15 +762,48 @@ export function CmsTab({
         </div>
       )}
 
-      {/* BLOGS CRUD + AUTO-PUSH */}
+      {/* BLOGS CRUD + COVER PHOTO UPLOADER + AUTO-DRAFT + CONFIRM */}
       {sub === 'blogs' && canBlogs && (
         <div className="space-y-5 text-xs">
+          {blogDraftAvailable && !blogForm.slug && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900">
+              <span>
+                {bn
+                  ? 'আগের অসংরক্ষিত ব্লগ ড্রাফট পাওয়া গেছে।'
+                  : 'An unsaved local Blog draft was found.'}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={restoreBlogDraft}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-700 text-white rounded font-medium cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  {bn ? 'পুনরুদ্ধার করুন' : 'Restore Draft'}
+                </button>
+                <button
+                  type="button"
+                  onClick={discardBlogDraft}
+                  className="px-2.5 py-1 border border-amber-300 rounded cursor-pointer"
+                >
+                  {bn ? 'মুছুন' : 'Discard'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <form
             onSubmit={handleSaveBlog}
-            className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+            className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
             <h3 className="text-sm font-semibold text-[#0B1F3A]">
-              {blogForm.slug ? `Edit Blog Article (${blogForm.slug})` : 'Publish New Blog Guide'}
+              {blogForm.slug
+                ? bn
+                  ? `ব্লগ এডিট (${blogForm.slug})`
+                  : `Edit Blog Article (${blogForm.slug})`
+                : bn
+                ? 'নতুন ব্লগ আর্টিকেল লিখুন'
+                : 'Publish New Blog Guide'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
@@ -812,38 +811,47 @@ export function CmsTab({
                 value={blogForm.title_en || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, title_en: e.target.value }))}
                 placeholder="Article Title (EN) *"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.title_bn || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, title_bn: e.target.value }))}
                 placeholder="আর্টিকেল শিরোনাম (বাংলা)"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.slug || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, slug: e.target.value }))}
                 placeholder="Slug (auto if blank)"
-                className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.category || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, category: e.target.value }))}
                 placeholder="Category"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.author_name || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, author_name: e.target.value }))}
                 placeholder="Author Name"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-2 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
-              <input
-                value={blogForm.cover_image_url || ''}
-                onChange={(e) => setBlogForm((f) => ({ ...f, cover_image_url: e.target.value }))}
-                placeholder="Cover Image URL"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-              />
+              <div className="sm:col-span-3">
+                <MediaUploader
+                  token={token}
+                  bucket="blogs"
+                  aspect="wide"
+                  label={bn ? 'ব্লগ কভার ফটো' : 'Blog Cover Photo'}
+                  hint={
+                    bn
+                      ? 'অটো-কম্প্রেস হয়ে Google Drive-এ আপলোড হবে। ছবি না দিলে ক্লিন ব্র্যান্ড কার্ড দেখাবে।'
+                      : 'Auto-compressed before Google Drive upload. Leave empty for a clean brand banner.'
+                  }
+                  value={blogForm.cover_image_url || ''}
+                  onChange={(url) => setBlogForm((f) => ({ ...f, cover_image_url: url }))}
+                />
+              </div>
               <textarea
                 rows={2}
                 value={blogForm.excerpt_en || ''}
@@ -875,22 +883,33 @@ export function CmsTab({
                   checked={blogForm.send_push}
                   onChange={(e) => setBlogForm((f) => ({ ...f, send_push: e.target.checked }))}
                 />
-                Auto-Send Push Notification to All Subscribers
+                {bn ? 'সাবস্ক্রাইবারদের পুশ নোটিফিকেশন পাঠান' : 'Auto-Send Push Notification'}
               </label>
-              <button
-                type="submit"
-                className="px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
-              >
-                Publish Blog Guide
-              </button>
+              <div className="flex items-center gap-2">
+                {blogForm.slug && (
+                  <button
+                    type="button"
+                    onClick={() => setBlogForm(emptyBlog())}
+                    className="min-h-[38px] px-3 py-2 border border-slate-300 rounded-md cursor-pointer"
+                  >
+                    {bn ? 'বাতিল' : 'Cancel Edit'}
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                >
+                  {bn ? 'ব্লগ পাবলিশ করুন' : 'Publish Blog Guide'}
+                </button>
+              </div>
             </div>
           </form>
 
           <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
             {blogs.map((b) => (
               <div key={b.slug} className="px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-[#0B1F3A]">{b.title_en}</p>
+                <div className="min-w-0">
+                  <p className="font-semibold text-[#0B1F3A] truncate">{b.title_en}</p>
                   <p className="text-[11px] text-slate-500">
                     /blog/{b.slug} · {b.category} · {b.published_at}
                   </p>
@@ -900,15 +919,15 @@ export function CmsTab({
                     type="button"
                     onClick={() => setBlogForm({ ...b, send_push: false })}
                     aria-label={`Edit blog ${b.title_en}`}
-                    className="p-1.5 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => onAction('delete_blog', { slug: b.slug }, 'Blog deleted.')}
+                    onClick={() => void handleDeleteBlog(b)}
                     aria-label={`Delete blog ${b.title_en}`}
-                    className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-red-700 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -919,16 +938,22 @@ export function CmsTab({
         </div>
       )}
 
-      {/* SUCCESS STORIES CRUD */}
+      {/* SUCCESS STORIES CRUD + CLIENT PHOTO UPLOADER */}
       {sub === 'stories' && canStories && (
         <div className="space-y-5 text-xs">
           <form
             onSubmit={handleSaveStory}
-            className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+            className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
             <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
-              {storyForm.id ? 'Edit Visa Success Story' : 'Add Approved Visa Success Story'}
+              {storyForm.id
+                ? bn
+                  ? 'সাকসেস স্টোরি এডিট করুন'
+                  : 'Edit Visa Success Story'
+                : bn
+                ? 'নতুন ভিসা সাকসেস স্টোরি যুক্ত করুন'
+                : 'Add Approved Visa Success Story'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
@@ -936,40 +961,55 @@ export function CmsTab({
                 value={storyForm.applicant_name || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, applicant_name: e.target.value }))}
                 placeholder="Applicant Name (e.g., Farhana T.) *"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 required
                 value={storyForm.country_name_en || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, country_name_en: e.target.value }))}
                 placeholder="Country (EN) *"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={storyForm.country_name_bn || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, country_name_bn: e.target.value }))}
                 placeholder="দেশ (বাংলা)"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 required
                 value={storyForm.visa_type || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, visa_type: e.target.value }))}
                 placeholder="Visa Type *"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={storyForm.institution || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, institution: e.target.value }))}
                 placeholder="University / Employer"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
               <input
                 value={storyForm.approval_days || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, approval_days: e.target.value }))}
                 placeholder="Approval Time (e.g., 16 Working Days)"
-                className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
+              <div className="sm:col-span-3">
+                <MediaUploader
+                  token={token}
+                  bucket="stories"
+                  aspect="square"
+                  label={bn ? 'ক্লায়েন্টের ছবি (ঐচ্ছিক)' : 'Client Photo (Optional)'}
+                  hint={
+                    bn
+                      ? 'ছবি না দিলে ক্লায়েন্টের নামের আদ্যক্ষর (Initials) দেখানো হবে।'
+                      : 'Optional portrait photo; displays clean initials monogram if empty.'
+                  }
+                  value={storyForm.photo_url || ''}
+                  onChange={(url) => setStoryForm((f) => ({ ...f, photo_url: url }))}
+                />
+              </div>
               <textarea
                 rows={2}
                 value={storyForm.quote_en || ''}
@@ -985,12 +1025,21 @@ export function CmsTab({
                 className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
               />
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              {storyForm.id && (
+                <button
+                  type="button"
+                  onClick={() => setStoryForm(emptyStory())}
+                  className="min-h-[38px] px-3 py-2 border border-slate-300 rounded-md cursor-pointer"
+                >
+                  {bn ? 'বাতিল' : 'Cancel'}
+                </button>
+              )}
               <button
                 type="submit"
-                className="px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+                className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
               >
-                Save Success Story
+                {bn ? 'সাকসেস স্টোরি সেভ করুন' : 'Save Success Story'}
               </button>
             </div>
           </form>
@@ -998,30 +1047,28 @@ export function CmsTab({
           <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
             {successStories.map((s) => (
               <div key={s.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-[#0B1F3A]">
+                <div className="min-w-0">
+                  <p className="font-semibold text-[#0B1F3A] truncate">
                     {s.applicant_name} — {s.country_name_en} ({s.visa_type})
                   </p>
                   <p className="text-[11px] text-slate-500">
                     {s.institution} · {s.approval_days}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => setStoryForm(s)}
                     aria-label={`Edit story ${s.applicant_name}`}
-                    className="p-1.5 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      onAction('delete_story', { id: s.id }, 'Success story deleted.')
-                    }
+                    onClick={() => void handleDeleteStory(s)}
                     aria-label={`Delete story ${s.applicant_name}`}
-                    className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-red-700 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1036,21 +1083,28 @@ export function CmsTab({
 }
 
 // ============================================================
-// 6. MARKETING, DIRECT META PUBLISHER & PUSH BROADCAST TAB
+// 6. MARKETING, DIRECT PUBLISHER & PUSH BROADCAST TAB
 // ============================================================
 export function MarketingTab({
+  token,
   posts,
   countries,
   meta,
   permissions,
+  lang = 'en',
   onAction,
+  onRequestConfirm,
 }: {
+  token: string;
   posts: MarketingPost[];
   countries: CountryProgram[];
   meta?: AdminMetaInfo;
   permissions: PermissionKey[];
+  lang?: 'en' | 'bn';
   onAction: ActionHandler;
+  onRequestConfirm: ConfirmHandler;
 }) {
+  const bn = lang === 'bn';
   const defaultFocus = countries[0]?.name_en || '';
   const [form, setForm] = useState<Partial<MarketingPost>>({
     scheduled_date: new Date().toISOString().slice(0, 10),
@@ -1064,7 +1118,6 @@ export function MarketingTab({
     published_link: '',
   });
 
-  // Push Notification Broadcast State
   const [pushTitle, setPushTitle] = useState('');
   const [pushBody, setPushBody] = useState('');
   const [pushUrl, setPushUrl] = useState('/notices');
@@ -1076,6 +1129,17 @@ export function MarketingTab({
 
   const handleSavePost = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: bn ? 'সোশ্যাল পোস্ট সেভ করবেন?' : 'Save Social Campaign Post?',
+      description: bn
+        ? `"${form.title}" (${form.platform}) মার্কেটিং ক্যালেন্ডারে যুক্ত করা হবে।`
+        : `Save "${form.title}" (${form.platform}) to the marketing calendar?`,
+      confirmLabel: bn ? 'হ্যাঁ, সেভ করুন' : 'Save Post',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     const ok = await onAction(
       'upsert_marketing',
       form as Record<string, unknown>,
@@ -1098,6 +1162,17 @@ export function MarketingTab({
 
   const handleBroadcastPush = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: bn ? 'সব সাবস্ক্রাইবারকে পুশ নোটিফিকেশন পাঠাবেন?' : 'Send Push Broadcast Now?',
+      description: bn
+        ? `"${pushTitle}" বার্তাটি ${meta?.subscriberCount ?? 0} জন সাবস্ক্রাইবারের ডিভাইসে পাঠানো হবে।`
+        : `Send "${pushTitle}" immediately to ${meta?.subscriberCount ?? 0} subscribed visitor devices?`,
+      confirmLabel: bn ? 'হ্যাঁ, পাঠান' : 'Send Broadcast',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     const ok = await onAction(
       'broadcast_push',
       { title: pushTitle, body: pushBody, url: pushUrl },
@@ -1109,6 +1184,38 @@ export function MarketingTab({
     }
   };
 
+  const handleDirectPublish = async (post: MarketingPost) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: bn ? `${post.platform}-এ সরাসরি পাবলিশ করবেন?` : `Publish Live to ${post.platform}?`,
+      description: bn
+        ? `"${post.title}" পোস্টটি এখনই ${post.platform}-এ প্রকাশ করা হবে।`
+        : `Publish "${post.title}" immediately to ${post.platform}?`,
+      confirmLabel: bn ? 'হ্যাঁ, পাবলিশ করুন' : `Publish to ${post.platform}`,
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+    await onAction(
+      'publish_social_post',
+      post as unknown as Record<string, unknown>,
+      `Published to ${post.platform}.`
+    );
+  };
+
+  const handleDeletePost = async (post: MarketingPost) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: bn ? 'ক্যাম্পেইন পোস্ট ডিলিট করবেন?' : 'Delete Campaign Post?',
+      description: bn
+        ? `"${post.title}" মার্কেটিং ক্যালেন্ডার থেকে স্থায়ীভাবে মুছে ফেলা হবে।`
+        : `Permanently delete "${post.title}" from the marketing calendar?`,
+      confirmLabel: bn ? 'হ্যাঁ, ডিলিট করুন' : 'Delete Post',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+    await onAction('delete_marketing', { post_id: post.post_id }, 'Post deleted.');
+  };
+
   return (
     <div className="space-y-6 text-xs">
       {/* Connected Channels Overview */}
@@ -1116,21 +1223,22 @@ export function MarketingTab({
         <div className="bg-white border border-slate-200 rounded-lg p-4">
           <p className="text-slate-500">Facebook &amp; Instagram</p>
           <p className="font-semibold text-[#0B1F3A] mt-1">
-            {meta?.socialStatus.facebookConfigured ? 'Facebook Connected' : 'Facebook Not Configured'} ·{' '}
-            {meta?.socialStatus.instagramConfigured ? 'Instagram Connected' : 'Instagram Not Configured'}
+            {meta?.socialStatus.facebookConfigured ? 'Facebook Ready' : 'Facebook Pending'} ·{' '}
+            {meta?.socialStatus.instagramConfigured ? 'Instagram Ready' : 'Instagram Pending'}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
           <p className="text-slate-500">LinkedIn, YouTube &amp; TikTok</p>
           <p className="font-semibold text-[#0B1F3A] mt-1">
-            {meta?.socialStatus.webhookConfigured ? 'Connected' : 'Not Configured'}
+            {meta?.socialStatus.webhookConfigured ? 'Connected' : 'Pending Setup'}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
-          <p className="text-slate-500">Push Notification Subscribers</p>
+          <p className="text-slate-500">
+            {bn ? 'পুশ সাবস্ক্রাইবার ডিভাইস' : 'Push Notification Subscribers'}
+          </p>
           <p className="font-semibold text-[#0B1F3A] mt-1">
-            <span className="font-mono">{meta?.subscriberCount ?? 0}</span> active devices (
-            {meta?.vapidConfigured ? 'Active' : 'Not Configured'})
+            <span className="font-mono">{meta?.subscriberCount ?? 0}</span> active devices
           </p>
         </div>
       </div>
@@ -1141,13 +1249,17 @@ export function MarketingTab({
           onSubmit={handleBroadcastPush}
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
               <BellRing className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-              Instant Push Notification Broadcast (All Subscribed Visitors)
+              {bn
+                ? 'ইনস্ট্যান্ট পুশ নোটিফিকেশন ব্রডকাস্ট'
+                : 'Instant Push Notification Broadcast'}
             </h3>
             <span className="text-[11px] text-slate-500">
-              Also fires automatically on new Notice / Blog publish
+              {bn
+                ? 'নতুন নোটিশ বা ব্লগ পাবলিশ করলেও স্বয়ংক্রিয়ভাবে পাঠানো যায়'
+                : 'Also fires automatically on new Notice / Blog publish'}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1156,29 +1268,29 @@ export function MarketingTab({
               value={pushTitle}
               onChange={(e) => setPushTitle(e.target.value)}
               placeholder="Alert Headline (e.g., Germany Intake Open!)"
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
               required
               value={pushBody}
               onChange={(e) => setPushBody(e.target.value)}
               placeholder="Short notification message..."
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
               value={pushUrl}
               onChange={(e) => setPushUrl(e.target.value)}
-              placeholder="Target link (e.g., /notices or /countries/germany)"
-              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              placeholder="Target link (e.g., /notices)"
+              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
           </div>
           <div className="flex justify-end">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
-              Send Push Broadcast Now
+              {bn ? 'পুশ ব্রডকাস্ট পাঠান' : 'Send Push Broadcast Now'}
             </button>
           </div>
         </form>
@@ -1188,10 +1300,14 @@ export function MarketingTab({
       {canDraft && (
         <form
           onSubmit={handleSavePost}
-          className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+          className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
         >
           <h3 className="text-sm font-semibold text-[#0B1F3A]">
-            {form.post_id ? `Edit Social Post (${form.post_id})` : 'Draft Social Media Post'}
+            {form.post_id
+              ? `Edit Social Post (${form.post_id})`
+              : bn
+              ? 'সোশ্যাল মিডিয়া পোস্ট ড্রাফট'
+              : 'Draft Social Media Post'}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <select
@@ -1203,7 +1319,7 @@ export function MarketingTab({
                   platform: e.target.value as MarketingPost['platform'],
                 }))
               }
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             >
               <option value="Facebook">Facebook</option>
               <option value="Instagram">Instagram</option>
@@ -1215,14 +1331,14 @@ export function MarketingTab({
               type="date"
               value={form.scheduled_date || ''}
               onChange={(e) => setForm((f) => ({ ...f, scheduled_date: e.target.value }))}
-              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
               required
               value={form.title || ''}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="Campaign Title *"
-              className="sm:col-span-2 h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="sm:col-span-2 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <textarea
               rows={2}
@@ -1232,30 +1348,44 @@ export function MarketingTab({
               placeholder="Post caption text *"
               className="sm:col-span-4 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
-            <input
-              value={form.asset_drive_url || ''}
-              onChange={(e) => setForm((f) => ({ ...f, asset_drive_url: e.target.value }))}
-              placeholder="Public Image URL (required for Instagram; optional for Facebook)"
-              className="sm:col-span-3 h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
-            />
+            <div className="sm:col-span-4">
+              <MediaUploader
+                token={token}
+                bucket="marketing"
+                aspect="wide"
+                label={bn ? 'ক্যাম্পেইন ক্রিয়েটিভ ইমেজ' : 'Campaign Creative Image'}
+                hint={
+                  bn
+                    ? 'Google Drive-এ আপলোড করুন অথবা পাবলিক ছবির লিংক দিন।'
+                    : 'Upload directly to Google Drive or paste a public image link.'
+                }
+                value={form.asset_drive_url || ''}
+                onChange={(url) => setForm((f) => ({ ...f, asset_drive_url: url }))}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
             <button
               type="submit"
-              className="h-9 px-4 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+              className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
             >
-              Save to Calendar
+              {bn ? 'ক্যালেন্ডারে সেভ করুন' : 'Save to Calendar'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Social Posts List with Direct Publish Actions */}
+      {/* Social Posts List */}
       <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
         {posts.map((post) => {
           const isMeta = post.platform === 'Facebook' || post.platform === 'Instagram';
           const canPublishThis = isMeta ? canPublishMeta : canTriggerWebhook;
           const pubHref = sanitizeExternalUrl(post.published_link);
           return (
-            <div key={post.post_id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div
+              key={post.post_id}
+              className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[11px] font-semibold text-[#1D4ED8]">
@@ -1272,7 +1402,7 @@ export function MarketingTab({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {pubHref && (
                   <a
                     href={pubHref}
@@ -1286,14 +1416,8 @@ export function MarketingTab({
                 {canPublishThis && (
                   <button
                     type="button"
-                    onClick={() =>
-                      onAction(
-                        'publish_social_post',
-                        post as unknown as Record<string, unknown>,
-                        `Published to ${post.platform}.`
-                      )
-                    }
-                    className="inline-flex items-center gap-1 px-3 py-1.5 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded cursor-pointer"
+                    onClick={() => void handleDirectPublish(post)}
+                    className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded cursor-pointer"
                   >
                     <Send className="w-3 h-3" aria-hidden="true" />
                     Publish to {post.platform}
@@ -1305,17 +1429,15 @@ export function MarketingTab({
                       type="button"
                       onClick={() => setForm(post)}
                       aria-label={`Edit post ${post.title}`}
-                      className="p-1.5 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        onAction('delete_marketing', { post_id: post.post_id }, 'Post deleted.')
-                      }
+                      onClick={() => void handleDeletePost(post)}
                       aria-label={`Delete post ${post.title}`}
-                      className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-red-700 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1338,16 +1460,21 @@ export function TeamTab({
   attendance,
   currentUserEmail,
   permissions,
+  lang = 'en',
   onAction,
+  onRequestConfirm,
   onOpenPermissions,
 }: {
   employees: Employee[];
   attendance: AttendanceLog[];
   currentUserEmail: string;
   permissions: PermissionKey[];
+  lang?: 'en' | 'bn';
   onAction: ActionHandler;
+  onRequestConfirm: ConfirmHandler;
   onOpenPermissions: (emp: Employee) => void;
 }) {
+  const bn = lang === 'bn';
   const [empForm, setEmpForm] = useState<Partial<Employee> & { new_pin?: string }>({
     full_name: '',
     email: '',
@@ -1365,6 +1492,23 @@ export function TeamTab({
 
   const handleSaveEmployee = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: empForm.employee_id
+        ? bn
+          ? 'স্টাফ অ্যাকাউন্ট আপডেট করবেন?'
+          : 'Update Staff Account?'
+        : bn
+        ? 'নতুন স্টাফ অ্যাকাউন্ট তৈরি করবেন?'
+        : 'Create New Staff Account?',
+      description: bn
+        ? `"${empForm.full_name}" (${empForm.role}) টিম ডিরেক্টরিতে সেভ করা হবে।`
+        : `Save "${empForm.full_name}" (${empForm.role}) in the team directory?`,
+      confirmLabel: bn ? 'হ্যাঁ, সেভ করুন' : 'Save Staff',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     const ok = await onAction(
       'upsert_employee',
       empForm as Record<string, unknown>,
@@ -1383,6 +1527,24 @@ export function TeamTab({
     }
   };
 
+  const handleDeleteEmployee = async (emp: Employee) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: bn ? 'স্টাফ অ্যাকাউন্ট মুছে ফেলবেন?' : 'Remove Staff Account?',
+      description: bn
+        ? `"${emp.full_name}" (${emp.email}) আর ড্যাশবোর্ডে লগইন করতে পারবেন না।`
+        : `Remove "${emp.full_name}" (${emp.email})? They will immediately lose dashboard access.`,
+      confirmLabel: bn ? 'হ্যাঁ, মুছে ফেলুন' : 'Remove Staff',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+    await onAction(
+      'delete_employee',
+      { employee_id: emp.employee_id },
+      `Removed staff ${emp.full_name}.`
+    );
+  };
+
   return (
     <div className="space-y-6 text-xs">
       {/* Attendance Action Strip */}
@@ -1390,7 +1552,9 @@ export function TeamTab({
         <div>
           <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
             <Clock className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-            Daily Staff Attendance &amp; 10:30 AM Alert Desk
+            {bn
+              ? 'দৈনিক স্টাফ অ্যাটেনডেন্স ও সকাল ১০:৩০ এলার্ট'
+              : 'Daily Staff Attendance & 10:30 AM Alert Desk'}
           </h3>
           <p className="text-slate-500 mt-0.5">
             Signed in as <span className="font-mono text-[#0B1F3A]">{currentUserEmail}</span>
@@ -1407,10 +1571,10 @@ export function TeamTab({
                   'Attendance recorded for today.'
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 font-medium text-white bg-[#16A34A] hover:bg-[#15803D] rounded-md cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 font-medium text-white bg-[#16A34A] hover:bg-[#15803D] rounded-md cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              Check In Today
+              {bn ? 'আজকের চেক-ইন' : 'Check In Today'}
             </button>
           )}
           {canViewAllAttendance && (
@@ -1423,9 +1587,9 @@ export function TeamTab({
                   'Morning attendance audit completed & alerts dispatched.'
                 )
               }
-              className="px-3.5 py-2 font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
             >
-              Run 10:30 AM Missing Alert
+              {bn ? '১০:৩০ মিসিং এলার্ট চালান' : 'Run 10:30 AM Missing Alert'}
             </button>
           )}
         </div>
@@ -1438,7 +1602,11 @@ export function TeamTab({
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
         >
           <h3 className="text-sm font-semibold text-[#0B1F3A]">
-            {empForm.employee_id ? `Edit Staff (${empForm.employee_id})` : 'Add New Staff Account'}
+            {empForm.employee_id
+              ? `Edit Staff (${empForm.employee_id})`
+              : bn
+              ? 'নতুন স্টাফ অ্যাকাউন্ট যোগ করুন'
+              : 'Add New Staff Account'}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
@@ -1446,7 +1614,7 @@ export function TeamTab({
               value={empForm.full_name || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, full_name: e.target.value }))}
               placeholder="Staff Full Name *"
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
               required
@@ -1454,13 +1622,13 @@ export function TeamTab({
               value={empForm.email || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="Staff Login Email *"
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
               value={empForm.phone || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, phone: e.target.value }))}
               placeholder="Phone"
-              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <select
               aria-label="Staff role"
@@ -1468,7 +1636,7 @@ export function TeamTab({
               onChange={(e) =>
                 setEmpForm((f) => ({ ...f, role: e.target.value as EmployeeRole }))
               }
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             >
               {EMPLOYEE_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -1480,7 +1648,7 @@ export function TeamTab({
               value={empForm.department || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, department: e.target.value }))}
               placeholder="Department"
-              className="h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
             <input
               type="password"
@@ -1489,7 +1657,7 @@ export function TeamTab({
               placeholder={
                 empForm.employee_id ? 'New PIN (leave blank to keep)' : 'Set 4–16 char PIN *'
               }
-              className="h-9 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -1507,24 +1675,87 @@ export function TeamTab({
                     new_pin: '',
                   })
                 }
-                className="px-3 py-1.5 border border-slate-300 rounded-md cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 border border-slate-300 rounded-md cursor-pointer"
               >
-                Cancel
+                {bn ? 'বাতিল' : 'Cancel'}
               </button>
             )}
             <button
               type="submit"
-              className="px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+              className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
             >
-              Save Staff Account
+              {bn ? 'স্টাফ সেভ করুন' : 'Save Staff Account'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Staff Directory with Ultra-Granular Permissions Trigger */}
+      {/* Mobile Staff Cards (md:hidden) */}
       {employees.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div className="space-y-3 md:hidden">
+          {employees.map((emp) => (
+            <div
+              key={emp.employee_id}
+              className="bg-white border border-slate-200 rounded-lg p-4 space-y-2.5 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-sm text-[#0B1F3A]">{emp.full_name}</p>
+                  <p className="font-mono text-[11px] text-slate-500">{emp.email}</p>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    {emp.role} · {emp.department}
+                  </p>
+                </div>
+                <span
+                  className={
+                    emp.status === 'Active' ? 'text-[#16A34A] font-medium' : 'text-slate-400'
+                  }
+                >
+                  {emp.status}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                {canManagePerms && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPermissions(emp)}
+                    className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 font-medium text-[#1D4ED8] bg-blue-50 border border-[#1D4ED8]/30 rounded cursor-pointer"
+                  >
+                    <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                    Permissions
+                  </button>
+                )}
+                {canManageStaff && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setEmpForm({ ...emp, new_pin: '' })}
+                      aria-label={`Edit staff ${emp.full_name}`}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center border border-slate-200 rounded text-slate-600 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {emp.role !== 'Super Admin' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteEmployee(emp)}
+                        aria-label={`Delete staff ${emp.full_name}`}
+                        className="min-h-[38px] min-w-[38px] flex items-center justify-center border border-red-200 rounded text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Desktop Staff Directory (hidden md:block) */}
+      {employees.length > 0 && (
+        <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
@@ -1547,7 +1778,11 @@ export function TeamTab({
                       <p className="text-[11px] text-slate-500">{emp.department}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className={emp.status === 'Active' ? 'text-[#16A34A] font-medium' : 'text-slate-400'}>
+                      <p
+                        className={
+                          emp.status === 'Active' ? 'text-[#16A34A] font-medium' : 'text-slate-400'
+                        }
+                      >
                         {emp.status}
                       </p>
                       <p className="text-[11px] text-slate-500">
@@ -1580,13 +1815,7 @@ export function TeamTab({
                             {emp.role !== 'Super Admin' && (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  onAction(
-                                    'delete_employee',
-                                    { employee_id: emp.employee_id },
-                                    `Removed staff ${emp.full_name}.`
-                                  )
-                                }
+                                onClick={() => void handleDeleteEmployee(emp)}
                                 aria-label={`Delete staff ${emp.full_name}`}
                                 className="p-1.5 text-slate-500 hover:text-red-700 cursor-pointer"
                               >
@@ -1608,7 +1837,7 @@ export function TeamTab({
       {/* Attendance Log */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="px-4 py-2.5 bg-[#F8F9FA] border-b border-slate-200 font-semibold text-[#0B1F3A]">
-          Recent Attendance Logs ({attendance.length})
+          {bn ? 'সাম্প্রতিক অ্যাটেনডেন্স লগ' : 'Recent Attendance Logs'} ({attendance.length})
         </div>
         <div className="divide-y divide-slate-100">
           {attendance.slice(0, 12).map((a) => (
@@ -1629,21 +1858,28 @@ export function TeamTab({
 }
 
 // ============================================================
-// 8. ORGANIZATION SETTINGS & AUDIT LOGS
+// 8. ORGANIZATION SETTINGS (WITH MEDIA UPLOADERS) & AUDIT LOGS
 // ============================================================
 export function SettingsTab({
+  token,
   settings,
   auditLogs,
   permissions,
+  lang = 'en',
   saving = false,
   onAction,
+  onRequestConfirm,
 }: {
+  token: string;
   settings: SiteSettings;
   auditLogs: AuditLogEntry[];
   permissions: PermissionKey[];
+  lang?: 'en' | 'bn';
   saving?: boolean;
   onAction: ActionHandler;
+  onRequestConfirm: ConfirmHandler;
 }) {
+  const bn = lang === 'bn';
   const [form, setForm] = useState<SiteSettings>(settings);
 
   useEffect(() => {
@@ -1655,19 +1891,25 @@ export function SettingsTab({
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: bn ? 'ওয়েবসাইট সেটিংস আপডেট করবেন?' : 'Save Website & Brand Settings?',
+      description: bn
+        ? 'প্রতিষ্ঠানের নাম, লোগো, হিরো ব্যানার ও যোগাযোগের তথ্য সাথে সাথে লাইভ ওয়েবসাইটে আপডেট হবে।'
+        : 'Your branding, logo, hero banner, and contact details will immediately go live on the public website.',
+      confirmLabel: bn ? 'হ্যাঁ, সেভ করুন' : 'Save Settings Live',
+      cancelLabel: bn ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
+
     await onAction(
       'save_settings',
       form as unknown as Record<string, unknown>,
-      'Settings saved successfully.'
+      bn ? 'সেটিংস সফলভাবে সেভ ও লাইভ হয়েছে।' : 'Settings saved successfully.'
     );
   };
 
-  const field = (
-    id: string,
-    label: string,
-    key: keyof SiteSettings,
-    mono = false
-  ) => (
+  const field = (id: string, label: string, key: keyof SiteSettings, mono = false) => (
     <div key={key}>
       <label htmlFor={id} className="block font-medium text-[#0B1F3A] mb-1">
         {label}
@@ -1677,7 +1919,7 @@ export function SettingsTab({
         disabled={!canEditSettings}
         value={form[key] || ''}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-        className={`w-full h-9 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none disabled:opacity-60 ${
+        className={`w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none disabled:opacity-60 ${
           mono ? 'font-mono' : ''
         }`}
       />
@@ -1687,23 +1929,67 @@ export function SettingsTab({
   return (
     <div className="space-y-6 text-xs">
       {canEditSettings && (
-        <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-lg p-6 space-y-6">
+        <form
+          onSubmit={handleSave}
+          className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-6"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <div>
               <h3 className="text-sm font-semibold text-[#0B1F3A]">
-                Organization Profile &amp; Website Settings
+                {bn
+                  ? 'প্রতিষ্ঠানের প্রোফাইল, ব্র্যান্ডিং ও ওয়েবসাইট সেটিংস'
+                  : 'Organization Profile & Website Settings'}
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Update organization branding, contact information, social links, and homepage highlights.
+                {bn
+                  ? 'লোগো, হিরো ব্যানার, যোগাযোগের তথ্য, সোশ্যাল লিংক এবং হোমপেজ হাইলাইটস পরিবর্তন করুন।'
+                  : 'Update organization branding, logo, hero banner, contact information, and homepage highlights.'}
               </p>
             </div>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="min-h-[40px] px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {saving ? 'Saving...' : 'Save Settings'}
+              {saving
+                ? bn
+                  ? 'সেভ হচ্ছে...'
+                  : 'Saving...'
+                : bn
+                ? 'সেটিংস সেভ করুন'
+                : 'Save Settings'}
             </button>
+          </div>
+
+          {/* Brand Visual Assets: Logo & Hero Banner Uploaders */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-4 border-b border-slate-200">
+            <MediaUploader
+              token={token}
+              bucket="logos"
+              aspect="logo"
+              preservePng
+              label={bn ? 'প্রতিষ্ঠানের লোগো' : 'Organization Logo'}
+              hint={
+                bn
+                  ? 'ট্রান্সপারেন্ট PNG/WebP লোগো সরাসরি Google Drive-এ আপলোড করুন।'
+                  : 'Upload transparent PNG/WebP logo directly to Google Drive or paste URL.'
+              }
+              value={form.logo_url || ''}
+              onChange={(url) => setForm((f) => ({ ...f, logo_url: url }))}
+            />
+            <MediaUploader
+              token={token}
+              bucket="logos"
+              aspect="wide"
+              label={bn ? 'হোমপেজ হিরো ব্যানার ফটো' : 'Homepage Hero Banner Photo'}
+              hint={
+                bn
+                  ? 'ছবি না দিলে হোমপেজে ক্লিন ইনস্টিটিউশনাল ব্র্যান্ড ডিজাইন দেখাবে।'
+                  : 'Leave empty to display a clean institutional brand gradient banner on the homepage.'
+              }
+              value={form.hero_image_url || ''}
+              onChange={(url) => setForm((f) => ({ ...f, hero_image_url: url }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1719,8 +2005,6 @@ export function SettingsTab({
             {field('set-addr-bn', 'অফিসের ঠিকানা (বাংলা)', 'address_bn')}
             {field('set-hrs', 'Office Hours (English)', 'office_hours')}
             {field('set-hrs-bn', 'অফিস সময় (বাংলা)', 'office_hours_bn')}
-            {field('set-logo', 'Logo Image URL', 'logo_url')}
-            {field('set-heroimg', 'Hero Banner Image URL', 'hero_image_url')}
             {field('set-fb', 'Facebook Page URL', 'facebook_url')}
             {field('set-ig', 'Instagram Profile URL', 'instagram_url')}
             {field('set-yt', 'YouTube Channel URL', 'youtube_url')}
@@ -1736,7 +2020,9 @@ export function SettingsTab({
           </div>
 
           <div className="pt-4 border-t border-slate-200 space-y-3">
-            <h4 className="font-semibold text-[#0B1F3A]">Homepage Key Highlights</h4>
+            <h4 className="font-semibold text-[#0B1F3A]">
+              {bn ? 'হোমপেজ মূল পরিসংখ্যান' : 'Homepage Key Highlights'}
+            </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {field('set-s1v', 'Highlight 1 Value', 'stat_1_value', true)}
               {field('set-s1e', 'Highlight 1 Label (EN)', 'stat_1_label_en')}
@@ -1760,9 +2046,15 @@ export function SettingsTab({
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {saving ? 'Saving...' : 'Save Settings'}
+              {saving
+                ? bn
+                  ? 'সেভ হচ্ছে...'
+                  : 'Saving...'
+                : bn
+                ? 'সেটিংস সেভ করুন'
+                : 'Save Settings'}
             </button>
           </div>
         </form>
@@ -1772,14 +2064,19 @@ export function SettingsTab({
       {canViewAudit && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
           <div className="px-5 py-3 bg-[#F8F9FA] border-b border-slate-200 font-semibold text-[#0B1F3A]">
-            Security &amp; Action Audit Trail ({auditLogs.length})
+            {bn ? 'সিকিউরিটি ও অ্যাকশন অডিট লগ' : 'Security & Action Audit Trail'} ({auditLogs.length})
           </div>
           {auditLogs.length === 0 ? (
-            <p className="p-5 text-center text-slate-500">No audit entries recorded yet.</p>
+            <p className="p-5 text-center text-slate-500">
+              {bn ? 'এখনো কোনো অডিট লগ নেই।' : 'No audit entries recorded yet.'}
+            </p>
           ) : (
             <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
               {auditLogs.slice(0, 30).map((log) => (
-                <div key={log.audit_id} className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div
+                  key={log.audit_id}
+                  className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                >
                   <div>
                     <span className="font-semibold text-[#0B1F3A]">{log.actor_name}</span>{' '}
                     <span className="font-mono text-[11px] text-[#1D4ED8]">{log.action}</span>{' '}

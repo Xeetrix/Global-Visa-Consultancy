@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight, BookOpen, Search } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import BrandMediaSurface from './BrandMediaSurface';
 import type { BlogPost } from '@/lib/types';
 
 export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
@@ -118,13 +118,14 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
                 href={`/blog/${post.slug}`}
                 className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#0B1F3A]/40 hover:shadow-md transition-all"
               >
-                <div className="relative h-48 w-full bg-slate-100 overflow-hidden">
-                  <Image
-                    src={post.cover_image_url || '/images/hero-consultancy.jpg'}
+                <div className="relative h-48 w-full overflow-hidden">
+                  <BrandMediaSurface
+                    src={post.cover_image_url}
                     alt={post.title_en}
-                    fill
-                    referrerPolicy="no-referrer"
-                    className="object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    variant="blog-card"
+                    eyebrow={post.category}
+                    title={lang === 'bn' && post.title_bn ? post.title_bn : post.title_en}
+                    className="h-full w-full"
                   />
                 </div>
                 <div className="p-6 flex-1 flex flex-col justify-between space-y-4">

@@ -4,15 +4,18 @@ import { FormEvent, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, CheckCircle2, Copy, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import { VISA_TYPE_PRESETS, resolveCountryVisaPrograms } from '@/lib/visaPrograms';
 import type { CountryProgram, SiteSettings } from '@/lib/types';
 
 export function AssessmentForm({
   countries,
   defaultCountry = '',
+  defaultVisa = '',
   settings,
 }: {
   countries: CountryProgram[];
   defaultCountry?: string;
+  defaultVisa?: string;
   settings?: SiteSettings;
 }) {
   const { lang, t } = useLanguage();
@@ -20,36 +23,61 @@ export function AssessmentForm({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [passportNo, setPassportNo] = useState('');
-  const [targetCountry, setTargetCountry] = useState(
-    defaultCountry || countries[0]?.name_en || 'Other / Consultation Needed'
-  );
-  const [visaCategory, setVisaCategory] = useState('Student / University Visa');
+  const [targetCountry, setTargetCountry] = useState(() => {
+    if (defaultCountry) {
+      const matched = countries.find(
+        (c) =>
+          c.name_en.toLowerCase() === defaultCountry.toLowerCase() ||
+          c.slug.toLowerCase() === defaultCountry.toLowerCase()
+      );
+      return matched ? matched.name_en : defaultCountry;
+    }
+    return countries[0]?.name_en || 'Other / Consultation Needed';
+  });
+
+  const getOptionsForCountry = (countryName: string): string[] => {
+    const selected = countries.find(
+      (c) => c.name_en.toLowerCase() === countryName.toLowerCase()
+    );
+    if (selected) {
+      const programs = resolveCountryVisaPrograms(selected);
+      if (programs.length > 0) {
+        return Array.from(new Set(programs.map((p) => p.label_en)));
+      }
+    }
+    return VISA_TYPE_PRESETS.map((p) => p.label_en);
+  };
+
+  const visaOptions = useMemo(() => {
+    const opts = getOptionsForCountry(targetCountry);
+    if (defaultVisa && !opts.some((o) => o.toLowerCase() === defaultVisa.toLowerCase())) {
+      return [defaultVisa, ...opts];
+    }
+    return opts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countries, targetCountry, defaultVisa]);
+
+  const [visaCategory, setVisaCategory] = useState(() => {
+    if (defaultVisa) {
+      const matched = visaOptions.find((o) => o.toLowerCase() === defaultVisa.toLowerCase());
+      return matched || defaultVisa;
+    }
+    return visaOptions[0] || 'Student Visa';
+  });
+
+  const handleCountryChange = (nextCountry: string) => {
+    setTargetCountry(nextCountry);
+    const nextOptions = getOptionsForCountry(nextCountry);
+    if (nextOptions.length > 0 && !nextOptions.includes(visaCategory)) {
+      setVisaCategory(nextOptions[0]);
+    }
+  };
   const [educationProfile, setEducationProfile] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
-
-  // Dynamically derive visa track suggestions from the selected country's live Google Sheet data
-  const visaOptions = useMemo(() => {
-    const selected = countries.find(
-      (c) => c.name_en.toLowerCase() === targetCountry.toLowerCase()
-    );
-    const parsedFromCountry = selected
-      ? selected.visa_types
-          .split(/[\/,|]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
-    const baseOptions = [
-      'Student / University Visa',
-      'Skilled Work / Permit',
-      'Language Program',
-      'Visit / Business / Residency',
-    ];
-    return Array.from(new Set([...parsedFromCountry, ...baseOptions]));
-  }, [countries, targetCountry]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -249,9 +277,13 @@ export function AssessmentForm({
           <select
             id="lead-country"
             value={targetCountry}
-            onChange={(e) => setTargetCountry(e.target.value)}
+            onChange={(e) => handleCountryChange(e.target.value)}
             className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
           >
+            {defaultCountry &&
+              !countries.some((c) => c.name_en.toLowerCase() === defaultCountry.toLowerCase()) && (
+                <option value={defaultCountry}>{defaultCountry}</option>
+              )}
             {countries.map((c) => (
               <option key={c.slug} value={c.name_en}>
                 {lang === 'bn' && c.name_bn ? `${c.name_bn} (${c.name_en})` : c.name_en}

@@ -49,6 +49,7 @@ import {
   resolvePermissionsForEmployee,
 } from '@/lib/permissions';
 import { sanitizeExternalUrl, sanitizeUserFacingError } from '@/lib/security';
+import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
 import type {
   AttendanceLog,
   BlogPost,
@@ -423,10 +424,13 @@ export async function POST(request: Request) {
         const raw = payload as Partial<SiteSettings>;
         const clean: Partial<SiteSettings> = {
           ...raw,
-          logo_url: raw.logo_url !== undefined ? sanitizeExternalUrl(raw.logo_url) : undefined,
+          logo_url:
+            raw.logo_url !== undefined
+              ? normalizeDriveImageUrl(sanitizeExternalUrl(raw.logo_url), 'image')
+              : undefined,
           hero_image_url:
             raw.hero_image_url !== undefined
-              ? sanitizeExternalUrl(raw.hero_image_url) || '/images/hero-consultancy.jpg'
+              ? normalizeDriveImageUrl(sanitizeExternalUrl(raw.hero_image_url), 'image')
               : undefined,
           facebook_url: raw.facebook_url !== undefined ? sanitizeExternalUrl(raw.facebook_url) : undefined,
           instagram_url:
@@ -451,9 +455,16 @@ export async function POST(request: Request) {
 
       case 'upsert_country': {
         const c = payload as unknown as CountryProgram;
+        const cleanVisaPrograms = Array.isArray(c.visa_programs)
+          ? c.visa_programs.map((vp) => ({
+              ...vp,
+              brochure_pdf_url: sanitizeExternalUrl(vp.brochure_pdf_url || ''),
+            }))
+          : undefined;
         const saved = await upsertCountryProgram({
           ...c,
-          cover_image_url: sanitizeExternalUrl(c.cover_image_url) || '/images/hero-consultancy.jpg',
+          cover_image_url: normalizeDriveImageUrl(sanitizeExternalUrl(c.cover_image_url), 'image'),
+          visa_programs: cleanVisaPrograms,
         });
         revalidatePublicSite([`/countries/${saved.slug}`, '/llms.txt']);
         return NextResponse.json({ ok: true, data: saved });
@@ -492,7 +503,7 @@ export async function POST(request: Request) {
         const { blog, pushResult } = await upsertBlogPost(
           {
             ...b,
-            cover_image_url: sanitizeExternalUrl(b.cover_image_url) || '/images/country-korea-asia.jpg',
+            cover_image_url: normalizeDriveImageUrl(sanitizeExternalUrl(b.cover_image_url), 'image'),
           },
           sendPush
         );
@@ -509,7 +520,10 @@ export async function POST(request: Request) {
 
       case 'upsert_story': {
         const s = payload as unknown as SuccessStory;
-        const saved = await upsertSuccessStory(s);
+        const saved = await upsertSuccessStory({
+          ...s,
+          photo_url: normalizeDriveImageUrl(sanitizeExternalUrl(s.photo_url || ''), 'image'),
+        });
         revalidatePublicSite();
         return NextResponse.json({ ok: true, data: saved });
       }

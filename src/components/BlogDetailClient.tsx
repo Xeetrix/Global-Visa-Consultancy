@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import Markdown from 'react-markdown';
 import { ArrowLeft, ArrowRight, Check, Clock, Copy } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import BrandMediaSurface from './BrandMediaSurface';
+import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
 import type { BlogPost } from '@/lib/types';
 
 export function BlogDetailClient({
@@ -82,15 +83,16 @@ export function BlogDetailClient({
           </h1>
         </header>
 
-        {post.cover_image_url && (
-          <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-            <Image
+        {normalizeDriveImageUrl(post.cover_image_url) && (
+          <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden border border-slate-200">
+            <BrandMediaSurface
               src={post.cover_image_url}
               alt={title}
-              fill
+              variant="blog-hero"
               priority
-              referrerPolicy="no-referrer"
-              className="object-cover"
+              eyebrow={post.category}
+              title={title}
+              className="h-full w-full"
             />
           </div>
         )}

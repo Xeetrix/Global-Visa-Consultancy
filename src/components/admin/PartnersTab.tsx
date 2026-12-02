@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import { sanitizeExternalUrl } from '@/lib/security';
+import type { ConfirmDialogOptions } from '../ConfirmDialog';
 import type {
   Lead,
   Partner,
@@ -33,7 +34,9 @@ interface PartnersTabProps {
   leads: Lead[];
   students: StudentFile[];
   permissions: PermissionKey[];
+  lang?: 'en' | 'bn';
   onAction: ActionHandler;
+  onRequestConfirm: (opts: ConfirmDialogOptions) => Promise<boolean>;
   onExportCsv: (dataset: 'partners') => void;
   onOpenPartnerLedger: () => void;
 }
@@ -68,7 +71,9 @@ export function PartnersTab({
   leads,
   students,
   permissions,
+  lang = 'en',
   onAction,
+  onRequestConfirm,
   onExportCsv,
   onOpenPartnerLedger,
 }: PartnersTabProps) {
@@ -132,6 +137,18 @@ export function PartnersTab({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const confirmed = await onRequestConfirm({
+      variant: 'confirm',
+      title: lang === 'bn' ? 'পার্টনার তথ্য সেভ করবেন?' : 'Save Partner Profile?',
+      description:
+        lang === 'bn'
+          ? 'পার্টনারের যোগাযোগ ও কমিশন শর্ত ডিরেক্টরিতে সংরক্ষণ করা হবে।'
+          : 'This partner profile and commission terms will be saved to your directory.',
+      itemLabel: `${form.organization_name || ''} (${form.partner_type || 'B2B Agent'})`,
+      confirmLabel: lang === 'bn' ? 'হ্যাঁ, সেভ করুন' : 'Confirm & Save',
+      cancelLabel: lang === 'bn' ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
     const ok = await onAction(
       'upsert_partner',
       form as Record<string, unknown>,
@@ -144,6 +161,18 @@ export function PartnersTab({
   };
 
   const handleDelete = async (p: Partner) => {
+    const confirmed = await onRequestConfirm({
+      variant: 'danger',
+      title: lang === 'bn' ? 'পার্টনার মুছে ফেলবেন?' : 'Delete Partner Profile?',
+      description:
+        lang === 'bn'
+          ? 'এই পার্টনারকে ডিরেক্টরি থেকে স্থায়ীভাবে মুছে ফেলা হবে।'
+          : 'This partner will be permanently removed from the directory.',
+      itemLabel: `${p.organization_name} (${p.partner_id})`,
+      confirmLabel: lang === 'bn' ? 'হ্যাঁ, মুছে ফেলুন' : 'Yes, Delete',
+      cancelLabel: lang === 'bn' ? 'বাতিল' : 'Cancel',
+    });
+    if (!confirmed) return;
     await onAction(
       'delete_partner',
       { partner_id: p.partner_id },
@@ -456,8 +485,84 @@ export function PartnersTab({
         </form>
       )}
 
-      {/* Directory Table */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+      {/* Mobile Responsive Card Directory */}
+      <div className="space-y-3 md:hidden">
+        {filtered.length === 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+            No partners recorded in this category yet.
+          </div>
+        ) : (
+          filtered.map((p) => {
+            const countsRow = linkedClientCount(p.partner_id);
+            const portalHref = sanitizeExternalUrl(p.portal_or_doc_url);
+            return (
+              <div
+                key={p.partner_id}
+                className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[#0B1F3A] text-sm truncate">
+                      {p.organization_name}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {p.partner_type} · {p.country_focus || 'Multi-Country'}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[11px] font-semibold shrink-0 ${
+                      p.status === 'Active' ? 'text-[#16A34A]' : 'text-slate-500'
+                    }`}
+                  >
+                    {p.status}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-600 space-y-0.5">
+                  <p>{p.contact_person} · {p.phone}</p>
+                  <p>{p.business_model}: {p.rate_or_commission || '—'}</p>
+                  <p className="font-mono text-slate-500">
+                    {countsRow.leads} leads · {countsRow.students} files
+                  </p>
+                </div>
+                <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                  {portalHref && (
+                    <a
+                      href={portalHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-slate-700"
+                    >
+                      Portal <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {(canEdit || canEditRates) && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-300 px-3 font-medium text-[#0B1F3A]"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(p)}
+                      aria-label={`Delete ${p.organization_name}`}
+                      className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-red-200 px-3 text-red-700"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Directory Table */}
+      <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">

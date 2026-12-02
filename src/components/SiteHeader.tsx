@@ -2,22 +2,24 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
 import type { SiteSettings } from '@/lib/types';
 
 export function SiteHeader({ settings }: { settings: SiteSettings }) {
   const { lang, setLang, t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const pathname = usePathname();
 
   const companyName =
     (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
     t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
   const tagline = lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
+  const logoSrc = normalizeDriveImageUrl(settings.logo_url);
 
   const navLinks = [
     { href: '/#countries', label: t('Countries', 'দেশসমূহ'), match: '/countries' },
@@ -30,29 +32,29 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
 
   return (
     <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90">
-      <div className="max-w-[1280px] mx-auto px-6 lg:px-10 h-20 flex items-center justify-between gap-6">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Brand Identity */}
-        <Link href="/" className="flex items-center gap-3 shrink-0 group">
-          {settings.logo_url ? (
-            <Image
-              src={settings.logo_url}
+        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 lg:flex-initial group">
+          {logoSrc && !logoFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoSrc}
               alt={companyName}
-              width={40}
-              height={40}
               referrerPolicy="no-referrer"
-              className="h-10 w-auto object-contain"
+              onError={() => setLogoFailed(true)}
+              className="h-9 sm:h-10 w-auto max-w-[110px] sm:max-w-[140px] object-contain shrink-0"
             />
           ) : (
-            <div className="h-9 w-9 rounded-md bg-[#0B1F3A] text-white flex items-center justify-center font-serif text-base font-semibold tracking-tight group-hover:bg-[#1D4ED8] transition-colors">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-md bg-[#0B1F3A] text-white flex items-center justify-center font-serif text-sm sm:text-base font-semibold tracking-tight group-hover:bg-[#1D4ED8] transition-colors">
               {companyName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <div className="flex flex-col">
-            <span className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#0B1F3A] leading-tight whitespace-nowrap">
+          <div className="flex flex-col min-w-0">
+            <span className="font-serif text-base sm:text-xl font-semibold tracking-tight text-[#0B1F3A] leading-tight truncate">
               {companyName}
             </span>
             {tagline && (
-              <span className="text-[11px] text-slate-500 hidden sm:block leading-tight mt-0.5 max-w-[260px] truncate">
+              <span className="text-[11px] text-slate-500 hidden sm:block leading-tight mt-0.5 max-w-[220px] xl:max-w-[300px] truncate">
                 {tagline}
               </span>
             )}
@@ -84,7 +86,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
         </nav>
 
         {/* Zone 3: Language Switcher + Primary CTA */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div
             role="group"
             aria-label="Language switch"
@@ -94,7 +96,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium rounded-sm transition-colors cursor-pointer ${
                 lang === 'en'
                   ? 'bg-[#0B1F3A] text-white'
                   : 'text-slate-600 hover:text-[#0B1F3A]'
@@ -106,7 +108,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
               type="button"
               onClick={() => setLang('bn')}
               aria-pressed={lang === 'bn'}
-              className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
+              className={`px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium rounded-sm transition-colors cursor-pointer ${
                 lang === 'bn'
                   ? 'bg-[#0B1F3A] text-white'
                   : 'text-slate-600 hover:text-[#0B1F3A]'
@@ -128,7 +130,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
             onClick={() => setMobileOpen((o) => !o)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="lg:hidden inline-flex items-center justify-center p-2 text-[#0B1F3A] border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center h-10 w-10 text-[#0B1F3A] border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer shrink-0"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>

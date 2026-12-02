@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileStack,
   FolderOpen,
+  Globe,
   Handshake,
   Kanban,
   LayoutDashboard,
@@ -20,6 +21,8 @@ import {
   X,
 } from 'lucide-react';
 import { canAccessTab, type AdminTabId } from '@/lib/permissions';
+import { useLanguage } from '../LanguageProvider';
+import ConfirmDialog, { type ConfirmDialogOptions } from '../ConfirmDialog';
 import { AdminAuthGate, type AdminUser } from './AdminAuthGate';
 import { CrmTab, DashboardTab, FinanceTab, StudentsTab } from './AdminModulesA';
 import {
@@ -73,20 +76,28 @@ interface AdminBundle {
   automationLogs: AutomationLog[];
 }
 
-const NAV_ITEMS: { id: AdminTabId; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'crm', label: 'CRM Pipeline', icon: Kanban },
-  { id: 'students', label: 'Students & Files', icon: FolderOpen },
-  { id: 'partners', label: 'Partners Hub', icon: Handshake },
-  { id: 'finance', label: 'Finance & Ledgers', icon: CreditCard },
-  { id: 'cms', label: 'Content (CMS)', icon: FileStack },
-  { id: 'marketing', label: 'Marketing & Push', icon: CalendarDays },
-  { id: 'team', label: 'Team & RBAC', icon: Users },
-  { id: 'settings', label: 'Settings & Audit', icon: SettingsIcon },
+const NAV_ITEMS: {
+  id: AdminTabId;
+  label: string;
+  labelBn: string;
+  shortEn: string;
+  shortBn: string;
+  icon: typeof LayoutDashboard;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', labelBn: 'ড্যাশবোর্ড', shortEn: 'Home', shortBn: 'হোম', icon: LayoutDashboard },
+  { id: 'crm', label: 'CRM Pipeline', labelBn: 'সিআরএম লিডস', shortEn: 'CRM', shortBn: 'লিডস', icon: Kanban },
+  { id: 'students', label: 'Students & Files', labelBn: 'ফাইল ও ডকুমেন্ট', shortEn: 'Files', shortBn: 'ফাইল', icon: FolderOpen },
+  { id: 'partners', label: 'Partners Hub', labelBn: 'পার্টনার হাব', shortEn: 'Partners', shortBn: 'পার্টনার', icon: Handshake },
+  { id: 'finance', label: 'Finance & Ledgers', labelBn: 'হিসাব ও পেমেন্ট', shortEn: 'Finance', shortBn: 'হিসাব', icon: CreditCard },
+  { id: 'cms', label: 'Content (CMS)', labelBn: 'ওয়েবসাইট CMS', shortEn: 'CMS', shortBn: 'CMS', icon: FileStack },
+  { id: 'marketing', label: 'Marketing & Push', labelBn: 'মার্কেটিং ও পুশ', shortEn: 'Push', shortBn: 'পুশ', icon: CalendarDays },
+  { id: 'team', label: 'Team & RBAC', labelBn: 'টিম ও অ্যাক্সেস', shortEn: 'Team', shortBn: 'টিম', icon: Users },
+  { id: 'settings', label: 'Settings & Audit', labelBn: 'সেটিংস ও অডিট', shortEn: 'Settings', shortBn: 'সেটিংস', icon: SettingsIcon },
 ];
 
 export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: string }) {
   const router = useRouter();
+  const { lang, toggleLang } = useLanguage();
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AdminUser | null>(null);
   const [bundle, setBundle] = useState<AdminBundle | null>(null);
@@ -98,6 +109,24 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [globalSearch, setGlobalSearch] = useState('');
+
+  // Global Confirmation Dialog
+  const [confirmState, setConfirmState] = useState<ConfirmDialogOptions | null>(null);
+  const confirmResolverRef = useRef<((val: boolean) => void) | null>(null);
+
+  const requestConfirm = useCallback((options: ConfirmDialogOptions): Promise<boolean> => {
+    return new Promise<boolean>((resolve) => {
+      confirmResolverRef.current = resolve;
+      setConfirmState(options);
+    });
+  }, []);
+
+  const resolveConfirm = useCallback((accepted: boolean) => {
+    const resolver = confirmResolverRef.current;
+    confirmResolverRef.current = null;
+    setConfirmState(null);
+    if (resolver) resolver(accepted);
+  }, []);
 
   // Modals & Slide-Over Drawers
   const [activeReceipt, setActiveReceipt] = useState<PaymentRecord | null>(null);
@@ -399,14 +428,14 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                     setActiveTab(item.id);
                     setSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  className={`w-full min-h-[42px] flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#1D4ED8] text-white'
                       : 'text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{lang === 'bn' ? item.labelBn : item.label}</span>
                 </button>
               );
             })}
@@ -444,22 +473,33 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         </div>
       </aside>
 
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-[#0B1F3A]/45 lg:hidden"
+          aria-hidden="true"
+        />
+      )}
+
       {/* Main Content Viewport */}
-      <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+      <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-16 lg:pb-0">
+        <header className="no-print sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open admin sidebar"
-              className="lg:hidden p-2 text-[#0B1F3A] hover:bg-slate-100 rounded-md cursor-pointer"
+              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center text-[#0B1F3A] hover:bg-slate-100 rounded-md cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-500 truncate">
-              <span className="hidden sm:inline">Operations</span>
+              <span className="hidden sm:inline">{lang === 'bn' ? 'অপারেশনস' : 'Operations'}</span>
               <span className="hidden sm:inline" aria-hidden="true">/</span>
-              <span className="font-semibold text-[#0B1F3A]">{activeNav.label}</span>
+              <span className="font-semibold text-[#0B1F3A] truncate">
+                {lang === 'bn' ? activeNav.labelBn : activeNav.label}
+              </span>
             </div>
           </div>
 
@@ -474,7 +514,11 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
               aria-label="Quick search clients, student files, or partners"
-              placeholder="Jump to Lead, Student, Passport, or Partner..."
+              placeholder={
+                lang === 'bn'
+                  ? 'লিড, স্টুডেন্ট, পাসপোর্ট বা পার্টনার খুঁজুন...'
+                  : 'Jump to Lead, Student, Passport, or Partner...'
+              }
               className="w-full h-9 pl-8 pr-3 text-xs bg-[#F8F9FA] border border-slate-200 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
             />
             {quickSearchResults.length > 0 && (
@@ -502,19 +546,28 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={toggleLang}
+              aria-label="Switch admin language between English and Bangla"
+              className="inline-flex min-h-[38px] items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-md whitespace-nowrap cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+              <span>{lang === 'bn' ? 'EN' : 'বাংলা'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => token && void fetchBundle(token)}
               disabled={loading}
               aria-label="Refresh live data"
               title="Refresh live data"
-              className="p-2 text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer disabled:opacity-50"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <a
               href="/track"
-              className="hidden sm:inline-flex items-center px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md"
+              className="hidden sm:inline-flex items-center px-3 py-2 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md whitespace-nowrap"
             >
-              Public Tracker
+              {lang === 'bn' ? 'পাবলিক ট্র্যাকার' : 'Public Tracker'}
             </a>
           </div>
         </header>
@@ -550,7 +603,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           </div>
         )}
 
-        <main className="p-6 lg:p-8 flex-1">
+        <main className="p-4 sm:p-6 lg:p-8 flex-1">
           {loading && !bundle ? (
             <div className="space-y-4">
               <div className="h-24 bg-white border border-slate-200 rounded-lg animate-pulse" />
@@ -568,6 +621,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   pushSubscribersCount={bundle.pushSubscribersCount}
                   automationLogs={bundle.automationLogs}
                   permissions={permissions}
+                  lang={lang}
                   onNavigate={(tab) => setActiveTab(tab as AdminTabId)}
                   onExportCsv={handleExportCsv}
                   onOpenLead360={(l) => setClient360Target({ mode: 'lead', id: l.lead_id })}
@@ -580,7 +634,9 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   employees={bundle.employees}
                   partners={bundle.partners}
                   permissions={permissions}
+                  lang={lang}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                   onOpenLead360={(l) => setClient360Target({ mode: 'lead', id: l.lead_id })}
                   onExportCsv={handleExportCsv}
                 />
@@ -590,8 +646,11 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   students={bundle.students}
                   countries={bundle.countries}
                   payments={bundle.payments}
+                  settings={bundle.settings}
                   permissions={permissions}
+                  lang={lang}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                   onOpenStudent360={(s) =>
                     setClient360Target({ mode: 'student', id: s.student_id })
                   }
@@ -603,7 +662,9 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   leads={bundle.leads}
                   students={bundle.students}
                   permissions={permissions}
+                  lang={lang}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                   onExportCsv={handleExportCsv}
                   onOpenPartnerLedger={() => {
                     setFinanceInitialSub('partner');
@@ -620,8 +681,10 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   partnerLedger={bundle.partnerLedger}
                   settings={bundle.settings}
                   permissions={permissions}
+                  lang={lang}
                   initialSubTab={financeInitialSub}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                   onOpenReceipt={(p) => setActiveReceipt(p)}
                   onOpenPartnerVoucher={(e) => setActivePartnerVoucher(e)}
                   onExportCsv={handleExportCsv}
@@ -629,22 +692,29 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               )}
               {activeTab === 'cms' && (
                 <CmsTab
+                  token={token}
                   countries={bundle.countries}
                   notices={bundle.notices}
                   blogs={bundle.blogs}
                   successStories={bundle.successStories}
                   companyName={bundle.settings.company_name}
                   permissions={permissions}
+                  lang={lang}
+                  saving={savingAction}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                 />
               )}
               {activeTab === 'marketing' && (
                 <MarketingTab
+                  token={token}
                   posts={bundle.marketing}
                   countries={bundle.countries}
                   meta={meta}
                   permissions={permissions}
+                  lang={lang}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                 />
               )}
               {activeTab === 'team' && (
@@ -653,22 +723,51 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   attendance={bundle.attendance}
                   currentUserEmail={user.email}
                   permissions={permissions}
+                  lang={lang}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                   onOpenPermissions={(emp) => setPermDrawerEmpId(emp.employee_id)}
                 />
               )}
               {activeTab === 'settings' && (
                 <SettingsTab
+                  token={token}
                   settings={bundle.settings}
                   auditLogs={bundle.auditLogs}
                   permissions={permissions}
+                  lang={lang}
                   saving={savingAction}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
                 />
               )}
             </>
           ) : null}
         </main>
+
+        {/* Compact Mobile Quick-Nav Bar (<=56px, well within mobile sticky budget) */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="no-print fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white/95 px-1 backdrop-blur-sm lg:hidden"
+        >
+          {visibleNav.slice(0, 5).map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+                  active ? 'text-[#1D4ED8]' : 'text-slate-500'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span className="truncate">{lang === 'bn' ? item.shortBn : item.shortEn}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Slide-Over 360° Unified Client Profile Drawer */}
@@ -719,6 +818,15 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
           onClose={() => setActivePartnerVoucher(null)}
         />
       )}
+
+      {/* Global Danger & Save Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        options={confirmState}
+        loading={savingAction}
+        onConfirm={() => resolveConfirm(true)}
+        onCancel={() => resolveConfirm(false)}
+      />
     </div>
   );
 }

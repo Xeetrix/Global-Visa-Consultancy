@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -17,12 +16,22 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import BrandMediaSurface from './BrandMediaSurface';
+import EligibilityScorer from './EligibilityScorer';
+import {
+  VISA_TYPE_PRESETS,
+  countrySupportsVisaCategory,
+  getAllCountryFaqs,
+  resolveCountryVisaPrograms,
+  summarizeCountryVisaTypes,
+} from '@/lib/visaPrograms';
 import type {
   BlogPost,
   CountryProgram,
   NoticeItem,
   SiteSettings,
   SuccessStory,
+  VisaCategoryKey,
 } from '@/lib/types';
 
 interface HomeClientProps {
@@ -42,8 +51,12 @@ export function HomeClient({
 }: HomeClientProps) {
   const { lang, t } = useLanguage();
   const [regionFilter, setRegionFilter] = useState<string>('All');
+  const [visaFilter, setVisaFilter] = useState<'all' | VisaCategoryKey>('all');
   const [countrySearch, setCountrySearch] = useState('');
 
+  const companyName =
+    (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
+    t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
   const taglineText =
     lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
   const heroTitle =
@@ -62,7 +75,7 @@ export function HomeClient({
   const hoursText =
     lang === 'bn' && settings.office_hours_bn ? settings.office_hours_bn : settings.office_hours;
 
-  // Dynamic stats — only render metrics that have a real value in Settings (zero hardcoded numbers)
+  // Dynamic stats — only render metrics that have a real value in Settings
   const stats = [
     {
       value: settings.stat_1_value,
@@ -82,7 +95,7 @@ export function HomeClient({
     },
   ].filter((s) => Boolean(s.value && s.value.trim()));
 
-  // Dynamically extract distinct regions from active Google Sheet countries
+  // Dynamically extract distinct regions
   const regions = useMemo(() => {
     const unique = Array.from(
       new Set(countries.map((c) => c.region.trim()).filter(Boolean))
@@ -90,20 +103,35 @@ export function HomeClient({
     return ['All', ...unique];
   }, [countries]);
 
+  // Distinct visa categories available across active countries
+  const activeVisaCategories = useMemo(() => {
+    const present = new Set<VisaCategoryKey>();
+    for (const c of countries) {
+      for (const vp of resolveCountryVisaPrograms(c)) {
+        present.add(vp.category);
+      }
+    }
+    return VISA_TYPE_PRESETS.filter((p) => present.has(p.category));
+  }, [countries]);
+
   const filteredCountries = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
     return countries.filter((c) => {
       if (regionFilter !== 'All' && c.region.trim() !== regionFilter) return false;
+      if (visaFilter !== 'all' && !countrySupportsVisaCategory(c, visaFilter)) return false;
       if (!q) return true;
+      const visas = resolveCountryVisaPrograms(c);
+      const visaLabels = visas.map((v) => `${v.label_en} ${v.label_bn}`).join(' ').toLowerCase();
       return (
         c.name_en.toLowerCase().includes(q) ||
         c.name_bn.toLowerCase().includes(q) ||
         c.visa_types.toLowerCase().includes(q) ||
+        visaLabels.includes(q) ||
         c.region.toLowerCase().includes(q) ||
         c.intake_months.toLowerCase().includes(q)
       );
     });
-  }, [countries, regionFilter, countrySearch]);
+  }, [countries, regionFilter, visaFilter, countrySearch]);
 
   const processSteps = [
     {
@@ -144,10 +172,10 @@ export function HomeClient({
 
   return (
     <div className="bg-[#F8F9FA]">
-      {/* Pinned Top Notice Strip (Dynamic from Google Sheet Notices) */}
+      {/* Pinned Top Notice Strip */}
       {pinnedNotice && (
         <div className="bg-[#0B1F3A] text-white border-b border-white/10">
-          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-2.5 flex items-center justify-between gap-4 text-xs">
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-2.5 flex items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-2.5 min-w-0">
               <Bell className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
               <span className="font-mono text-[11px] text-slate-300 shrink-0 hidden sm:inline">
@@ -172,8 +200,8 @@ export function HomeClient({
 
       {/* Hero Section — Editorial Asymmetric Split */}
       <section className="bg-white border-b border-slate-200">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-14 lg:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-12 lg:py-22">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -197,7 +225,7 @@ export function HomeClient({
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <Link
                   href="/apply"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors shadow-xs"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors shadow-xs"
                 >
                   {t('Start Free Eligibility Check', 'ফ্রি যোগ্যতা যাচাই শুরু করুন')}
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -205,7 +233,7 @@ export function HomeClient({
 
                 <Link
                   href="/track"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium text-[#0B1F3A] bg-white hover:bg-slate-50 border border-slate-300 rounded-md transition-colors"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-[#0B1F3A] bg-white hover:bg-slate-50 border border-slate-300 rounded-md transition-colors"
                 >
                   <FileSearch className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
                   {t('Track Existing File', 'ফাইল স্ট্যাটাস দেখুন')}
@@ -230,16 +258,24 @@ export function HomeClient({
               transition={{ duration: 0.4, delay: 0.08, ease: 'easeOut' }}
               className="lg:col-span-6"
             >
-              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
-                <Image
-                  src={settings.hero_image_url || '/images/hero-consultancy.jpg'}
-                  alt={settings.company_name || 'Visa Advisory Office'}
-                  fill
+              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+                <BrandMediaSurface
+                  src={settings.hero_image_url}
+                  alt={companyName}
+                  variant="hero"
                   priority
-                  referrerPolicy="no-referrer"
-                  className="object-cover"
+                  eyebrow={taglineText || t('Official Visa Desk', 'অফিশিয়াল ভিসা ডেস্ক')}
+                  title={companyName}
+                  subtitle={
+                    addressText ||
+                    t(
+                      'Study, Work, Tourist, Business & Family Visa Advisory',
+                      'স্টাডি, ওয়ার্ক, টুরিস্ট, বিজনেস ও ফ্যামিলি ভিসা সেবা'
+                    )
+                  }
+                  className="h-full w-full"
                 />
-                {(addressText || hoursText) && (
+                {settings.hero_image_url && (addressText || hoursText) && (
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/45 to-transparent p-6 text-white">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       {addressText && (
@@ -260,10 +296,10 @@ export function HomeClient({
         </div>
       </section>
 
-      {/* Dynamic Quantitative Proof Strip (100% driven by Google Sheet Settings) */}
+      {/* Dynamic Quantitative Proof Strip */}
       {stats.length > 0 && (
         <section className="bg-white border-b border-slate-200">
-          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-10">
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-10">
             <div
               className={`grid grid-cols-2 ${
                 stats.length === 1
@@ -293,19 +329,19 @@ export function HomeClient({
         </section>
       )}
 
-      {/* Interactive Destination Programs (Auto-hides cleanly if no programs added yet) */}
+      {/* Interactive Destination Programs with Visa Type + Region Filters */}
       {countries.length > 0 && (
         <section id="countries" className="py-16 lg:py-24">
-          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
               <div className="max-w-2xl">
                 <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
                   {t('Active Destination Programs', 'সক্রিয় গন্তব্য ও ভিসা প্রোগ্রাম')}
                 </p>
                 <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance">
                   {t(
-                    'Structured Study & Work Visa Pathways',
-                    'স্টাডি ও ওয়ার্ক ভিসার পূর্ণাঙ্গ গন্তব্যসমূহ'
+                    'Explore Countries by Visa Category',
+                    'দেশ ও ভিসা ক্যাটাগরি অনুযায়ী পূর্ণাঙ্গ গাইড'
                   )}
                 </h2>
               </div>
@@ -322,155 +358,238 @@ export function HomeClient({
                     onChange={(e) => setCountrySearch(e.target.value)}
                     aria-label={t('Filter destination programs', 'ভিসা গন্তব্য খুঁজুন')}
                     placeholder={t('Search country or visa...', 'দেশ বা ভিসার ধরন খুঁজুন...')}
-                    className="h-10 pl-9 pr-3 w-full sm:w-64 text-sm bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
+                    className="h-11 pl-9 pr-3 w-full sm:w-64 text-sm bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Dynamic Region Tabs */}
-            {regions.length > 2 && (
+            {/* Visa Category Filter Tabs + Region Filter */}
+            <div className="space-y-3 mb-8 border-b border-slate-200 pb-4">
+              {activeVisaCategories.length > 0 && (
+                <div
+                  role="tablist"
+                  aria-label={t('Filter destinations by visa type', 'ভিসার ধরন অনুযায়ী ফিল্টার')}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={visaFilter === 'all'}
+                    onClick={() => setVisaFilter('all')}
+                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                      visaFilter === 'all'
+                        ? 'bg-[#1D4ED8] text-white'
+                        : 'bg-white text-slate-700 border border-slate-200 hover:border-[#1D4ED8]'
+                    }`}
+                  >
+                    {t('All Visa Types', 'সব ধরনের ভিসা')}
+                  </button>
+                  {activeVisaCategories.map((preset) => {
+                    const active = visaFilter === preset.category;
+                    return (
+                      <button
+                        key={preset.category}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setVisaFilter(preset.category)}
+                        className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#1D4ED8] text-white'
+                            : 'bg-white text-slate-700 border border-slate-200 hover:border-[#1D4ED8]'
+                        }`}
+                      >
+                        {lang === 'bn' ? preset.label_bn : preset.label_en}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {regions.length > 2 && (
+                <div
+                  role="tablist"
+                  aria-label={t('Filter destinations by region', 'অঞ্চল অনুযায়ী গন্তব্য')}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {regions.map((region) => {
+                    const active = regionFilter === region;
+                    return (
+                      <button
+                        key={region}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setRegionFilter(region)}
+                        className={`min-h-[34px] px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#0B1F3A] text-white'
+                            : 'bg-transparent text-slate-600 border border-slate-200 hover:border-[#0B1F3A] hover:text-[#0B1F3A]'
+                        }`}
+                      >
+                        {region === 'All' ? t('All Regions', 'সব অঞ্চল') : region}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {filteredCountries.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
+                <p className="text-sm text-slate-600">
+                  {t(
+                    'No destination matched your filter. Reset filters to view all active programs.',
+                    'আপনার সার্চের সাথে কোনো গন্তব্য মেলেনি। সব প্রোগ্রাম দেখতে ফিল্টার রিসেট করুন।'
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegionFilter('All');
+                    setVisaFilter('all');
+                    setCountrySearch('');
+                  }}
+                  className="px-4 py-2 text-xs font-medium text-[#1D4ED8] border border-[#1D4ED8]/30 rounded-md hover:bg-blue-50 cursor-pointer"
+                >
+                  {t('Reset Filters', 'ফিল্টার রিসেট করুন')}
+                </button>
+              </div>
+            ) : (
               <div
-                role="tablist"
-                aria-label={t('Filter destinations by region', 'অঞ্চল অনুযায়ী গন্তব্য')}
-                className="flex flex-wrap items-center gap-2 mb-8 border-b border-slate-200 pb-3"
+                className={`grid grid-cols-1 md:grid-cols-2 ${
+                  filteredCountries.length === 2 || filteredCountries.length === 4
+                    ? 'lg:grid-cols-2'
+                    : 'lg:grid-cols-3'
+                } gap-6`}
               >
-                {regions.map((region) => {
-                  const active = regionFilter === region;
+                {filteredCountries.map((country) => {
+                  const visas = resolveCountryVisaPrograms(country);
+                  const visaSummary = summarizeCountryVisaTypes(visas, lang);
+                  const totalFaqs = getAllCountryFaqs(country).length;
+                  const matchingVisa =
+                    visaFilter !== 'all'
+                      ? visas.find((v) => v.category === visaFilter) || visas[0]
+                      : visas[0];
+                  const detailHref =
+                    visaFilter !== 'all' && matchingVisa
+                      ? `/countries/${country.slug}?visa=${encodeURIComponent(matchingVisa.visa_id)}`
+                      : `/countries/${country.slug}`;
+                  const applyHref = matchingVisa
+                    ? `/apply?country=${encodeURIComponent(country.name_en)}&visa=${encodeURIComponent(matchingVisa.label_en)}`
+                    : `/apply?country=${encodeURIComponent(country.name_en)}`;
+
                   return (
-                    <button
-                      key={region}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setRegionFilter(region)}
-                      className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#0B1F3A] text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:border-[#0B1F3A] hover:text-[#0B1F3A]'
-                      }`}
+                    <article
+                      key={country.slug}
+                      className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#0B1F3A]/40 hover:shadow-md transition-all duration-200"
                     >
-                      {region === 'All' ? t('All Destinations', 'সব দেশ') : region}
-                    </button>
+                      <div className="relative h-52 w-full overflow-hidden">
+                        <BrandMediaSurface
+                          src={country.cover_image_url}
+                          alt={country.name_en}
+                          variant="country-card"
+                          eyebrow={country.region}
+                          title={
+                            lang === 'bn' && country.name_bn ? country.name_bn : country.name_en
+                          }
+                          subtitle={visaSummary}
+                          className="h-full w-full"
+                        />
+                        {country.cover_image_url && (
+                          <>
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/80 via-[#0B1F3A]/15 to-transparent pointer-events-none" />
+                            <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2 text-white">
+                              <div>
+                                <p className="text-[11px] uppercase tracking-wider text-slate-200">
+                                  {country.region}
+                                </p>
+                                <h3 className="font-serif text-xl font-semibold leading-tight">
+                                  {lang === 'bn' && country.name_bn
+                                    ? country.name_bn
+                                    : country.name_en}
+                                </h3>
+                              </div>
+                              <span className="font-mono text-[11px] text-slate-200 shrink-0">
+                                {visas.length} {t('Visas', 'ভিসা')} · {totalFaqs} FAQs
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <p className="font-medium text-[#1D4ED8] line-clamp-1">
+                              {visaSummary}
+                            </p>
+                            {!country.cover_image_url && (
+                              <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                                {totalFaqs} FAQs
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                            {lang === 'bn' && country.short_summary_bn
+                              ? country.short_summary_bn
+                              : country.short_summary_en}
+                          </p>
+
+                          <dl className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
+                            <div>
+                              <dt className="text-slate-500 flex items-center gap-1">
+                                <Clock className="w-3 h-3" aria-hidden="true" />
+                                {t('Processing', 'প্রসেসিং')}
+                              </dt>
+                              <dd className="font-mono font-medium text-[#0B1F3A] mt-0.5 truncate">
+                                {matchingVisa?.processing_time || country.processing_time || '—'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500 flex items-center gap-1">
+                                <Calendar className="w-3 h-3" aria-hidden="true" />
+                                {t('Intakes', 'ইনটেক')}
+                              </dt>
+                              <dd className="font-medium text-[#0B1F3A] mt-0.5 truncate">
+                                {matchingVisa?.intake_or_validity || country.intake_months || '—'}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                          <Link
+                            href={detailHref}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors"
+                          >
+                            {t('Visas & Checklist', 'ভিসা ও চেকলিস্ট')}
+                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                          </Link>
+                          <Link
+                            href={applyHref}
+                            className="text-xs font-medium text-slate-600 hover:text-[#1D4ED8]"
+                          >
+                            {t('Apply →', 'আবেদন →')}
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
                   );
                 })}
               </div>
             )}
-
-            {filteredCountries.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-              <p className="text-sm text-slate-600">
-                {t(
-                  'No destination matched your filter. Reset filters to view all active programs.',
-                  'আপনার সার্চের সাথে কোনো গন্তব্য মেলেনি। সব প্রোগ্রাম দেখতে ফিল্টার রিসেট করুন।'
-                )}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setRegionFilter('All');
-                  setCountrySearch('');
-                }}
-                className="px-4 py-2 text-xs font-medium text-[#1D4ED8] border border-[#1D4ED8]/30 rounded-md hover:bg-blue-50 cursor-pointer"
-              >
-                {t('Reset Filters', 'ফিল্টার রিসেট করুন')}
-              </button>
-            </div>
-          ) : (
-            <div
-              className={`grid grid-cols-1 md:grid-cols-2 ${
-                filteredCountries.length === 2 || filteredCountries.length === 4
-                  ? 'lg:grid-cols-2'
-                  : 'lg:grid-cols-3'
-              } gap-6`}
-            >
-              {filteredCountries.map((country) => (
-                <article
-                  key={country.slug}
-                  className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#0B1F3A]/40 hover:shadow-md transition-all duration-200"
-                >
-                  <div className="relative h-52 w-full bg-slate-100 overflow-hidden">
-                    <Image
-                      src={country.cover_image_url || '/images/hero-consultancy.jpg'}
-                      alt={country.name_en}
-                      fill
-                      referrerPolicy="no-referrer"
-                      className="object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/70 via-transparent to-transparent" />
-                    <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2 text-white">
-                      <div>
-                        <p className="text-[11px] uppercase tracking-wider text-slate-200">
-                          {country.region}
-                        </p>
-                        <h3 className="font-serif text-xl font-semibold leading-tight">
-                          {lang === 'bn' && country.name_bn ? country.name_bn : country.name_en}
-                        </h3>
-                      </div>
-                      <span className="font-mono text-[11px] text-slate-200 shrink-0">
-                        {country.faqs.length} FAQs
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
-                    <div className="space-y-3">
-                      <p className="text-xs font-medium text-[#1D4ED8]">{country.visa_types}</p>
-                      <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
-                        {lang === 'bn' && country.short_summary_bn
-                          ? country.short_summary_bn
-                          : country.short_summary_en}
-                      </p>
-
-                      <dl className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
-                        <div>
-                          <dt className="text-slate-500 flex items-center gap-1">
-                            <Clock className="w-3 h-3" aria-hidden="true" />
-                            {t('Processing', 'প্রসেসিং')}
-                          </dt>
-                          <dd className="font-mono font-medium text-[#0B1F3A] mt-0.5">
-                            {country.processing_time || '—'}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-slate-500 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" aria-hidden="true" />
-                            {t('Intakes', 'ইনটেক')}
-                          </dt>
-                          <dd className="font-medium text-[#0B1F3A] mt-0.5 truncate">
-                            {country.intake_months || '—'}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-
-                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                      <Link
-                        href={`/countries/${country.slug}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors"
-                      >
-                        {t('Guide & Checklist', 'গাইড ও চেকলিস্ট')}
-                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                      </Link>
-                      <Link
-                        href={`/apply?country=${encodeURIComponent(country.name_en)}`}
-                        className="text-xs font-medium text-slate-600 hover:text-[#1D4ED8]"
-                      >
-                        {t('Apply →', 'আবেদন →')}
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
           </div>
         </section>
       )}
 
+      {/* Interactive 60-Second Visa Readiness Scorer */}
+      <EligibilityScorer countries={countries} />
+
       {/* Transparent 4-Step Advisory Workflow */}
       <section className="py-16 lg:py-20 bg-white border-y border-slate-200">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
               {t('How We Process Every File', 'আমাদের ৪ ধাপের স্বচ্ছ প্রক্রিয়া')}
@@ -497,10 +616,10 @@ export function HomeClient({
         </div>
       </section>
 
-      {/* Verified Visa Success Stories (Dynamic — hides gracefully if cleared) */}
+      {/* Verified Visa Success Stories */}
       {successStories.length > 0 && (
         <section className="py-16 lg:py-24 bg-[#F8F9FA] border-b border-slate-200">
-          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
               <div>
                 <p className="text-xs font-medium tracking-wider uppercase text-[#16A34A] mb-2">
@@ -540,14 +659,25 @@ export function HomeClient({
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100">
-                    <p className="text-sm font-semibold text-[#0B1F3A]">{story.applicant_name}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {lang === 'bn' && story.country_name_bn
-                        ? story.country_name_bn
-                        : story.country_name_en}
-                      {story.institution ? ` · ${story.institution}` : ''}
-                    </p>
+                  <div className="pt-4 border-t border-slate-100 flex items-center gap-3">
+                    <BrandMediaSurface
+                      src={story.photo_url}
+                      alt={story.applicant_name}
+                      title={story.applicant_name}
+                      variant="avatar"
+                      className="w-10 h-10 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#0B1F3A] truncate">
+                        {story.applicant_name}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">
+                        {lang === 'bn' && story.country_name_bn
+                          ? story.country_name_bn
+                          : story.country_name_en}
+                        {story.institution ? ` · ${story.institution}` : ''}
+                      </p>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -556,11 +686,10 @@ export function HomeClient({
         </section>
       )}
 
-      {/* Notices & Immigration Guides — Auto-hides empty columns or entire band */}
+      {/* Notices & Immigration Guides */}
       {(notices.length > 0 || blogs.length > 0) && (
         <section className="py-16 lg:py-24 bg-white">
-          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12">
-            {/* Official Notices */}
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12">
             {notices.length > 0 && (
               <div className={`${blogs.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'} space-y-5`}>
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -594,7 +723,6 @@ export function HomeClient({
               </div>
             )}
 
-            {/* Immigration Guides / Blog */}
             {blogs.length > 0 && (
               <div className={`${notices.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-5`}>
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -643,7 +771,7 @@ export function HomeClient({
 
       {/* Bottom Institutional CTA Band */}
       <section className="bg-[#0B1F3A] text-white">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-14 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-14 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <h2 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight">
               {t(
@@ -661,14 +789,14 @@ export function HomeClient({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/apply"
-              className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-[#0B1F3A] bg-white hover:bg-slate-100 rounded-md transition-colors"
+              className="inline-flex min-h-[46px] items-center gap-2 px-6 py-3 text-sm font-medium text-[#0B1F3A] bg-white hover:bg-slate-100 rounded-md transition-colors"
             >
               {t('Book Free Assessment', 'ফ্রি অ্যাসেসমেন্ট বুক করুন')}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/track"
-              className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-white border border-white/25 hover:bg-white/10 rounded-md transition-colors"
+              className="inline-flex min-h-[46px] items-center gap-2 px-5 py-3 text-sm font-medium text-white border border-white/25 hover:bg-white/10 rounded-md transition-colors"
             >
               {t('Track File', 'ফাইল ট্র্যাক')}
             </Link>

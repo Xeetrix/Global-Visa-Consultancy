@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,32 +10,88 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  FileDown,
+  GraduationCap,
+  HelpCircle,
   Printer,
   Search,
   Wallet,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
-import type { CountryProgram } from '@/lib/types';
+import BrandMediaSurface from './BrandMediaSurface';
+import { sanitizeExternalUrl } from '@/lib/security';
+import {
+  getAllCountryFaqs,
+  resolveCountryVisaPrograms,
+  summarizeCountryVisaTypes,
+} from '@/lib/visaPrograms';
+import type { CountryFaq, CountryProgram } from '@/lib/types';
 
 export function CountryDetailClient({
   country,
   otherCountries = [],
+  initialVisaParam = '',
 }: {
   country: CountryProgram;
   otherCountries?: CountryProgram[];
+  initialVisaParam?: string;
 }) {
   const { lang, t } = useLanguage();
-  const [openIndices, setOpenIndices] = useState<number[]>([0]);
+  const visaPrograms = useMemo(() => resolveCountryVisaPrograms(country), [country]);
+
+  const initialVisaId = useMemo(() => {
+    if (!initialVisaParam) return visaPrograms[0]?.visa_id || '';
+    const q = initialVisaParam.trim().toLowerCase();
+    const matched = visaPrograms.find(
+      (v) =>
+        v.visa_id.toLowerCase() === q ||
+        v.category.toLowerCase() === q ||
+        v.label_en.toLowerCase() === q
+    );
+    return matched?.visa_id || visaPrograms[0]?.visa_id || '';
+  }, [visaPrograms, initialVisaParam]);
+
+  const [activeVisaId, setActiveVisaId] = useState<string>(initialVisaId);
+  const [openFaqKeys, setOpenFaqKeys] = useState<string[]>(['visa-0', 'default-0']);
   const [faqQuery, setFaqQuery] = useState('');
+
+  const activeVisa =
+    visaPrograms.find((v) => v.visa_id === activeVisaId) || visaPrograms[0];
 
   const title = lang === 'bn' && country.name_bn ? country.name_bn : country.name_en;
   const summary =
     lang === 'bn' && country.short_summary_bn ? country.short_summary_bn : country.short_summary_en;
+  const visaSummaryLabel = summarizeCountryVisaTypes(visaPrograms, lang);
+  const totalFaqCount = getAllCountryFaqs(country).length;
 
-  const filteredFaqs = useMemo(() => {
+  const activeVisaLabel = activeVisa
+    ? lang === 'bn' && activeVisa.label_bn
+      ? activeVisa.label_bn
+      : activeVisa.label_en
+    : country.visa_types;
+
+  const activeVisaSummary = activeVisa
+    ? lang === 'bn' && activeVisa.summary_bn
+      ? activeVisa.summary_bn
+      : activeVisa.summary_en
+    : '';
+
+  const activeVisaEligibility = activeVisa
+    ? lang === 'bn' && activeVisa.eligibility_bn
+      ? activeVisa.eligibility_bn
+      : activeVisa.eligibility_en
+    : '';
+
+  const activeRequirements = activeVisa?.requirements?.length
+    ? activeVisa.requirements
+    : country.requirements;
+
+  const brochureHref = sanitizeExternalUrl(activeVisa?.brochure_pdf_url || '');
+
+  const filterList = (list: CountryFaq[], prefix: 'visa' | 'default') => {
     const q = faqQuery.trim().toLowerCase();
-    return country.faqs
-      .map((faq, idx) => ({ faq, idx }))
+    return list
+      .map((faq, idx) => ({ faq, key: `${prefix}-${idx}`, idx }))
       .filter(({ faq }) => {
         if (!q) return true;
         return (
@@ -45,30 +101,91 @@ export function CountryDetailClient({
           (faq.answer_bn || '').toLowerCase().includes(q)
         );
       });
-  }, [country.faqs, faqQuery]);
+  };
 
-  const toggleIdx = (idx: number) => {
-    setOpenIndices((prev) =>
-      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+  const visaFaqs = useMemo(
+    () => filterList(activeVisa?.faqs || [], 'visa'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeVisa, faqQuery]
+  );
+
+  const defaultFaqs = useMemo(
+    () => filterList(country.faqs || [], 'default'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [country.faqs, faqQuery]
+  );
+
+  const allVisibleKeys = [...visaFaqs.map((f) => f.key), ...defaultFaqs.map((f) => f.key)];
+  const allExpanded =
+    allVisibleKeys.length > 0 && allVisibleKeys.every((k) => openFaqKeys.includes(k));
+
+  const toggleFaqKey = (key: string) => {
+    setOpenFaqKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     );
   };
 
-  const allExpanded =
-    filteredFaqs.length > 0 && filteredFaqs.every(({ idx }) => openIndices.includes(idx));
-
   const toggleExpandAll = () => {
-    if (allExpanded) {
-      setOpenIndices([]);
-    } else {
-      setOpenIndices(filteredFaqs.map(({ idx }) => idx));
+    setOpenFaqKeys(allExpanded ? [] : allVisibleKeys);
+  };
+
+  const handleSelectVisaTab = (visaId: string) => {
+    setActiveVisaId(visaId);
+    setOpenFaqKeys(['visa-0', 'default-0']);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('visa', visaId);
+      window.history.replaceState({}, '', url.toString());
     }
   };
+
+  const applyHref = `/apply?country=${encodeURIComponent(country.name_en)}&visa=${encodeURIComponent(
+    activeVisa?.label_en || ''
+  )}`;
+
+  const renderFaqAccordion = (items: { faq: CountryFaq; key: string; idx: number }[]) => (
+    <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white overflow-hidden">
+      {items.map(({ faq, key, idx }) => {
+        const isOpen = openFaqKeys.includes(key);
+        const q = lang === 'bn' && faq.question_bn ? faq.question_bn : faq.question_en;
+        const a = lang === 'bn' && faq.answer_bn ? faq.answer_bn : faq.answer_en;
+        return (
+          <div key={key}>
+            <button
+              type="button"
+              onClick={() => toggleFaqKey(key)}
+              aria-expanded={isOpen}
+              className="w-full min-h-[52px] px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              <span className="text-sm sm:text-base font-medium text-[#0B1F3A] leading-snug">
+                <span className="font-mono text-xs text-slate-400 mr-2.5">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                {q}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 ${
+                  isOpen ? 'rotate-180 text-[#1D4ED8]' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+            {isOpen && (
+              <div className="px-5 sm:px-6 pb-5 pt-1 text-sm text-slate-600 leading-relaxed pl-11 sm:pl-14">
+                {a}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="bg-[#F8F9FA]">
       {/* Hero Banner */}
       <section className="bg-white border-b border-slate-200">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-12 lg:py-16">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-10 lg:py-16">
           <Link
             href="/#countries"
             className="no-print inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-[#0B1F3A] mb-6"
@@ -80,96 +197,198 @@ export function CountryDetailClient({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
               <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8]">
-                {country.region} · {country.visa_types}
+                {country.region} · {visaSummaryLabel}
               </p>
               <h1 className="text-3xl sm:text-5xl font-medium tracking-tight text-[#0B1F3A] text-balance leading-[1.12]">
-                {title} — {t('Study & Work Visa Guide', 'স্টাডি ও ওয়ার্ক ভিসা গাইড')}
+                {title} — {t('Complete Visa Guide', 'পূর্ণাঙ্গ ভিসা গাইড')}
               </h1>
-              <p className="text-base text-slate-600 leading-relaxed max-w-2xl">{summary}</p>
+              {summary && (
+                <p className="text-base text-slate-600 leading-relaxed max-w-2xl">{summary}</p>
+              )}
 
               <div className="no-print flex flex-wrap items-center gap-3 pt-2">
                 <Link
-                  href={`/apply?country=${encodeURIComponent(country.name_en)}`}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors"
+                  href={applyHref}
+                  className="inline-flex min-h-[46px] items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors"
                 >
-                  {t('Free Assessment for', 'ফ্রি অ্যাসেসমেন্ট:')} {title}
+                  {t('Apply for', 'আবেদন করুন:')} {activeVisaLabel}
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-2 px-4 py-3 text-sm font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
+                  className="inline-flex min-h-[46px] items-center gap-2 px-4 py-3 text-sm font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
                 >
                   <Printer className="w-4 h-4 text-slate-500" aria-hidden="true" />
-                  {t('Print Checklist', 'চেকলিস্ট প্রিন্ট')}
+                  {t('Print Selected Checklist', 'চেকলিস্ট প্রিন্ট')}
                 </button>
               </div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-xs">
-                <Image
-                  src={country.cover_image_url || '/images/hero-consultancy.jpg'}
+              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-slate-200 shadow-xs">
+                <BrandMediaSurface
+                  src={country.cover_image_url}
                   alt={country.name_en}
-                  fill
+                  variant="country-hero"
                   priority
-                  referrerPolicy="no-referrer"
-                  className="object-cover"
+                  eyebrow={country.region}
+                  title={title}
+                  subtitle={visaSummaryLabel}
+                  className="h-full w-full"
                 />
               </div>
             </div>
           </div>
 
-          {/* Key Fact Strip */}
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-10 pt-8 border-t border-slate-200">
-            <div className="flex items-start gap-3">
-              <Clock className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <dt className="text-xs text-slate-500">{t('Processing Time', 'প্রসেসিং সময়')}</dt>
-                <dd className="font-mono text-sm font-semibold text-[#0B1F3A] mt-0.5">
-                  {country.processing_time || '—'}
-                </dd>
+          {/* Interactive Visa Type Tabs */}
+          {visaPrograms.length > 0 && (
+            <div className="mt-10 pt-6 border-t border-slate-200">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                {t('Available Visa Categories in', 'উপলব্ধ ভিসা ক্যাটাগরি —')} {title} (
+                {visaPrograms.length})
+              </p>
+              <div
+                role="tablist"
+                aria-label={t('Select visa category', 'ভিসা ক্যাটাগরি সিলেক্ট করুন')}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {visaPrograms.map((vp) => {
+                  const isActive = vp.visa_id === activeVisa?.visa_id;
+                  const label = lang === 'bn' && vp.label_bn ? vp.label_bn : vp.label_en;
+                  return (
+                    <button
+                      key={vp.visa_id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectVisaTab(vp.visa_id)}
+                      className={`min-h-[42px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-[#0B1F3A] text-white border-[#0B1F3A] shadow-xs'
+                          : 'bg-white text-[#0B1F3A] border-slate-300 hover:border-[#1D4ED8] hover:text-[#1D4ED8]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <Wallet className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <dt className="text-xs text-slate-500">
-                  {t('Tuition / Financial Requirement', 'টিউশন / আর্থিক চাহিদা')}
-                </dt>
-                <dd className="text-sm font-semibold text-[#0B1F3A] mt-0.5">
-                  {country.tuition_or_fee_range || '—'}
-                </dd>
+          )}
+
+          {/* Selected Visa Key Fact Strip */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeVisa?.visa_id || 'default'}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="mt-6 rounded-xl border border-slate-200 bg-[#F8FAFC] p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
+                    {t('Selected Visa Track', 'সিলেক্টেড ভিসা প্রোগ্রাম')}
+                  </span>
+                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1F3A] mt-0.5">
+                    {activeVisaLabel}
+                  </h2>
+                </div>
+                {brochureHref && (
+                  <a
+                    href={brochureHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="no-print inline-flex min-h-[40px] items-center gap-2 px-4 py-2 text-xs font-semibold text-[#1D4ED8] bg-white border border-[#1D4ED8]/30 hover:bg-blue-50 rounded-md"
+                  >
+                    <FileDown className="w-4 h-4" aria-hidden="true" />
+                    {t('Download PDF Brochure', 'PDF চেকলিস্ট ডাউনলোড')}
+                  </a>
+                )}
               </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <Calendar className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <dt className="text-xs text-slate-500">{t('Major Intakes', 'প্রধান ইনটেক')}</dt>
-                <dd className="text-sm font-semibold text-[#0B1F3A] mt-0.5">
-                  {country.intake_months || '—'}
-                </dd>
-              </div>
-            </div>
-          </dl>
+
+              {activeVisaSummary && (
+                <p className="text-sm text-slate-600 leading-relaxed">{activeVisaSummary}</p>
+              )}
+
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-3 border-t border-slate-200/80">
+                <div className="flex items-start gap-3">
+                  <Clock className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-xs text-slate-500">
+                      {t('Processing Time', 'প্রসেসিং সময়')}
+                    </dt>
+                    <dd className="font-mono text-sm font-semibold text-[#0B1F3A] mt-0.5">
+                      {activeVisa?.processing_time || country.processing_time || '—'}
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Wallet className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-xs text-slate-500">
+                      {t('Estimated Fee / Financial Req.', 'সম্ভাব্য খরচ / টিউশন')}
+                    </dt>
+                    <dd className="text-sm font-semibold text-[#0B1F3A] mt-0.5">
+                      {activeVisa?.fee_or_tuition || country.tuition_or_fee_range || '—'}
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Calendar className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <dt className="text-xs text-slate-500">
+                      {t('Intakes / Validity', 'ইনটেক / মেয়াদ')}
+                    </dt>
+                    <dd className="text-sm font-semibold text-[#0B1F3A] mt-0.5">
+                      {activeVisa?.intake_or_validity || country.intake_months || '—'}
+                    </dd>
+                  </div>
+                </div>
+              </dl>
+
+              {activeVisaEligibility && (
+                <div className="pt-3 border-t border-slate-200/80 flex items-start gap-2.5 text-sm text-slate-700">
+                  <GraduationCap
+                    className="w-5 h-5 text-[#0B1F3A] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {t('Core Eligibility Criteria', 'মূল যোগ্যতার শর্তাবলি')}
+                    </p>
+                    <p className="mt-1 leading-relaxed">{activeVisaEligibility}</p>
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </section>
 
-      {/* Main Content: Requirements + Searchable FAQ */}
+      {/* Main Content: Selected Visa Requirements + Per-Visa & Default Country FAQs */}
       <section className="py-14 lg:py-20">
-        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
-          {/* Requirements Checklist */}
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
+          {/* Selected Visa Requirements Checklist */}
           <div className="lg:col-span-4 space-y-6">
             <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-medium text-[#0B1F3A]">
-                  {t('Document & Eligibility Checklist', 'ডকুমেন্ট ও যোগ্যতার চেকলিস্ট')}
-                </h2>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
+                    {activeVisaLabel}
+                  </p>
+                  <h2 className="text-lg font-medium text-[#0B1F3A] mt-0.5">
+                    {t('Document Checklist', 'ডকুমেন্ট চেকলিস্ট')}
+                  </h2>
+                </div>
                 <span className="font-mono text-xs text-slate-500">
-                  {country.requirements.length}
+                  {activeRequirements.length}
                 </span>
               </div>
-              {country.requirements.length === 0 ? (
+
+              {activeRequirements.length === 0 ? (
                 <p className="text-sm text-slate-500">
                   {t(
                     'Checklist items are tailored during your counselling session.',
@@ -178,7 +397,7 @@ export function CountryDetailClient({
                 </p>
               ) : (
                 <ul className="space-y-3">
-                  {country.requirements.map((req, idx) => (
+                  {activeRequirements.map((req, idx) => (
                     <li
                       key={idx}
                       className="flex items-start gap-2.5 text-sm text-slate-700 leading-relaxed"
@@ -192,10 +411,11 @@ export function CountryDetailClient({
                   ))}
                 </ul>
               )}
-              <div className="no-print pt-4 border-t border-slate-100">
+
+              <div className="no-print pt-4 border-t border-slate-100 space-y-2.5">
                 <Link
-                  href={`/apply?country=${encodeURIComponent(country.name_en)}`}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md transition-colors"
+                  href={applyHref}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md transition-colors"
                 >
                   {t('Evaluate My Profile', 'আমার প্রোফাইল যাচাই করুন')}
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -204,21 +424,21 @@ export function CountryDetailClient({
             </div>
           </div>
 
-          {/* Searchable Bilingual FAQ Accordion */}
-          <div className="lg:col-span-8 space-y-5">
+          {/* Searchable Bilingual FAQ Sections: Per-Visa FAQs + Default Country FAQs */}
+          <div className="lg:col-span-8 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-1">
-                  {t('Frequently Asked Questions', 'সাধারণ জিজ্ঞাসা ও উত্তর')} ({country.faqs.length})
+                  {t('Frequently Asked Questions', 'সাধারণ জিজ্ঞাসা ও উত্তর')} ({totalFaqCount})
                 </p>
                 <h2 className="text-2xl font-medium text-[#0B1F3A]">
-                  {title} — {t('Visa Requirements & Compliance', 'ভিসা ও নিয়মাবলি')}
+                  {title} — {t('Visa & Country FAQs', 'ভিসা ও দেশভিত্তিক প্রশ্নোত্তর')}
                 </h2>
               </div>
 
-              {country.faqs.length > 0 && (
-                <div className="no-print flex items-center gap-2">
-                  <div className="relative">
+              {totalFaqCount > 0 && (
+                <div className="no-print flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 sm:flex-initial">
                     <Search
                       className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
@@ -229,13 +449,13 @@ export function CountryDetailClient({
                       onChange={(e) => setFaqQuery(e.target.value)}
                       aria-label={t('Search FAQs', 'প্রশ্ন খুঁজুন')}
                       placeholder={t('Search questions...', 'প্রশ্ন খুঁজুন...')}
-                      className="h-9 pl-8 pr-3 w-48 sm:w-56 text-xs bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
+                      className="h-10 pl-8 pr-3 w-full sm:w-56 text-xs bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={toggleExpandAll}
-                    className="h-9 px-3 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] bg-white border border-slate-300 rounded-md whitespace-nowrap cursor-pointer"
+                    className="h-10 px-3 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] bg-white border border-slate-300 rounded-md whitespace-nowrap cursor-pointer"
                   >
                     {allExpanded
                       ? t('Collapse All', 'সব বন্ধ')
@@ -245,9 +465,32 @@ export function CountryDetailClient({
               )}
             </div>
 
-            {filteredFaqs.length === 0 ? (
+            {/* 1. Selected Visa Specific FAQs */}
+            {visaFaqs.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
+                  <HelpCircle className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                  {activeVisaLabel} — {t('Specific FAQs', 'নির্দিষ্ট প্রশ্নোত্তর')} ({visaFaqs.length})
+                </h3>
+                {renderFaqAccordion(visaFaqs)}
+              </div>
+            )}
+
+            {/* 2. Default Country-Wide FAQs */}
+            {defaultFaqs.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
+                  <HelpCircle className="w-4 h-4 text-slate-500" aria-hidden="true" />
+                  {title} — {t('General Country FAQs', 'সাধারণ দেশভিত্তিক প্রশ্নোত্তর')} (
+                  {defaultFaqs.length})
+                </h3>
+                {renderFaqAccordion(defaultFaqs)}
+              </div>
+            )}
+
+            {visaFaqs.length === 0 && defaultFaqs.length === 0 && (
               <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
-                {country.faqs.length === 0
+                {totalFaqCount === 0
                   ? t(
                       'Detailed FAQs for this destination are being prepared.',
                       'এই গন্তব্যের বিস্তারিত প্রশ্নোত্তর হালনাগাদ করা হচ্ছে।'
@@ -257,42 +500,6 @@ export function CountryDetailClient({
                       'আপনার সার্চের সাথে কোনো প্রশ্ন মেলেনি।'
                     )}
               </div>
-            ) : (
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white overflow-hidden">
-                {filteredFaqs.map(({ faq, idx }) => {
-                  const isOpen = openIndices.includes(idx);
-                  const q = lang === 'bn' && faq.question_bn ? faq.question_bn : faq.question_en;
-                  const a = lang === 'bn' && faq.answer_bn ? faq.answer_bn : faq.answer_en;
-                  return (
-                    <div key={idx}>
-                      <button
-                        type="button"
-                        onClick={() => toggleIdx(idx)}
-                        aria-expanded={isOpen}
-                        className="w-full px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors cursor-pointer"
-                      >
-                        <span className="text-sm sm:text-base font-medium text-[#0B1F3A] leading-snug">
-                          <span className="font-mono text-xs text-slate-400 mr-2.5">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          {q}
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-150 ${
-                            isOpen ? 'rotate-180 text-[#1D4ED8]' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                      {isOpen && (
-                        <div className="px-6 pb-5 pt-1 text-sm text-slate-600 leading-relaxed pl-12 sm:pl-14">
-                          {a}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
             )}
           </div>
         </div>
@@ -301,7 +508,7 @@ export function CountryDetailClient({
       {/* Related Active Destinations */}
       {otherCountries.length > 0 && (
         <section className="no-print py-12 bg-white border-t border-slate-200">
-          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 space-y-6">
+          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 space-y-6">
             <h2 className="text-xl font-medium text-[#0B1F3A]">
               {t('Explore Other Active Destinations', 'অন্যান্য সক্রিয় গন্তব্যসমূহ দেখুন')}
             </h2>
@@ -316,7 +523,9 @@ export function CountryDetailClient({
                   <h3 className="font-serif text-lg font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors">
                     {lang === 'bn' && other.name_bn ? other.name_bn : other.name_en}
                   </h3>
-                  <p className="text-xs text-slate-600 line-clamp-2">{other.visa_types}</p>
+                  <p className="text-xs text-slate-600 line-clamp-2">
+                    {summarizeCountryVisaTypes(resolveCountryVisaPrograms(other), lang)}
+                  </p>
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] pt-1">
                     {t('View Guide', 'গাইড দেখুন')}
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

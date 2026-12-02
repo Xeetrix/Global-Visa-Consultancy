@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * Visa Consultancy Master Backend — Google Apps Script (v2.2)
+ * Visa Consultancy Master Backend — Google Apps Script (v2.3)
  * ============================================================================
  * বিদ্যমান VisaConsultancy_MasterDB আপগ্রেড করার নিয়ম (কোনো ডেটা হারাবে না!):
  * ধাপ ১: আপনার Google Sheet -> Extensions -> Apps Script -> এই ফাইলটি পেস্ট করে Save করুন।
@@ -13,7 +13,7 @@
  *        (Execute as: Me | Who has access: Anyone — এতে আপনার আগের /exec URL একই থাকবে!)
  */
 
-var SCRIPT_VERSION = '2.2';
+var SCRIPT_VERSION = '2.3';
 
 var TAB_SCHEMAS = {
   Settings: ['key', 'value', 'value_bn', 'category', 'updated_at'],
@@ -34,6 +34,7 @@ var TAB_SCHEMAS = {
     'featured',
     'status',
     'updated_at',
+    'visa_programs_json',
   ],
   Leads: [
     'lead_id',
@@ -173,6 +174,7 @@ var TAB_SCHEMAS = {
     'quote_bn',
     'grant_month',
     'status',
+    'photo_url',
   ],
   Employees: [
     'employee_id',
@@ -325,6 +327,9 @@ function setupDriveFolders() {
 
   var mapping = {
     DRIVE_FOLDER_LOGOS: 'Logos & Branding',
+    DRIVE_FOLDER_COUNTRIES: 'Countries & Visas',
+    DRIVE_FOLDER_BLOGS: 'Blog Covers',
+    DRIVE_FOLDER_STORIES: 'Success Stories',
     DRIVE_FOLDER_STUDENTS: 'Students',
     DRIVE_FOLDER_MARKETING: 'Marketing',
     DRIVE_FOLDER_NOTICES: 'Notices & Circulars',
@@ -334,11 +339,20 @@ function setupDriveFolders() {
 
   props.setProperty('DRIVE_ROOT_FOLDER_ID', root.getId());
 
+  var publicKeys = [
+    'DRIVE_FOLDER_LOGOS',
+    'DRIVE_FOLDER_COUNTRIES',
+    'DRIVE_FOLDER_BLOGS',
+    'DRIVE_FOLDER_STORIES',
+    'DRIVE_FOLDER_NOTICES',
+    'DRIVE_FOLDER_MARKETING',
+  ];
+
   Object.keys(mapping).forEach(function (propKey) {
     var folderName = mapping[propKey];
     var iter = root.getFoldersByName(folderName);
     var folder = iter.hasNext() ? iter.next() : root.createFolder(folderName);
-    if (propKey === 'DRIVE_FOLDER_LOGOS' || propKey === 'DRIVE_FOLDER_NOTICES' || propKey === 'DRIVE_FOLDER_MARKETING') {
+    if (publicKeys.indexOf(propKey) !== -1) {
       folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     }
     props.setProperty(propKey, folder.getId());
@@ -912,30 +926,74 @@ function doPost(e) {
 
     if (action === 'upload_file') {
       var props = PropertiesService.getScriptProperties();
-      var folderKeyMap = {
-        logos: 'DRIVE_FOLDER_LOGOS',
-        students: 'DRIVE_FOLDER_STUDENTS',
-        marketing: 'DRIVE_FOLDER_MARKETING',
-        notices: 'DRIVE_FOLDER_NOTICES',
-        employees: 'DRIVE_FOLDER_EMPLOYEES',
-        partners: 'DRIVE_FOLDER_PARTNERS',
+      var bucketConfig = {
+        logos: { prop: 'DRIVE_FOLDER_LOGOS', label: 'Logos & Branding', isPublic: true },
+        countries: { prop: 'DRIVE_FOLDER_COUNTRIES', label: 'Countries & Visas', isPublic: true },
+        blogs: { prop: 'DRIVE_FOLDER_BLOGS', label: 'Blog Covers', isPublic: true },
+        stories: { prop: 'DRIVE_FOLDER_STORIES', label: 'Success Stories', isPublic: true },
+        marketing: { prop: 'DRIVE_FOLDER_MARKETING', label: 'Marketing', isPublic: true },
+        notices: { prop: 'DRIVE_FOLDER_NOTICES', label: 'Notices & Circulars', isPublic: true },
+        students: { prop: 'DRIVE_FOLDER_STUDENTS', label: 'Students', isPublic: false },
+        employees: { prop: 'DRIVE_FOLDER_EMPLOYEES', label: 'Employee Docs', isPublic: false },
+        partners: { prop: 'DRIVE_FOLDER_PARTNERS', label: 'Partners & B2B Agreements', isPublic: false },
       };
-      var folderId = props.getProperty(folderKeyMap[data.bucket] || 'DRIVE_FOLDER_STUDENTS');
-      if (!folderId) throw new Error('Target Drive folder ID not configured. Run setupDriveFolders() first.');
-      var parent = DriveApp.getFolderById(folderId);
+      var cfg = bucketConfig[data.bucket] || bucketConfig.students;
+      var folderId = props.getProperty(cfg.prop);
+      var parent;
+      if (folderId) {
+        try {
+          parent = DriveApp.getFolderById(folderId);
+        } catch (folderErr) {
+          folderId = '';
+        }
+      }
+      if (!parent) {
+        var rootId = props.getProperty('DRIVE_ROOT_FOLDER_ID');
+        var root;
+        if (rootId) {
+          try {
+            root = DriveApp.getFolderById(rootId);
+          } catch (rootErr) {
+            root = null;
+          }
+        }
+        if (!root) {
+          var existingRoots = DriveApp.getFoldersByName('VisaConsultancy_Drive');
+          root = existingRoots.hasNext()
+            ? existingRoots.next()
+            : DriveApp.createFolder('VisaConsultancy_Drive');
+          props.setProperty('DRIVE_ROOT_FOLDER_ID', root.getId());
+        }
+        var iter = root.getFoldersByName(cfg.label);
+        parent = iter.hasNext() ? iter.next() : root.createFolder(cfg.label);
+        if (cfg.isPublic) {
+          parent.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        }
+        props.setProperty(cfg.prop, parent.getId());
+      }
       if (data.subfolder) {
         var subIter = parent.getFoldersByName(data.subfolder);
         parent = subIter.hasNext() ? subIter.next() : parent.createFolder(data.subfolder);
       }
       var bytes = Utilities.base64Decode(data.base64Content);
-      var blob = Utilities.newBlob(bytes, data.mimeType || 'application/octet-stream', data.fileName);
+      var mimeType = data.mimeType || 'application/octet-stream';
+      var blob = Utilities.newBlob(bytes, mimeType, data.fileName);
       var file = parent.createFile(blob);
+      var shouldBePublic = cfg.isPublic || data.publicAccess === true;
+      if (shouldBePublic) {
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      }
+      var isImage = String(mimeType).indexOf('image/') === 0;
+      var fileId = file.getId();
+      var directImageUrl = isImage ? 'https://lh3.googleusercontent.com/d/' + fileId + '=w1600' : '';
       return jsonResponse_({
         ok: true,
         data: {
-          fileId: file.getId(),
+          fileId: fileId,
           fileName: file.getName(),
-          url: file.getUrl(),
+          url: isImage ? directImageUrl : file.getUrl(),
+          driveUrl: file.getUrl(),
+          directImageUrl: directImageUrl,
         },
       });
     }

@@ -12,7 +12,7 @@ export const EMPTY_SETTINGS: SiteSettings = {
   tagline: '',
   tagline_bn: '',
   logo_url: '',
-  hero_image_url: '/images/hero-consultancy.jpg',
+  hero_image_url: '',
   phone: '',
   phone_bn: '',
   whatsapp_number: '',

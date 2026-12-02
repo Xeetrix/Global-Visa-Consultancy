@@ -131,11 +131,36 @@ export interface SiteSettings {
   footer_disclaimer_bn: string;
 }
 
+export type VisaCategoryKey =
+  | 'student'
+  | 'work'
+  | 'tourist'
+  | 'business'
+  | 'family'
+  | 'custom';
+
 export interface CountryFaq {
   question_en: string;
   answer_en: string;
   question_bn: string;
   answer_bn: string;
+}
+
+export interface CountryVisaProgram {
+  visa_id: string;
+  category: VisaCategoryKey;
+  label_en: string;
+  label_bn: string;
+  processing_time: string;
+  fee_or_tuition: string;
+  intake_or_validity: string;
+  eligibility_en: string;
+  eligibility_bn: string;
+  summary_en: string;
+  summary_bn: string;
+  requirements: string[];
+  brochure_pdf_url: string;
+  faqs: CountryFaq[];
 }
 
 export interface CountryProgram {
@@ -151,6 +176,7 @@ export interface CountryProgram {
   short_summary_bn: string;
   requirements: string[];
   faqs: CountryFaq[];
+  visa_programs?: CountryVisaProgram[];
   cover_image_url: string;
   featured: boolean;
   status: 'Active' | 'Draft';
@@ -380,6 +406,7 @@ export interface SuccessStory {
   quote_en: string;
   quote_bn: string;
   grant_month: string;
+  photo_url?: string;
   status?: 'Published' | 'Draft';
 }
 
