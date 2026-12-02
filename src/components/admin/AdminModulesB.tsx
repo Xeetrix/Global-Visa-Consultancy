@@ -125,7 +125,7 @@ export function CmsTab({
   const [editingCountry, setEditingCountry] = useState<CountryProgram | null>(null);
 
   // Notice Editor State + Local Draft
-  const emptyNotice = (): Partial<NoticeItem> & { send_push: boolean } => ({
+  const emptyNotice = (): Partial<NoticeItem> & { send_push: boolean; auto_post_facebook: boolean } => ({
     title_en: '',
     title_bn: '',
     category: 'Embassy Update',
@@ -135,14 +135,15 @@ export function CmsTab({
     is_pinned: false,
     status: 'Published',
     send_push: true,
+    auto_post_facebook: false,
   });
-  const [noticeForm, setNoticeForm] = useState<Partial<NoticeItem> & { send_push: boolean }>(
-    emptyNotice
-  );
+  const [noticeForm, setNoticeForm] = useState<
+    Partial<NoticeItem> & { send_push: boolean; auto_post_facebook: boolean }
+  >(emptyNotice);
   const [noticeDraftAvailable, setNoticeDraftAvailable] = useState(false);
 
   // Blog Editor State + Local Draft
-  const emptyBlog = (): Partial<BlogPost> & { send_push: boolean } => ({
+  const emptyBlog = (): Partial<BlogPost> & { send_push: boolean; auto_post_facebook: boolean } => ({
     slug: '',
     title_en: '',
     title_bn: '',
@@ -156,8 +157,11 @@ export function CmsTab({
     author_name: companyName || 'Editorial Team',
     status: 'Published',
     send_push: true,
+    auto_post_facebook: false,
   });
-  const [blogForm, setBlogForm] = useState<Partial<BlogPost> & { send_push: boolean }>(emptyBlog);
+  const [blogForm, setBlogForm] = useState<
+    Partial<BlogPost> & { send_push: boolean; auto_post_facebook: boolean }
+  >(emptyBlog);
   const [blogDraftAvailable, setBlogDraftAvailable] = useState(false);
 
   // Success Story Editor State
@@ -216,7 +220,16 @@ export function CmsTab({
     try {
       const raw = window.localStorage.getItem(NOTICE_DRAFT_KEY);
       if (raw) {
-        setNoticeForm(JSON.parse(raw) as Partial<NoticeItem> & { send_push: boolean });
+        const parsed = JSON.parse(raw) as Partial<NoticeItem> & {
+          send_push?: boolean;
+          auto_post_facebook?: boolean;
+        };
+        setNoticeForm({
+          ...emptyNotice(),
+          ...parsed,
+          send_push: Boolean(parsed.send_push ?? true),
+          auto_post_facebook: Boolean(parsed.auto_post_facebook),
+        });
         setNoticeDraftAvailable(false);
       }
     } catch {
@@ -237,7 +250,16 @@ export function CmsTab({
     try {
       const raw = window.localStorage.getItem(BLOG_DRAFT_KEY);
       if (raw) {
-        setBlogForm(JSON.parse(raw) as Partial<BlogPost> & { send_push: boolean });
+        const parsed = JSON.parse(raw) as Partial<BlogPost> & {
+          send_push?: boolean;
+          auto_post_facebook?: boolean;
+        };
+        setBlogForm({
+          ...emptyBlog(),
+          ...parsed,
+          send_push: Boolean(parsed.send_push ?? true),
+          auto_post_facebook: Boolean(parsed.auto_post_facebook),
+        });
         setBlogDraftAvailable(false);
       }
     } catch {
@@ -254,7 +276,9 @@ export function CmsTab({
     setBlogDraftAvailable(false);
   };
 
-  const handleSaveCountryFromModal = async (country: CountryProgram): Promise<boolean> => {
+  const handleSaveCountryFromModal = async (
+    country: CountryProgram & { auto_post_facebook?: boolean }
+  ): Promise<boolean> => {
     const visas = resolveCountryVisaPrograms(country);
     const totalFaqs = getAllCountryFaqs(country).length;
     const ok = await onAction(
@@ -695,7 +719,7 @@ export function CmsTab({
                   />
                   {bn ? 'হোমপেজে পিন করুন' : 'Pin on Homepage'}
                 </label>
-                <label className="inline-flex items-center gap-1.5 text-[#9A6D14] font-medium">
+                <label className="inline-flex items-center gap-1.5 text-[#9A6D14] font-medium cursor-pointer">
                   <input
                     type="checkbox"
                     checked={noticeForm.send_push}
@@ -704,6 +728,17 @@ export function CmsTab({
                     }
                   />
                   {bn ? 'সাবস্ক্রাইবারদের পুশ নোটিফিকেশন পাঠান' : 'Auto-Send Push Notification'}
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[#0F1E36] font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={noticeForm.auto_post_facebook}
+                    onChange={(e) =>
+                      setNoticeForm((f) => ({ ...f, auto_post_facebook: e.target.checked }))
+                    }
+                    className="accent-[#0F1E36]"
+                  />
+                  {bn ? 'ফেসবুক পেজেও অটো-পোস্ট করুন' : 'Auto-Post to Facebook Page'}
                 </label>
               </div>
               <div className="flex items-center gap-2">
@@ -741,7 +776,7 @@ export function CmsTab({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setNoticeForm({ ...n, send_push: false })}
+                    onClick={() => setNoticeForm({ ...n, send_push: false, auto_post_facebook: false })}
                     aria-label={`Edit notice ${n.title_en}`}
                     className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                   >
@@ -877,14 +912,27 @@ export function CmsTab({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-1.5 text-[#9A6D14] font-medium">
-                <input
-                  type="checkbox"
-                  checked={blogForm.send_push}
-                  onChange={(e) => setBlogForm((f) => ({ ...f, send_push: e.target.checked }))}
-                />
-                {bn ? 'সাবস্ক্রাইবারদের পুশ নোটিফিকেশন পাঠান' : 'Auto-Send Push Notification'}
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-1.5 text-[#9A6D14] font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={blogForm.send_push}
+                    onChange={(e) => setBlogForm((f) => ({ ...f, send_push: e.target.checked }))}
+                  />
+                  {bn ? 'সাবস্ক্রাইবারদের পুশ নোটিফিকেশন পাঠান' : 'Auto-Send Push Notification'}
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[#0F1E36] font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={blogForm.auto_post_facebook}
+                    onChange={(e) =>
+                      setBlogForm((f) => ({ ...f, auto_post_facebook: e.target.checked }))
+                    }
+                    className="accent-[#0F1E36]"
+                  />
+                  {bn ? 'ফেসবুক পেজেও অটো-পোস্ট করুন' : 'Auto-Post to Facebook Page'}
+                </label>
+              </div>
               <div className="flex items-center gap-2">
                 {blogForm.slug && (
                   <button
@@ -917,7 +965,7 @@ export function CmsTab({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setBlogForm({ ...b, send_push: false })}
+                    onClick={() => setBlogForm({ ...b, send_push: false, auto_post_facebook: false })}
                     aria-label={`Edit blog ${b.title_en}`}
                     className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                   >

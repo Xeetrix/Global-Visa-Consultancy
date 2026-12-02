@@ -78,6 +78,11 @@ export const PERMISSION_KEYS = [
   'marketing.publish_meta',
   'marketing.trigger_webhook',
   'marketing.push_broadcast',
+  // 7B. Meta Social Hub (FB, IG, Inbox, Lead Ads, Ads)
+  'meta.hub_view',
+  'meta.engage',
+  'meta.leads_sync',
+  'meta.ads_view',
   // 8. Team, Attendance & Settings
   'attendance.self_checkin',
   'attendance.view_all',

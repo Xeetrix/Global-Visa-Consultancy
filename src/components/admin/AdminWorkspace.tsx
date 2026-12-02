@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Search,
   Settings as SettingsIcon,
+  Share2,
   Users,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ import {
   type AdminMetaInfo,
 } from './AdminModulesB';
 import { Client360Drawer } from './Client360Drawer';
+import { MetaSocialHubTab } from './MetaSocialHubTab';
 import { PartnersTab } from './PartnersTab';
 import { PartnerVoucherModal } from './PartnerVoucherModal';
 import { PermissionsDrawer } from './PermissionsDrawer';
@@ -92,6 +94,7 @@ const NAV_ITEMS: {
   { id: 'partners', label: 'Partners Hub', labelBn: 'পার্টনার হাব', shortEn: 'Partners', shortBn: 'পার্টনার', icon: Handshake },
   { id: 'finance', label: 'Finance & Ledgers', labelBn: 'হিসাব ও পেমেন্ট', shortEn: 'Finance', shortBn: 'হিসাব', icon: CreditCard },
   { id: 'cms', label: 'Content (CMS)', labelBn: 'ওয়েবসাইট CMS', shortEn: 'CMS', shortBn: 'CMS', icon: FileStack },
+  { id: 'meta', label: 'Meta Social Hub', labelBn: 'মেটা সোশ্যাল হাব', shortEn: 'Meta', shortBn: 'মেটা', icon: Share2 },
   { id: 'marketing', label: 'Marketing & Push', labelBn: 'মার্কেটিং ও পুশ', shortEn: 'Push', shortBn: 'পুশ', icon: CalendarDays },
   { id: 'team', label: 'Team & RBAC', labelBn: 'টিম ও অ্যাক্সেস', shortEn: 'Team', shortBn: 'টিম', icon: Users },
   { id: 'settings', label: 'Settings & Audit', labelBn: 'সেটিংস ও অডিট', shortEn: 'Settings', shortBn: 'সেটিংস', icon: SettingsIcon },
@@ -717,6 +720,22 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   lang={lang}
                   saving={savingAction}
                   onAction={handleAction}
+                  onRequestConfirm={requestConfirm}
+                />
+              )}
+              {activeTab === 'meta' && (
+                <MetaSocialHubTab
+                  token={token}
+                  permissions={permissions}
+                  settings={bundle.settings}
+                  countries={bundle.countries}
+                  blogs={bundle.blogs}
+                  notices={bundle.notices}
+                  lang={lang}
+                  onNotify={showToast}
+                  onRefreshBundle={async () => {
+                    await fetchBundle(token);
+                  }}
                   onRequestConfirm={requestConfirm}
                 />
               )}

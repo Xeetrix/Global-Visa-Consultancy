@@ -73,6 +73,12 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { key: 'marketing.trigger_webhook', group: '7. Marketing, Social & Push', label_en: 'Publish to LinkedIn, YouTube & TikTok', label_bn: 'LinkedIn, YouTube ও TikTok পাবলিশ' },
   { key: 'marketing.push_broadcast', group: '7. Marketing, Social & Push', label_en: 'Send Push Notification Broadcasts', label_bn: 'সকল ভিজিটরকে Push Notification পাঠানো' },
 
+  // 7B. Meta Social Hub
+  { key: 'meta.hub_view', group: '7. Marketing, Social & Push', label_en: 'View Meta Social Hub & Page Insights', label_bn: 'মেটা সোশ্যাল হাব ও পেজ ইনসাইটস দেখা' },
+  { key: 'meta.engage', group: '7. Marketing, Social & Push', label_en: 'Reply to FB/IG Comments & Inbox Messages', label_bn: 'ফেসবুক/ইনস্টাগ্রাম কমেন্ট ও ইনবক্স রিপ্লাই' },
+  { key: 'meta.leads_sync', group: '7. Marketing, Social & Push', label_en: 'Sync Facebook Lead Ads to CRM Pipeline', label_bn: 'ফেসবুক লিড অ্যাডস CRM-এ সিঙ্ক করা' },
+  { key: 'meta.ads_view', group: '7. Marketing, Social & Push', label_en: 'View & Manage Meta Ad Campaigns', label_bn: 'ফেসবুক অ্যাড ক্যাম্পেইন ও বাজেট দেখা' },
+
   // 8. Team, Attendance & Settings
   { key: 'attendance.self_checkin', group: '8. Team, Attendance & Settings', label_en: 'Check In / Out Own Attendance', label_bn: 'নিজের হাজিরা দেওয়া' },
   { key: 'attendance.view_all', group: '8. Team, Attendance & Settings', label_en: 'View All Staff Attendance & Alerts', label_bn: 'সবার হাজিরা ও অ্যালার্ট দেখা' },
@@ -168,6 +174,10 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'marketing.publish_meta',
     'marketing.trigger_webhook',
     'marketing.push_broadcast',
+    'meta.hub_view',
+    'meta.engage',
+    'meta.leads_sync',
+    'meta.ads_view',
     'attendance.self_checkin',
   ],
 };
@@ -222,6 +232,7 @@ export type AdminTabId =
   | 'partners'
   | 'finance'
   | 'cms'
+  | 'meta'
   | 'marketing'
   | 'team'
   | 'settings';
@@ -249,6 +260,14 @@ export function canAccessTab(permissions: readonly PermissionKey[], tab: AdminTa
         'cms.notices_manage',
         'cms.blogs_manage',
         'cms.stories_manage',
+      ]);
+    case 'meta':
+      return hasPermission(permissions, [
+        'meta.hub_view',
+        'meta.engage',
+        'meta.leads_sync',
+        'meta.ads_view',
+        'marketing.publish_meta',
       ]);
     case 'marketing':
       return hasPermission(permissions, [

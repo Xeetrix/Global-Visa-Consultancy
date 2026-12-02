@@ -29,7 +29,7 @@ interface CountryBuilderModalProps {
   lang: 'en' | 'bn';
   saving?: boolean;
   onRequestConfirm: (opts: ConfirmDialogOptions) => Promise<boolean>;
-  onSave: (country: CountryProgram) => Promise<boolean>;
+  onSave: (country: CountryProgram & { auto_post_facebook?: boolean }) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -97,6 +97,7 @@ export default function CountryBuilderModal({
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [pendingDraft, setPendingDraft] = useState<CountryProgram | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string>('');
+  const [autoPostFacebook, setAutoPostFacebook] = useState(false);
 
   // Check for saved auto-draft on mount
   useEffect(() => {
@@ -328,7 +329,7 @@ export default function CountryBuilderModal({
       requirements: visaPrograms[0]?.requirements || country.requirements,
     };
 
-    const ok = await onSave(payload);
+    const ok = await onSave({ ...payload, auto_post_facebook: autoPostFacebook });
     if (ok) {
       try {
         window.localStorage.removeItem(draftKey);
@@ -1083,13 +1084,26 @@ export default function CountryBuilderModal({
 
       {/* Sticky Footer Action Bar */}
       <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-white/95 px-5 py-3.5 backdrop-blur-sm">
-        <div className="text-xs text-[#475569]">
-          <span className="font-mono font-semibold text-[#0F1E36]">{visaPrograms.length}</span>{' '}
-          {lang === 'bn' ? 'টি ভিসা' : 'visas'} ·{' '}
-          <span className="font-mono font-semibold text-[#0F1E36]">
-            {totalVisaFaqs + country.faqs.length}
-          </span>{' '}
-          {lang === 'bn' ? 'টি মোট FAQ' : 'total FAQs'}
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
+          <span>
+            <span className="font-mono font-semibold text-[#0F1E36]">{visaPrograms.length}</span>{' '}
+            {lang === 'bn' ? 'টি ভিসা' : 'visas'} ·{' '}
+            <span className="font-mono font-semibold text-[#0F1E36]">
+              {totalVisaFaqs + country.faqs.length}
+            </span>{' '}
+            {lang === 'bn' ? 'টি মোট FAQ' : 'total FAQs'}
+          </span>
+          <label className="inline-flex items-center gap-1.5 font-medium text-[#9A6D14] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoPostFacebook}
+              onChange={(e) => setAutoPostFacebook(e.target.checked)}
+              className="accent-[#0F1E36]"
+            />
+            <span>
+              {lang === 'bn' ? 'ফেসবুক পেজেও অটো-পোস্ট করুন' : 'Auto-Post to Facebook Page'}
+            </span>
+          </label>
         </div>
         <div className="flex items-center gap-2.5">
           <button

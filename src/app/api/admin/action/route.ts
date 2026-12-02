@@ -40,6 +40,7 @@ import {
   upsertStudentRecord,
   upsertSuccessStory,
 } from '@/lib/dataStore';
+import { buildCmsAutoPostCaption, publishOrScheduleMetaPost } from '@/lib/metaHub';
 import { publishToSocialChannel } from '@/lib/metaPublisher';
 import {
   getRequiredPermissionsForAction,
@@ -454,7 +455,10 @@ export async function POST(request: Request) {
       }
 
       case 'upsert_country': {
-        const c = payload as unknown as CountryProgram;
+        const c = payload as unknown as CountryProgram & {
+          auto_post_facebook?: boolean;
+          facebook_caption?: string;
+        };
         const cleanVisaPrograms = Array.isArray(c.visa_programs)
           ? c.visa_programs.map((vp) => ({
               ...vp,
@@ -467,7 +471,52 @@ export async function POST(request: Request) {
           visa_programs: cleanVisaPrograms,
         });
         revalidatePublicSite([`/countries/${saved.slug}`, '/llms.txt']);
-        return NextResponse.json({ ok: true, data: saved });
+
+        let socialPostResult: { ok: boolean; message: string } | undefined;
+        if (c.auto_post_facebook && hasPermission(permissions, 'marketing.publish_meta')) {
+          try {
+            const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+            const caption =
+              (typeof c.facebook_caption === 'string' && c.facebook_caption.trim()) ||
+              buildCmsAutoPostCaption('country', {
+                title: saved.name_en,
+                titleBn: saved.name_bn,
+                summary: saved.short_summary_en,
+                visaTypes: saved.visa_types,
+                url: `${siteUrl}/countries/${saved.slug}`,
+              });
+            const pub = await publishOrScheduleMetaPost({
+              platforms: ['Facebook'],
+              facebookCaption: caption,
+              imageUrl: saved.cover_image_url,
+              linkUrl: `${siteUrl}/countries/${saved.slug}`,
+              mode: 'publish_now',
+            });
+            const fbRes = pub.results[0];
+            socialPostResult = {
+              ok: Boolean(fbRes?.ok),
+              message: fbRes?.message || 'Facebook auto-post attempted.',
+            };
+            await upsertMarketingPost({
+              post_id: '',
+              platform: 'Facebook',
+              scheduled_date: new Date().toISOString().slice(0, 10),
+              country_focus: saved.name_en,
+              title: `Auto-Post: ${saved.name_en}`,
+              caption_brief: caption,
+              asset_drive_url: saved.cover_image_url,
+              assigned_to: session.email,
+              status: fbRes?.ok ? 'Published' : 'Failed',
+              published_link: fbRes?.publishedLink || '',
+              external_post_id: fbRes?.externalPostId || '',
+              publish_log: fbRes?.message || '',
+            }).catch(() => {});
+          } catch (fbErr) {
+            console.warn('[api/admin/action] Country auto-post failed safely:', fbErr);
+            socialPostResult = { ok: false, message: 'Saved on website; Facebook auto-post skipped.' };
+          }
+        }
+        return NextResponse.json({ ok: true, data: saved, socialPostResult });
       }
 
       case 'delete_country': {
@@ -479,6 +528,7 @@ export async function POST(request: Request) {
 
       case 'upsert_notice': {
         const sendPush = payload.send_push !== false;
+        const autoPostFb = Boolean(payload.auto_post_facebook);
         const n = payload as unknown as NoticeItem;
         const { notice, pushResult } = await upsertNoticeItem(
           {
@@ -488,7 +538,48 @@ export async function POST(request: Request) {
           sendPush
         );
         revalidatePublicSite(['/notices', '/llms.txt']);
-        return NextResponse.json({ ok: true, data: notice, pushResult });
+
+        let socialPostResult: { ok: boolean; message: string } | undefined;
+        if (autoPostFb && hasPermission(permissions, 'marketing.publish_meta')) {
+          try {
+            const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+            const caption = buildCmsAutoPostCaption('notice', {
+              title: notice.title_en,
+              titleBn: notice.title_bn,
+              summary: notice.summary_en,
+              url: `${siteUrl}/notices`,
+            });
+            const pub = await publishOrScheduleMetaPost({
+              platforms: ['Facebook'],
+              facebookCaption: caption,
+              linkUrl: `${siteUrl}/notices`,
+              mode: 'publish_now',
+            });
+            const fbRes = pub.results[0];
+            socialPostResult = {
+              ok: Boolean(fbRes?.ok),
+              message: fbRes?.message || 'Facebook auto-post attempted.',
+            };
+            await upsertMarketingPost({
+              post_id: '',
+              platform: 'Facebook',
+              scheduled_date: new Date().toISOString().slice(0, 10),
+              country_focus: notice.category || 'Notice',
+              title: `Auto-Post Notice: ${notice.title_en}`,
+              caption_brief: caption,
+              asset_drive_url: '',
+              assigned_to: session.email,
+              status: fbRes?.ok ? 'Published' : 'Failed',
+              published_link: fbRes?.publishedLink || '',
+              external_post_id: fbRes?.externalPostId || '',
+              publish_log: fbRes?.message || '',
+            }).catch(() => {});
+          } catch (fbErr) {
+            console.warn('[api/admin/action] Notice auto-post failed safely:', fbErr);
+            socialPostResult = { ok: false, message: 'Notice saved; Facebook auto-post skipped.' };
+          }
+        }
+        return NextResponse.json({ ok: true, data: notice, pushResult, socialPostResult });
       }
 
       case 'delete_notice': {
@@ -499,6 +590,7 @@ export async function POST(request: Request) {
 
       case 'upsert_blog': {
         const sendPush = payload.send_push !== false;
+        const autoPostFb = Boolean(payload.auto_post_facebook);
         const b = payload as unknown as BlogPost;
         const { blog, pushResult } = await upsertBlogPost(
           {
@@ -508,7 +600,49 @@ export async function POST(request: Request) {
           sendPush
         );
         revalidatePublicSite(['/blog', `/blog/${blog.slug}`, '/llms.txt']);
-        return NextResponse.json({ ok: true, data: blog, pushResult });
+
+        let socialPostResult: { ok: boolean; message: string } | undefined;
+        if (autoPostFb && hasPermission(permissions, 'marketing.publish_meta')) {
+          try {
+            const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+            const caption = buildCmsAutoPostCaption('blog', {
+              title: blog.title_en,
+              titleBn: blog.title_bn,
+              summary: blog.excerpt_en,
+              url: `${siteUrl}/blog/${blog.slug}`,
+            });
+            const pub = await publishOrScheduleMetaPost({
+              platforms: ['Facebook'],
+              facebookCaption: caption,
+              imageUrl: blog.cover_image_url,
+              linkUrl: `${siteUrl}/blog/${blog.slug}`,
+              mode: 'publish_now',
+            });
+            const fbRes = pub.results[0];
+            socialPostResult = {
+              ok: Boolean(fbRes?.ok),
+              message: fbRes?.message || 'Facebook auto-post attempted.',
+            };
+            await upsertMarketingPost({
+              post_id: '',
+              platform: 'Facebook',
+              scheduled_date: new Date().toISOString().slice(0, 10),
+              country_focus: blog.country_slug || 'Blog',
+              title: `Auto-Post Guide: ${blog.title_en}`,
+              caption_brief: caption,
+              asset_drive_url: blog.cover_image_url,
+              assigned_to: session.email,
+              status: fbRes?.ok ? 'Published' : 'Failed',
+              published_link: fbRes?.publishedLink || '',
+              external_post_id: fbRes?.externalPostId || '',
+              publish_log: fbRes?.message || '',
+            }).catch(() => {});
+          } catch (fbErr) {
+            console.warn('[api/admin/action] Blog auto-post failed safely:', fbErr);
+            socialPostResult = { ok: false, message: 'Blog saved; Facebook auto-post skipped.' };
+          }
+        }
+        return NextResponse.json({ ok: true, data: blog, pushResult, socialPostResult });
       }
 
       case 'delete_blog': {

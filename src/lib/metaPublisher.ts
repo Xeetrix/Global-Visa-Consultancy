@@ -1,3 +1,4 @@
+import { publishOrScheduleMetaPost } from './metaHub';
 import { isSafeWebhookUrl, sanitizeExternalUrl } from './security';
 import type { MarketingPost } from './types';
 
@@ -8,8 +9,6 @@ export interface SocialPublishResult {
   publishedLink?: string;
   log: string;
 }
-
-const GRAPH_VERSION = 'v22.0';
 
 export function getSocialIntegrationStatus() {
   return {
@@ -25,126 +24,24 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
   const caption = [post.title, post.caption_brief].filter(Boolean).join('\n\n');
   const imageUrl = sanitizeExternalUrl(post.asset_drive_url);
 
-  // 1. Direct Facebook Page Publishing via Meta Graph API
-  if (post.platform === 'Facebook') {
-    const pageId = process.env.META_PAGE_ID?.trim();
-    const token = process.env.META_PAGE_ACCESS_TOKEN?.trim();
-    if (!pageId || !token) {
-      console.warn('[metaPublisher] Facebook publishing skipped: META_PAGE_ID or META_PAGE_ACCESS_TOKEN missing.');
-      return {
-        ok: false,
-        platform: 'Facebook',
-        log: 'Facebook publishing is not connected yet. Please contact your system administrator.',
-      };
-    }
-
-    const usePhotoEndpoint = imageUrl.startsWith('https://');
-    const endpoint = usePhotoEndpoint
-      ? `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(pageId)}/photos`
-      : `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(pageId)}/feed`;
-
-    const payload = usePhotoEndpoint
-      ? { url: imageUrl, caption, access_token: token }
-      : { message: caption, access_token: token };
-
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      cache: 'no-store',
+  // 1 & 2. Direct Facebook / Instagram Publishing via unified auto-resolving Meta Hub engine
+  if (post.platform === 'Facebook' || post.platform === 'Instagram') {
+    const { results } = await publishOrScheduleMetaPost({
+      platforms: [post.platform],
+      facebookCaption: caption,
+      instagramCaption: caption,
+      imageUrl,
+      mode: 'publish_now',
     });
-    const json = (await res.json()) as { id?: string; post_id?: string; error?: { message?: string } };
-    if (!res.ok || json.error) {
-      console.error('[metaPublisher] Facebook publish error:', json.error?.message || `HTTP ${res.status}`);
-      return {
-        ok: false,
-        platform: 'Facebook',
-        log: 'Unable to publish to Facebook right now. Please try again later.',
-      };
-    }
-    const postId = json.post_id || json.id || '';
+    const outcome = results[0];
     return {
-      ok: true,
-      platform: 'Facebook',
-      externalPostId: postId,
-      publishedLink: postId ? `https://www.facebook.com/${postId}` : '',
-      log: 'Published to Facebook Page.',
-    };
-  }
-
-  // 2. Direct Instagram Business Publishing
-  if (post.platform === 'Instagram') {
-    const igId = process.env.META_IG_BUSINESS_ACCOUNT_ID?.trim();
-    const token = process.env.META_PAGE_ACCESS_TOKEN?.trim();
-    if (!igId || !token) {
-      console.warn('[metaPublisher] Instagram publishing skipped: META_IG_BUSINESS_ACCOUNT_ID or META_PAGE_ACCESS_TOKEN missing.');
-      return {
-        ok: false,
-        platform: 'Instagram',
-        log: 'Instagram publishing is not connected yet. Please contact your system administrator.',
-      };
-    }
-    if (!imageUrl.startsWith('https://')) {
-      return {
-        ok: false,
-        platform: 'Instagram',
-        log: 'Instagram requires a valid public image URL before publishing.',
-      };
-    }
-
-    // Step 1: Create media container
-    const createRes = await fetch(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(igId)}/media`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          image_url: imageUrl,
-          caption,
-          access_token: token,
-        }),
-        cache: 'no-store',
-      }
-    );
-    const createJson = (await createRes.json()) as { id?: string; error?: { message?: string } };
-    if (!createRes.ok || !createJson.id || createJson.error) {
-      console.error('[metaPublisher] Instagram media error:', createJson.error?.message || `HTTP ${createRes.status}`);
-      return {
-        ok: false,
-        platform: 'Instagram',
-        log: 'Unable to publish to Instagram right now. Please verify the image URL and try again.',
-      };
-    }
-
-    // Step 2: Publish container
-    const publishRes = await fetch(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(igId)}/media_publish`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          creation_id: createJson.id,
-          access_token: token,
-        }),
-        cache: 'no-store',
-      }
-    );
-    const publishJson = (await publishRes.json()) as { id?: string; error?: { message?: string } };
-    if (!publishRes.ok || !publishJson.id || publishJson.error) {
-      console.error('[metaPublisher] Instagram publish error:', publishJson.error?.message || `HTTP ${publishRes.status}`);
-      return {
-        ok: false,
-        platform: 'Instagram',
-        log: 'Unable to complete Instagram publishing right now. Please try again later.',
-      };
-    }
-
-    return {
-      ok: true,
-      platform: 'Instagram',
-      externalPostId: publishJson.id,
-      publishedLink: 'https://www.instagram.com/',
-      log: 'Published to Instagram Business.',
+      ok: Boolean(outcome?.ok),
+      platform: post.platform,
+      externalPostId: outcome?.externalPostId,
+      publishedLink: outcome?.publishedLink,
+      log:
+        outcome?.message ||
+        `Unable to publish to ${post.platform} right now. Please try again later.`,
     };
   }
 
@@ -189,7 +86,9 @@ export async function publishToSocialChannel(post: MarketingPost): Promise<Socia
   });
 
   if (!res.ok) {
-    console.error(`[metaPublisher] Social connector returned HTTP ${res.status} for ${post.platform}.`);
+    console.error(
+      `[metaPublisher] Social connector returned HTTP ${res.status} for ${post.platform}.`
+    );
     return {
       ok: false,
       platform: post.platform,
