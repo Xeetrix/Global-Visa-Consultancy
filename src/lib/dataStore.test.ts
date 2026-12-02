@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildEmptyDb, mergeRemoteCollection, parseSettingsRows } from './dataStore';
+import {
+  assertPersistentBackendForWrite,
+  buildEmptyDb,
+  mergeRemoteCollection,
+  normalizeNotice,
+  parseSettingsRows,
+} from './dataStore';
 import { sanitizeUserFacingError } from './security';
 
 test('buildEmptyDb contains zero dummy/seed records and zero fake company/contact strings', () => {
@@ -96,4 +102,49 @@ test('sanitizeUserFacingError hides technical backend diagnostics and preserves 
     ),
     'Cash payments are not permitted. Only bKash or Bank Transfer is accepted.'
   );
+  assert.equal(
+    sanitizeUserFacingError(
+      new Error(
+        'Changes could not be saved because the live database connection is not active on this server.'
+      ),
+      fallback
+    ),
+    'Changes could not be saved because the live database connection is not active on this server.'
+  );
+});
+
+test('assertPersistentBackendForWrite blocks silent ephemeral writes on Vercel when env vars are missing', () => {
+  assert.throws(
+    () => assertPersistentBackendForWrite({ VERCEL: '1', NODE_ENV: 'production' }),
+    /live database connection is not active/i
+  );
+
+  assert.doesNotThrow(() =>
+    assertPersistentBackendForWrite({
+      VERCEL: '1',
+      NODE_ENV: 'production',
+      APPS_SCRIPT_URL: 'https://script.google.com/macros/s/test/exec',
+      APPS_SCRIPT_SECRET: 'secret-1234567890',
+    })
+  );
+
+  assert.doesNotThrow(() => assertPersistentBackendForWrite({ NODE_ENV: 'development' }));
+});
+
+test('normalizeNotice safely parses Google Sheets boolean strings for is_pinned', () => {
+  const unpinned = normalizeNotice({
+    notice_id: 'NTC-1',
+    title_en: 'Update',
+    is_pinned: 'false',
+    status: 'Published',
+  });
+  assert.equal(unpinned.is_pinned, false);
+
+  const pinned = normalizeNotice({
+    notice_id: 'NTC-2',
+    title_en: 'Urgent',
+    is_pinned: 'TRUE',
+    status: 'Published',
+  });
+  assert.equal(pinned.is_pinned, true);
 });

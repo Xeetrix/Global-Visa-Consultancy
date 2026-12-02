@@ -1635,11 +1635,13 @@ export function SettingsTab({
   settings,
   auditLogs,
   permissions,
+  saving = false,
   onAction,
 }: {
   settings: SiteSettings;
   auditLogs: AuditLogEntry[];
   permissions: PermissionKey[];
+  saving?: boolean;
   onAction: ActionHandler;
 }) {
   const [form, setForm] = useState<SiteSettings>(settings);
@@ -1697,9 +1699,10 @@ export function SettingsTab({
             </div>
             <button
               type="submit"
-              className="px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+              disabled={saving}
+              className="px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Save Settings
+              {saving ? 'Saving...' : 'Save Settings'}
             </button>
           </div>
 
@@ -1756,9 +1759,10 @@ export function SettingsTab({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="px-6 py-2.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+              disabled={saving}
+              className="px-6 py-2.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Save Settings
+              {saving ? 'Saving...' : 'Save Settings'}
             </button>
           </div>
         </form>

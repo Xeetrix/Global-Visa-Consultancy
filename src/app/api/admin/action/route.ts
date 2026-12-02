@@ -2,6 +2,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { after, NextResponse } from 'next/server';
 import { extractBearerSession, hashPin } from '@/lib/auth';
 import {
+  assertPersistentBackendForWrite,
   attachStudentDocument,
   clearDemoData,
   createLeadRecord,
@@ -20,6 +21,7 @@ import {
   dispatchAutomationEvent,
   getAdminBundle,
   getAllEmployeesForAuth,
+  isAppsScriptConnected,
   recordAttendanceLog,
   recordAuditLog,
   runMorningAttendanceCheck,
@@ -64,12 +66,17 @@ import type {
   SuccessStory,
 } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
+
 function revalidatePublicSite(extraPaths: string[] = []) {
   try {
     revalidateTag('cms-data');
     revalidateTag('public_bundle');
     revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/manifest.webmanifest');
+    revalidatePath('/sitemap.xml');
     for (const p of extraPaths) {
       revalidatePath(p);
     }
@@ -144,6 +151,10 @@ export async function POST(request: Request) {
         },
         { status: 403 }
       );
+    }
+
+    if (action !== 'test_sheets_connection' && action !== 'test_webhook') {
+      assertPersistentBackendForWrite();
     }
 
     switch (action) {
@@ -432,7 +443,10 @@ export async function POST(request: Request) {
           target: 'Settings',
           summary: `Updated live branding & contact settings (${saved.company_name}, ${saved.phone}).`,
         });
-        return NextResponse.json({ ok: true, data: saved });
+        return NextResponse.json(
+          { ok: true, persisted: isAppsScriptConnected(), data: saved },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
       }
 
       case 'upsert_country': {

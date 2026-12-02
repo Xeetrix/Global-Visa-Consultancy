@@ -11,6 +11,7 @@ import {
 import { isVapidConfigured } from '@/lib/push';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 export async function GET(request: Request) {
   const session = extractBearerSession(request);

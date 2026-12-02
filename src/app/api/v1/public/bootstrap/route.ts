@@ -3,6 +3,7 @@ import { getPublicBundle } from '@/lib/dataStore';
 import { getPublicVapidKey, isVapidConfigured } from '@/lib/push';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 /**
  * Mobile-App Ready Versioned Public Bootstrap Endpoint (Flutter / React Native / PWA)

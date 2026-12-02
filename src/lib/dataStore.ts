@@ -141,6 +141,31 @@ export function isAppsScriptConnected(): boolean {
   return Boolean(process.env.APPS_SCRIPT_URL?.trim() && process.env.APPS_SCRIPT_SECRET?.trim());
 }
 
+export function isStrictPersistenceEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.VERCEL === '1' ||
+    env.VERCEL_ENV === 'production' ||
+    env.VERCEL_ENV === 'preview' ||
+    env.REQUIRE_REMOTE_PERSISTENCE === 'true'
+  );
+}
+
+/**
+ * Prevents serverless deployments (e.g. Vercel) from silently falling back to ephemeral /tmp storage
+ * and returning a false "Saved successfully" toast when remote database env vars are missing.
+ */
+export function assertPersistentBackendForWrite(env: NodeJS.ProcessEnv = process.env): void {
+  const connected = Boolean(env.APPS_SCRIPT_URL?.trim() && env.APPS_SCRIPT_SECRET?.trim());
+  if (!connected && isStrictPersistenceEnvironment(env)) {
+    console.error(
+      '[DataStore] Write blocked on serverless deployment: APPS_SCRIPT_URL or APPS_SCRIPT_SECRET is missing in environment variables.'
+    );
+    throw new Error(
+      'Changes could not be saved because the live database connection is not active on this server.'
+    );
+  }
+}
+
 export interface SyncDiagnostics {
   status: 'connected' | 'unauthorized' | 'error' | 'local';
   message: string;
@@ -378,6 +403,7 @@ export async function testSheetsConnection(): Promise<SyncDiagnostics> {
  * NEVER silently swallows errors when APPS_SCRIPT_URL is connected.
  */
 async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T | null> {
+  assertPersistentBackendForWrite();
   if (!isAppsScriptConnected()) return null;
   const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
   const secret = process.env.APPS_SCRIPT_SECRET!.trim();
@@ -485,7 +511,7 @@ function normalizeCountry(c: Record<string, unknown>): CountryProgram {
   };
 }
 
-function normalizeNotice(raw: Record<string, unknown>): NoticeItem {
+export function normalizeNotice(raw: Record<string, unknown>): NoticeItem {
   const pinnedRaw = raw.is_pinned;
   const isPinned =
     typeof pinnedRaw === 'boolean'
@@ -1340,6 +1366,7 @@ export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<
       };
     });
 
+  assertPersistentBackendForWrite();
   if (rows.length > 0) {
     await callAppsScriptPost('save_settings', rows);
   }

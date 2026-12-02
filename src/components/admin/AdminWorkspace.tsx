@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   CalendarDays,
   CreditCard,
@@ -86,6 +86,7 @@ const NAV_ITEMS: { id: AdminTabId; label: string; icon: typeof LayoutDashboard }
 ];
 
 export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: string }) {
+  const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AdminUser | null>(null);
   const [bundle, setBundle] = useState<AdminBundle | null>(null);
@@ -273,7 +274,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         return false;
       }
       const json = (await res.json()) as { ok: boolean; error?: string; data?: unknown };
-      if (!json.ok) {
+      if (!res.ok || !json.ok) {
         showToast('err', json.error || 'Unable to save changes right now. Please try again.');
         return false;
       }
@@ -286,6 +287,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         if (entry.status === 'Settled') setActivePartnerVoucher(entry);
       }
       await fetchBundle(token);
+      router.refresh();
       return true;
     } catch {
       showToast('err', 'Unable to save changes right now. Please try again in a moment.');
@@ -419,13 +421,13 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Link
+            <a
               href="/"
               className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] bg-white/10 hover:bg-white/15 rounded-sm text-white"
             >
               Public Site
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
-            </Link>
+            </a>
             <button
               type="button"
               onClick={() => {
@@ -508,12 +510,12 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
-            <Link
+            <a
               href="/track"
               className="hidden sm:inline-flex items-center px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md"
             >
               Public Tracker
-            </Link>
+            </a>
           </div>
         </header>
 
@@ -660,6 +662,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   settings={bundle.settings}
                   auditLogs={bundle.auditLogs}
                   permissions={permissions}
+                  saving={savingAction}
                   onAction={handleAction}
                 />
               )}
