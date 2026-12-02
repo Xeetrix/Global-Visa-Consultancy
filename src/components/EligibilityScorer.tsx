@@ -75,25 +75,25 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
     result.tier === 'strong'
       ? { bar: 'bg-[#16A34A]', text: 'text-[#15803D]', soft: 'bg-[#F0FDF4] border-[#BBF7D0]' }
       : result.tier === 'moderate'
-      ? { bar: 'bg-[#1D4ED8]', text: 'text-[#1D4ED8]', soft: 'bg-[#EFF6FF] border-[#BFDBFE]' }
-      : { bar: 'bg-[#D97706]', text: 'text-[#B45309]', soft: 'bg-[#FFFBEB] border-[#FDE68A]' };
+      ? { bar: 'bg-[#D49B2A]', text: 'text-[#9A6D14]', soft: 'bg-[#F3E5C2]/30 border-[#F3E5C2]' }
+      : { bar: 'bg-[#0F1E36]', text: 'text-[#0F1E36]', soft: 'bg-[#F8FAFC] border-slate-200' };
 
   return (
     <section
       id="eligibility"
-      className="border-t border-[#E2E8F0] bg-[#F8FAFC] py-16 sm:py-20"
+      className="border-t border-slate-200 bg-[#F8FAFC] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1D4ED8]">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9A6D14]">
             {lang === 'bn' ? 'তাৎক্ষণিক যোগ্যতা যাচাই' : 'Interactive Pre-Assessment'}
           </p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-[#0B1F3A] sm:text-4xl">
+          <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-[#0F1E36] sm:text-4xl">
             {lang === 'bn'
               ? '৬০ সেকেন্ডে আপনার ভিসা প্রস্তুততা যাচাই করুন'
               : 'Check Your Visa Readiness in 60 Seconds'}
           </h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#475569] sm:text-base">
+          <p className="mt-2.5 text-sm leading-relaxed text-[#1E293B]/80 sm:text-base">
             {lang === 'bn'
               ? 'পছন্দের দেশ, ভিসার ধরন ও বর্তমান প্রস্তুতি নির্বাচন করুন—তাৎক্ষণিকভাবে আপনার স্কোর ও পরবর্তী করণীয় দেখুন।'
               : 'Select your target destination, visa track, and current preparation to get an instant readiness score and action checklist.'}
@@ -119,7 +119,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                       setSelectedCountrySlug(e.target.value);
                       setCalculated(true);
                     }}
-                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                   >
                     <option value="">
                       {lang === 'bn' ? 'যেকোনো উপযুক্ত দেশ' : 'Any Suitable Destination'}
@@ -147,7 +147,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                     setVisaCategory(e.target.value as VisaCategoryKey);
                     setCalculated(true);
                   }}
-                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                 >
                   {VISA_TYPE_PRESETS.map((v) => (
                     <option key={v.category} value={v.category}>
@@ -172,7 +172,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                       setExperienceYears(e.target.value as EligibilityInput['experienceYears']);
                       setCalculated(true);
                     }}
-                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                   >
                     <option value="3_plus">{lang === 'bn' ? '৩+ বছর' : '3+ Years'}</option>
                     <option value="1_2">{lang === 'bn' ? '১–২ বছর' : '1–2 Years'}</option>
@@ -194,7 +194,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                       setEducationLevel(e.target.value as EligibilityInput['educationLevel']);
                       setCalculated(true);
                     }}
-                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                   >
                     <option value="masters">{lang === 'bn' ? 'মাস্টার্স / সমমান' : "Master's Degree"}</option>
                     <option value="bachelors">{lang === 'bn' ? 'অনার্স / বিএসসি' : "Bachelor's Degree"}</option>
@@ -218,7 +218,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                     setLanguageStatus(e.target.value as EligibilityInput['languageStatus']);
                     setCalculated(true);
                   }}
-                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                 >
                   <option value="ielts_high">
                     {lang === 'bn' ? 'IELTS 6.5+ / TOPIK / JLPT' : 'IELTS 6.5+ / TOPIK / JLPT'}
@@ -249,7 +249,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                     setPassportStatus(e.target.value as EligibilityInput['passportStatus']);
                     setCalculated(true);
                   }}
-                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                 >
                   <option value="valid_12m">
                     {lang === 'bn' ? 'বৈধ পাসপোর্ট আছে (১২+ মাস মেয়াদ)' : 'Valid Passport (12+ Months)'}
@@ -277,7 +277,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                     setFinancialReady(e.target.value as EligibilityInput['financialReady']);
                     setCalculated(true);
                   }}
-                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                 >
                   <option value="ready">
                     {lang === 'bn' ? 'ব্যাংক স্টেটমেন্ট ও স্পন্সর প্রস্তুত' : 'Bank Solvency & Sponsor Ready'}
@@ -301,9 +301,9 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
               <button
                 type="button"
                 onClick={() => setCalculated(true)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#16345C]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F1E36] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#193052] cursor-pointer"
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4 text-[#D49B2A]" />
                 <span>{lang === 'bn' ? 'রিপোর্ট আপডেট করুন' : 'Evaluate Readiness'}</span>
               </button>
             </div>
@@ -315,25 +315,25 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
             initial={{ opacity: 0.85, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-7 lg:col-span-5"
+            className="flex flex-col justify-between rounded-2xl border border-[#F3E5C2] bg-white p-5 sm:p-7 lg:col-span-5"
           >
             <div>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     {lang === 'bn' ? 'প্রস্তুততা স্কোর' : 'Readiness Score'}
                   </p>
                   <h3 className={`mt-1 text-base font-semibold ${tierTone.text}`}>
                     {lang === 'bn' ? result.label_bn : result.label_en}
                   </h3>
                 </div>
-                <div className="text-right font-mono text-3xl font-bold tabular-nums text-[#0B1F3A]">
+                <div className="text-right font-mono text-3xl font-bold tabular-nums text-[#0F1E36]">
                   {result.score}
-                  <span className="text-sm font-normal text-[#94A3B8]">/100</span>
+                  <span className="text-sm font-normal text-slate-400">/100</span>
                 </div>
               </div>
 
-              <div className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${result.score}%` }}
@@ -344,12 +344,12 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
 
               {(lang === 'bn' ? result.strengths_bn : result.strengths_en).length > 0 ? (
                 <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#334155]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#0F1E36]">
                     {lang === 'bn' ? 'আপনার ইতিবাচক দিক' : 'Your Strengths'}
                   </p>
                   <ul className="mt-2 space-y-2">
                     {(lang === 'bn' ? result.strengths_bn : result.strengths_en).map((s, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-xs leading-relaxed text-[#334155]">
+                      <li key={idx} className="flex items-start gap-2 text-xs leading-relaxed text-[#1E293B]">
                         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
                         <span>{s}</span>
                       </li>
@@ -360,13 +360,13 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
 
               {(lang === 'bn' ? result.actions_bn : result.actions_en).length > 0 ? (
                 <div className={`mt-4 rounded-xl border p-3.5 ${tierTone.soft}`}>
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A]">
-                    <ClipboardCheck className="h-3.5 w-3.5" />
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0F1E36]">
+                    <ClipboardCheck className="h-3.5 w-3.5 text-[#9A6D14]" />
                     <span>{lang === 'bn' ? 'পরবর্তী করণীয়' : 'Recommended Next Steps'}</span>
                   </p>
                   <ul className="mt-2 space-y-1.5">
                     {(lang === 'bn' ? result.actions_bn : result.actions_en).map((a, idx) => (
-                      <li key={idx} className="text-xs leading-relaxed text-[#334155]">
+                      <li key={idx} className="text-xs leading-relaxed text-[#1E293B]">
                         • {a}
                       </li>
                     ))}
@@ -375,10 +375,10 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
               ) : null}
             </div>
 
-            <div className="mt-6 pt-4 border-t border-[#F1F5F9]">
+            <div className="mt-6 pt-4 border-t border-slate-100">
               <Link
                 href={applyHref}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E40AF]"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#D49B2A] px-5 py-3 text-sm font-semibold text-[#091324] transition-colors hover:bg-[#BC8720] shadow-xs"
               >
                 <Compass className="h-4 w-4" />
                 <span>

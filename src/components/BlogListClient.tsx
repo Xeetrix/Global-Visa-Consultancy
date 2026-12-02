@@ -36,10 +36,10 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
       <div className="max-w-[1200px] mx-auto px-6 lg:px-10 space-y-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
+            <p className="text-xs font-semibold tracking-wider uppercase text-[#9A6D14] mb-2">
               {t('Knowledge Hub & Visa Guides', 'ইমিগ্রেশন গাইড ও প্রবন্ধ')}
             </p>
-            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance mb-3">
+            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0F1E36] text-balance mb-3">
               {t('Study & Work Visa Guides', 'স্টাডি ও ওয়ার্ক ভিসা গাইডলাইন')}
             </h1>
             <p className="text-base text-slate-600 leading-relaxed">
@@ -62,7 +62,7 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={t('Search guides', 'গাইড খুঁজুন')}
                 placeholder={t('Search guides & checklists...', 'গাইড বা চেকলিস্ট খুঁজুন...')}
-                className="w-full h-10 pl-9 pr-3 text-sm bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
+                className="w-full h-10 pl-9 pr-3 text-sm bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
           )}
@@ -77,8 +77,8 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
                 onClick={() => setCategory(cat)}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                   category === cat
-                    ? 'bg-[#0B1F3A] text-white'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:text-[#0B1F3A]'
+                    ? 'bg-[#0F1E36] text-[#F3E5C2]'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:text-[#0F1E36] hover:border-[#D49B2A]/60'
                 }`}
               >
                 {cat === 'All' ? t('All Guides', 'সব গাইড') : cat}
@@ -89,8 +89,8 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
 
         {blogs.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
-            <BookOpen className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
-            <p className="text-base font-medium text-[#0B1F3A]">
+            <BookOpen className="w-8 h-8 text-[#D49B2A] mx-auto" aria-hidden="true" />
+            <p className="text-base font-medium text-[#0F1E36]">
               {t('No guides published yet.', 'এখনও কোনো গাইড প্রকাশিত হয়নি।')}
             </p>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
@@ -101,7 +101,7 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
             </p>
             <Link
               href="/apply"
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] rounded-md"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors"
             >
               {t('Book Free Assessment', 'ফ্রি অ্যাসেসমেন্ট বুক করুন')}
             </Link>
@@ -116,7 +116,7 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
               <Link
                 key={post.slug}
                 href={`/blog/${post.slug}`}
-                className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#0B1F3A]/40 hover:shadow-md transition-all"
+                className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#D49B2A]/60 hover:shadow-md transition-all"
               >
                 <div className="relative h-48 w-full overflow-hidden">
                   <BrandMediaSurface
@@ -131,17 +131,17 @@ export function BlogListClient({ blogs }: { blogs: BlogPost[] }) {
                 <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-medium text-[#1D4ED8]">{post.category}</span>
+                      <span className="font-semibold text-[#9A6D14]">{post.category}</span>
                       <span className="font-mono">{post.published_at}</span>
                     </div>
-                    <h2 className="text-lg font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors leading-snug">
+                    <h2 className="text-lg font-medium text-[#0F1E36] group-hover:text-[#9A6D14] transition-colors leading-snug">
                       {lang === 'bn' && post.title_bn ? post.title_bn : post.title_en}
                     </h2>
                     <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
                       {lang === 'bn' && post.excerpt_bn ? post.excerpt_bn : post.excerpt_en}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8]">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F1E36] group-hover:text-[#9A6D14]">
                     {t('Read Full Guide', 'বিস্তারিত পড়ুন')}
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </span>

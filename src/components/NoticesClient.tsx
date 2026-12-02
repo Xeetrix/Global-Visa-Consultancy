@@ -35,10 +35,10 @@ export function NoticesClient({ notices }: { notices: NoticeItem[] }) {
       <div className="max-w-[1040px] mx-auto px-6 lg:px-10 space-y-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
+            <p className="text-xs font-semibold tracking-wider uppercase text-[#9A6D14] mb-2">
               {t('Official Announcements & Circulars', 'অফিশিয়াল নোটিশ ও সার্কুলার')}
             </p>
-            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance mb-3">
+            <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0F1E36] text-balance mb-3">
               {t('Embassy Notices & Intake Deadlines', 'দূতাবাস আপডেট ও ইনটেক সময়সীমা')}
             </h1>
             <p className="text-base text-slate-600 leading-relaxed">
@@ -61,7 +61,7 @@ export function NoticesClient({ notices }: { notices: NoticeItem[] }) {
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={t('Search notices', 'নোটিশ খুঁজুন')}
                 placeholder={t('Search notices...', 'নোটিশ খুঁজুন...')}
-                className="w-full h-10 pl-9 pr-3 text-sm bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
+                className="w-full h-10 pl-9 pr-3 text-sm bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
           )}
@@ -76,8 +76,8 @@ export function NoticesClient({ notices }: { notices: NoticeItem[] }) {
                 onClick={() => setCategory(cat)}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                   category === cat
-                    ? 'bg-[#0B1F3A] text-white'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:text-[#0B1F3A]'
+                    ? 'bg-[#0F1E36] text-[#F3E5C2]'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:text-[#0F1E36] hover:border-[#D49B2A]/60'
                 }`}
               >
                 {cat === 'All' ? t('All Notices', 'সব নোটিশ') : cat}
@@ -89,8 +89,8 @@ export function NoticesClient({ notices }: { notices: NoticeItem[] }) {
         <div className="space-y-4">
           {notices.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-2.5">
-              <Bell className="w-7 h-7 text-slate-400 mx-auto" aria-hidden="true" />
-              <p className="text-base font-medium text-[#0B1F3A]">
+              <Bell className="w-7 h-7 text-[#D49B2A] mx-auto" aria-hidden="true" />
+              <p className="text-base font-medium text-[#0F1E36]">
                 {t('No notices published right now.', 'বর্তমানে কোনো নোটিশ প্রকাশিত নেই।')}
               </p>
               <p className="text-sm text-slate-500">
@@ -110,24 +110,24 @@ export function NoticesClient({ notices }: { notices: NoticeItem[] }) {
               return (
                 <article
                   key={notice.notice_id}
-                  className="bg-white border border-slate-200 rounded-xl p-6 space-y-3 hover:border-slate-300 transition-colors"
+                  className="bg-white border border-slate-200 rounded-xl p-6 space-y-3 hover:border-[#D49B2A]/60 transition-colors"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <div className="flex items-center gap-2.5">
                       {notice.is_pinned && (
-                        <span className="inline-flex items-center gap-1 text-[#1D4ED8] font-medium">
+                        <span className="inline-flex items-center gap-1 text-[#9A6D14] font-semibold">
                           <Pin className="w-3.5 h-3.5" aria-hidden="true" />
                           {t('Pinned', 'পিনকৃত')}
                         </span>
                       )}
-                      <span className="font-medium text-[#0B1F3A]">{notice.category}</span>
+                      <span className="font-medium text-[#0F1E36]">{notice.category}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono">{notice.notice_id}</span>
                     </div>
                     <span className="font-mono">{notice.publish_date}</span>
                   </div>
 
-                  <h2 className="text-xl font-medium text-[#0B1F3A] leading-snug">
+                  <h2 className="text-xl font-medium text-[#0F1E36] leading-snug">
                     {lang === 'bn' && notice.title_bn ? notice.title_bn : notice.title_en}
                   </h2>
 
@@ -141,7 +141,7 @@ export function NoticesClient({ notices }: { notices: NoticeItem[] }) {
                         href={safeAttachment}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1D4ED8] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A6D14] hover:underline"
                       >
                         {t('View Circular Attachment (PDF)', 'সার্কুলার সংযুক্তি দেখুন (PDF)')}
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

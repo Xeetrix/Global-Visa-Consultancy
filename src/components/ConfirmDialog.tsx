@@ -57,7 +57,7 @@ export default function ConfirmDialog({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={() => !loading && onCancel()}
-            className="fixed inset-0 bg-[#0B1F3A]/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#091324]/60 backdrop-blur-[2px]"
           />
 
           <motion.div
@@ -73,19 +73,19 @@ export default function ConfirmDialog({
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                     isDanger
                       ? 'bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]'
-                      : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                      : 'bg-[#F3E5C2]/45 text-[#0F1E36] border border-[#D49B2A]/40'
                   }`}
                 >
-                  {isDanger ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+                  {isDanger ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5 text-[#9A6D14]" />}
                 </div>
                 <div className="min-w-0">
                   <h3
                     id="confirm-dialog-title"
-                    className="font-serif text-lg font-semibold leading-snug text-[#0B1F3A]"
+                    className="font-serif text-lg font-semibold leading-snug text-[#0F1E36]"
                   >
                     {options.title}
                   </h3>
-                  <p id="confirm-dialog-desc" className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                  <p id="confirm-dialog-desc" className="mt-1.5 text-sm leading-relaxed text-[#1E293B]/80">
                     {options.description}
                   </p>
                 </div>
@@ -95,7 +95,7 @@ export default function ConfirmDialog({
                 onClick={onCancel}
                 disabled={loading}
                 aria-label="Close confirmation dialog"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0B1F3A] disabled:opacity-40"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-[#F8FAFC] hover:text-[#0F1E36] disabled:opacity-40 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -106,7 +106,7 @@ export default function ConfirmDialog({
                 className={`mt-4 rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
                   isDanger
                     ? 'border-[#FECACA] bg-[#FEF2F2]/60 text-[#991B1B]'
-                    : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0B1F3A]'
+                    : 'border-[#F3E5C2] bg-[#F3E5C2]/25 text-[#0F1E36]'
                 }`}
               >
                 {options.itemLabel}
@@ -118,7 +118,7 @@ export default function ConfirmDialog({
                 type="button"
                 onClick={onCancel}
                 disabled={loading}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-medium text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-[#1E293B] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
               >
                 {options.cancelLabel || 'Cancel'}
               </button>
@@ -126,10 +126,10 @@ export default function ConfirmDialog({
                 type="button"
                 onClick={onConfirm}
                 disabled={loading}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-60 ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer ${
                   isDanger
-                    ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
-                    : 'bg-[#1D4ED8] hover:bg-[#1E40AF]'
+                    ? 'bg-[#DC2626] text-white hover:bg-[#B91C1C]'
+                    : 'bg-[#D49B2A] text-[#091324] hover:bg-[#BC8720]'
                 }`}
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

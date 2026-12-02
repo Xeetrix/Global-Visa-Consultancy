@@ -32,10 +32,10 @@ export default async function ApplyPage({
     <div className="py-14 lg:py-20">
       <div className="max-w-[960px] mx-auto px-5 sm:px-6 lg:px-10">
         <div className="max-w-2xl mb-10">
-          <p className="text-xs font-medium tracking-wide uppercase text-[#1D4ED8] mb-3">
+          <p className="text-xs font-semibold tracking-wide uppercase text-[#9A6D14] mb-3">
             Free Visa Eligibility &amp; Admission Intake
           </p>
-          <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance mb-4">
+          <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#0F1E36] text-balance mb-4">
             Apply for a Free Eligibility Assessment
           </h1>
           <p className="text-base text-slate-600 leading-relaxed">

@@ -347,11 +347,11 @@ export default function CountryBuilderModal({
       {/* Top Builder Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B1F3A] text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F1E36] text-[#D49B2A] border border-[#D49B2A]/40">
             <Globe2 className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-serif text-base font-semibold text-[#0B1F3A] truncate">
+            <h3 className="font-serif text-base font-semibold text-[#0F1E36] truncate">
               {country.name_en || (lang === 'bn' ? 'নতুন দেশ যোগ করুন' : 'Add New Destination Country')}
             </h3>
             <p className="text-xs text-[#64748B]">
@@ -365,7 +365,7 @@ export default function CountryBuilderModal({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-medium text-[#475569] hover:text-[#0B1F3A]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-medium text-[#475569] hover:border-[#0F1E36] hover:text-[#0F1E36]"
         >
           <X className="h-4 w-4" />
           <span>{lang === 'bn' ? 'বন্ধ করুন' : 'Close'}</span>
@@ -374,8 +374,8 @@ export default function CountryBuilderModal({
 
       {/* Restore Auto-Saved Draft Banner */}
       {pendingDraft ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#BFDBFE] bg-[#EFF6FF] px-5 py-3 text-xs">
-          <p className="font-medium text-[#1E3A8A]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3E5C2] bg-[#F3E5C2]/30 px-5 py-3 text-xs">
+          <p className="font-medium text-[#0F1E36]">
             {lang === 'bn'
               ? `আগের অসংরক্ষিত ড্রাফট পাওয়া গেছে (${pendingDraft.name_en || 'Untitled'})। রিস্টোর করবেন?`
               : `Unsaved local draft found (${pendingDraft.name_en || 'Untitled'}). Restore it?`}
@@ -390,7 +390,7 @@ export default function CountryBuilderModal({
                 }
                 setPendingDraft(null);
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 font-semibold text-white"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#D49B2A] hover:bg-[#BC8720] px-3 py-1.5 font-semibold text-[#091324]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{lang === 'bn' ? 'ড্রাফট ফিরিয়ে আনুন' : 'Restore Draft'}</span>
@@ -416,7 +416,7 @@ export default function CountryBuilderModal({
       <div className="space-y-7 p-5 sm:p-6">
         {/* SECTION 1: BASIC COUNTRY INFO & COVER PHOTO */}
         <section className="space-y-4">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#9A6D14]">
             {lang === 'bn' ? '১. দেশের সাধারণ তথ্য ও কভার ফটো' : '1. Country Profile & Cover Photo'}
           </h4>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
@@ -437,7 +437,7 @@ export default function CountryBuilderModal({
                     }));
                   }}
                   placeholder="e.g., Germany, South Korea, UK"
-                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-sm text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -449,7 +449,7 @@ export default function CountryBuilderModal({
                   value={country.name_bn}
                   onChange={(e) => setCountry((prev) => ({ ...prev, name_bn: e.target.value }))}
                   placeholder="যেমন: জার্মানি, দক্ষিণ কোরিয়া"
-                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-sm text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -465,7 +465,7 @@ export default function CountryBuilderModal({
                     setCountry((prev) => ({ ...prev, slug: e.target.value }));
                   }}
                   placeholder="germany"
-                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 font-mono text-xs text-[#0B1F3A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 font-mono text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -477,7 +477,7 @@ export default function CountryBuilderModal({
                   value={country.region}
                   onChange={(e) => setCountry((prev) => ({ ...prev, region: e.target.value }))}
                   placeholder="Europe / Asia / North America / Oceania"
-                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-sm text-[#0B1F3A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-sm text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -492,7 +492,7 @@ export default function CountryBuilderModal({
                     setCountry((prev) => ({ ...prev, short_summary_en: e.target.value }))
                   }
                   placeholder="Key highlights of studying, working, or visiting this destination..."
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#0B1F3A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -507,7 +507,7 @@ export default function CountryBuilderModal({
                     setCountry((prev) => ({ ...prev, short_summary_bn: e.target.value }))
                   }
                   placeholder="এই দেশের ভিসা সুযোগ-সুবিধা সম্পর্কে সংক্ষিপ্ত বিবরণ..."
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#0B1F3A] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -530,14 +530,14 @@ export default function CountryBuilderModal({
               />
 
               <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0B1F3A] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0F1E36] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={country.featured}
                     onChange={(e) =>
                       setCountry((prev) => ({ ...prev, featured: e.target.checked }))
                     }
-                    className="h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+                    className="h-4 w-4 rounded border-slate-300 accent-[#D49B2A]"
                   />
                   <span>{lang === 'bn' ? 'হোমপেজে হাইলাইট করুন' : 'Featured on Home'}</span>
                 </label>
@@ -551,7 +551,7 @@ export default function CountryBuilderModal({
                       status: e.target.value === 'Draft' ? 'Draft' : 'Active',
                     }))
                   }
-                  className="h-9 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-medium text-[#0B1F3A]"
+                  className="h-9 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-medium text-[#0F1E36]"
                 >
                   <option value="Active">{lang === 'bn' ? 'লাইভ (Active)' : 'Active (Live)'}</option>
                   <option value="Draft">{lang === 'bn' ? 'ড্রাফট (Draft)' : 'Draft (Hidden)'}</option>
@@ -564,7 +564,7 @@ export default function CountryBuilderModal({
         {/* SECTION 2: AVAILABLE VISA TYPES SELECTOR */}
         <section className="space-y-4 border-t border-[#E2E8F0] pt-6">
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#9A6D14]">
               {lang === 'bn'
                 ? '২. এই দেশে কোন কোন ভিসা এভেইলেবল আছে মার্ক করুন'
                 : '2. Mark Available Visa Types for This Country'}
@@ -587,8 +587,8 @@ export default function CountryBuilderModal({
                   aria-pressed={selected}
                   className={`flex min-h-[54px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
                     selected
-                      ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#0B1F3A] shadow-xs'
-                      : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#94A3B8]'
+                      ? 'border-[#D49B2A] bg-[#F3E5C2]/30 text-[#0F1E36] shadow-xs'
+                      : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#D49B2A]/60'
                   }`}
                 >
                   <div className="min-w-0">
@@ -602,7 +602,7 @@ export default function CountryBuilderModal({
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                       selected
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                        ? 'border-[#D49B2A] bg-[#D49B2A] text-[#091324]'
                         : 'border-[#CBD5E1] bg-white'
                     }`}
                   >
@@ -622,18 +622,18 @@ export default function CountryBuilderModal({
               value={customVisaEn}
               onChange={(e) => setCustomVisaEn(e.target.value)}
               placeholder={lang === 'bn' ? 'ভিসার নাম (EN), যেমন: Job Seeker Visa' : 'Visa name (EN), e.g., Job Seeker Visa'}
-              className="min-h-[40px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+              className="min-h-[40px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
             />
             <input
               value={customVisaBn}
               onChange={(e) => setCustomVisaBn(e.target.value)}
               placeholder={lang === 'bn' ? 'বাংলা নাম (ঐচ্ছিক)' : 'Bangla name (optional)'}
-              className="min-h-[40px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+              className="min-h-[40px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleAddCustomVisa}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16345C] shrink-0"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#0F1E36] px-4 py-2 text-xs font-semibold text-[#F3E5C2] hover:bg-[#193052] shrink-0 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{lang === 'bn' ? 'যোগ করুন' : 'Add Visa'}</span>
@@ -645,7 +645,7 @@ export default function CountryBuilderModal({
         {activeVisa ? (
           <section className="space-y-4 border-t border-[#E2E8F0] pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#9A6D14]">
                 {lang === 'bn'
                   ? '৩. প্রতিটি ভিসার রিকোয়ারমেন্টস, খরচ, চেকলিস্ট ও আলাদা FAQ'
                   : '3. Configure Each Selected Visa Track'}
@@ -672,14 +672,14 @@ export default function CountryBuilderModal({
                       onClick={() => setActiveVisaId(vp.visa_id)}
                       className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                         isActive
-                          ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                          : 'border-[#CBD5E1] bg-white text-[#334155] hover:border-[#0B1F3A]'
+                          ? 'border-[#0F1E36] bg-[#0F1E36] text-[#F3E5C2]'
+                          : 'border-[#CBD5E1] bg-white text-[#1E293B] hover:border-[#0F1E36]'
                       }`}
                     >
                       <span>{lang === 'bn' ? vp.label_bn || vp.label_en : vp.label_en}</span>
                       <span
                         className={`font-mono text-[10px] ${
-                          isActive ? 'text-blue-200' : 'text-[#64748B]'
+                          isActive ? 'text-[#D49B2A]' : 'text-[#64748B]'
                         }`}
                       >
                         {vp.requirements.length}R · {vp.faqs.length}Q
@@ -710,7 +710,7 @@ export default function CountryBuilderModal({
                   <input
                     value={activeVisa.label_en}
                     onChange={(e) => patchActiveVisa({ label_en: e.target.value })}
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -720,7 +720,7 @@ export default function CountryBuilderModal({
                   <input
                     value={activeVisa.label_bn}
                     onChange={(e) => patchActiveVisa({ label_bn: e.target.value })}
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -731,7 +731,7 @@ export default function CountryBuilderModal({
                     value={activeVisa.processing_time}
                     onChange={(e) => patchActiveVisa({ processing_time: e.target.value })}
                     placeholder="e.g., 4–8 Weeks"
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -742,7 +742,7 @@ export default function CountryBuilderModal({
                     value={activeVisa.fee_or_tuition}
                     onChange={(e) => patchActiveVisa({ fee_or_tuition: e.target.value })}
                     placeholder="e.g., EUR 0–3,000 / year"
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -753,7 +753,7 @@ export default function CountryBuilderModal({
                     value={activeVisa.intake_or_validity}
                     onChange={(e) => patchActiveVisa({ intake_or_validity: e.target.value })}
                     placeholder="e.g., Sep & Feb / 2-Year Permit"
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -764,7 +764,7 @@ export default function CountryBuilderModal({
                     value={activeVisa.eligibility_en}
                     onChange={(e) => patchActiveVisa({ eligibility_en: e.target.value })}
                     placeholder="e.g., IELTS 6.0+, Min GPA 3.5"
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
@@ -775,7 +775,7 @@ export default function CountryBuilderModal({
                     value={activeVisa.eligibility_bn}
                     onChange={(e) => patchActiveVisa({ eligibility_bn: e.target.value })}
                     placeholder="যেমন: ন্যূনতম এইচএসসি/অনার্স ও IELTS ৬.০+"
-                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-1 lg:col-span-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -788,7 +788,7 @@ export default function CountryBuilderModal({
                       value={activeVisa.summary_en}
                       onChange={(e) => patchActiveVisa({ summary_en: e.target.value })}
                       placeholder="Specific overview, work rights, or filing notes for this visa..."
-                      className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-xs text-[#0B1F3A]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -800,7 +800,7 @@ export default function CountryBuilderModal({
                       value={activeVisa.summary_bn}
                       onChange={(e) => patchActiveVisa({ summary_bn: e.target.value })}
                       placeholder="এই ভিসার বিশেষ সুবিধা, কাজের অনুমতি বা গুরুত্বপূর্ণ নোট..."
-                      className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-xs text-[#0B1F3A]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -825,8 +825,8 @@ export default function CountryBuilderModal({
 
               {/* Per-Visa Requirements Checklist */}
               <div className="space-y-2.5 border-t border-[#E2E8F0] pt-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A]">
-                  <FileCheck2 className="h-4 w-4 text-[#1D4ED8]" />
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0F1E36]">
+                  <FileCheck2 className="h-4 w-4 text-[#D49B2A]" />
                   <span>
                     {lang === 'bn'
                       ? `${activeVisa.label_bn || activeVisa.label_en} — রিকোয়ারমেন্টস ও ডকুমেন্ট চেকলিস্ট (${activeVisa.requirements.length})`
@@ -846,7 +846,7 @@ export default function CountryBuilderModal({
                           next[idx] = e.target.value;
                           patchActiveVisa({ requirements: next });
                         }}
-                        className="min-h-[38px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                        className="min-h-[38px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -878,12 +878,12 @@ export default function CountryBuilderModal({
                         ? 'নতুন রিকোয়ারমেন্ট লিখুন (যেমন: Valid Passport with 12+ months)'
                         : 'Add requirement item (e.g., Valid Passport with 12+ months)...'
                     }
-                    className="min-h-[40px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs text-[#0B1F3A]"
+                    className="min-h-[40px] flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={addActiveVisaRequirement}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#0B1F3A] bg-white px-4 text-xs font-semibold text-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#0F1E36] bg-white px-4 text-xs font-semibold text-[#0F1E36] hover:bg-[#0F1E36] hover:text-[#F3E5C2] cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{lang === 'bn' ? 'চেকলিস্টে যোগ করুন' : 'Add Item'}</span>
@@ -894,8 +894,8 @@ export default function CountryBuilderModal({
               {/* Per-Visa Dedicated FAQs */}
               <div className="space-y-3 border-t border-[#E2E8F0] pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0B1F3A]">
-                    <HelpCircle className="h-4 w-4 text-[#1D4ED8]" />
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0F1E36]">
+                    <HelpCircle className="h-4 w-4 text-[#D49B2A]" />
                     <span>
                       {lang === 'bn'
                         ? `${activeVisa.label_bn || activeVisa.label_en} — আলাদা FAQ (${activeVisa.faqs.length})`
@@ -905,9 +905,9 @@ export default function CountryBuilderModal({
                   <button
                     type="button"
                     onClick={addActiveVisaFaq}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#1D4ED8]/40 bg-white px-3 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D49B2A]/60 bg-[#F3E5C2]/25 px-3 text-xs font-semibold text-[#0F1E36] hover:bg-[#F3E5C2]/50 cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5 text-[#9A6D14]" />
                     <span>{lang === 'bn' ? 'ভিসা FAQ যোগ করুন' : 'Add Visa FAQ'}</span>
                   </button>
                 </div>
@@ -926,7 +926,7 @@ export default function CountryBuilderModal({
                         className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2.5"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[11px] font-semibold text-[#1D4ED8]">
+                          <span className="font-mono text-[11px] font-semibold text-[#9A6D14]">
                             {activeVisa.label_en} · FAQ #{idx + 1}
                           </span>
                           <button
@@ -948,7 +948,7 @@ export default function CountryBuilderModal({
                               patchActiveVisa({ faqs: next });
                             }}
                             placeholder="Question (English)"
-                            className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0B1F3A]"
+                            className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                           />
                           <input
                             value={faq.question_bn}
@@ -959,7 +959,7 @@ export default function CountryBuilderModal({
                               patchActiveVisa({ faqs: next });
                             }}
                             placeholder="প্রশ্ন (বাংলা)"
-                            className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0B1F3A]"
+                            className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                           />
                           <textarea
                             rows={2}
@@ -971,7 +971,7 @@ export default function CountryBuilderModal({
                               patchActiveVisa({ faqs: next });
                             }}
                             placeholder="Answer (English)"
-                            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 text-xs text-[#0B1F3A]"
+                            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                           />
                           <textarea
                             rows={2}
@@ -983,7 +983,7 @@ export default function CountryBuilderModal({
                               patchActiveVisa({ faqs: next });
                             }}
                             placeholder="উত্তর (বাংলা)"
-                            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 text-xs text-[#0B1F3A]"
+                            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -999,7 +999,7 @@ export default function CountryBuilderModal({
         <section className="space-y-3 border-t border-[#E2E8F0] pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#0F1E36]">
                 {lang === 'bn'
                   ? `৪. দেশের ডিফল্ট / সাধারণ FAQ (${country.faqs.length})`
                   : `4. Default Country-Wide FAQs (${country.faqs.length})`}
@@ -1013,7 +1013,7 @@ export default function CountryBuilderModal({
             <button
               type="button"
               onClick={addDefaultFaq}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#0B1F3A] bg-white px-3.5 text-xs font-semibold text-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#0F1E36] bg-white px-3.5 text-xs font-semibold text-[#0F1E36] hover:bg-[#0F1E36] hover:text-[#F3E5C2] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{lang === 'bn' ? 'ডিফল্ট FAQ যোগ করুন' : 'Add Default FAQ'}</span>
@@ -1051,27 +1051,27 @@ export default function CountryBuilderModal({
                       value={faq.question_en}
                       onChange={(e) => updateDefaultFaq(idx, 'question_en', e.target.value)}
                       placeholder="Question (English)"
-                      className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                      className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                     <input
                       value={faq.question_bn}
                       onChange={(e) => updateDefaultFaq(idx, 'question_bn', e.target.value)}
                       placeholder="প্রশ্ন (বাংলা)"
-                      className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0B1F3A]"
+                      className="min-h-[38px] rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                     <textarea
                       rows={2}
                       value={faq.answer_en}
                       onChange={(e) => updateDefaultFaq(idx, 'answer_en', e.target.value)}
                       placeholder="Answer (English)"
-                      className="rounded-lg border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0B1F3A]"
+                      className="rounded-lg border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                     <textarea
                       rows={2}
                       value={faq.answer_bn}
                       onChange={(e) => updateDefaultFaq(idx, 'answer_bn', e.target.value)}
                       placeholder="উত্তর (বাংলা)"
-                      className="rounded-lg border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0B1F3A]"
+                      className="rounded-lg border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1084,9 +1084,9 @@ export default function CountryBuilderModal({
       {/* Sticky Footer Action Bar */}
       <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-white/95 px-5 py-3.5 backdrop-blur-sm">
         <div className="text-xs text-[#475569]">
-          <span className="font-mono font-semibold text-[#0B1F3A]">{visaPrograms.length}</span>{' '}
+          <span className="font-mono font-semibold text-[#0F1E36]">{visaPrograms.length}</span>{' '}
           {lang === 'bn' ? 'টি ভিসা' : 'visas'} ·{' '}
-          <span className="font-mono font-semibold text-[#0B1F3A]">
+          <span className="font-mono font-semibold text-[#0F1E36]">
             {totalVisaFaqs + country.faqs.length}
           </span>{' '}
           {lang === 'bn' ? 'টি মোট FAQ' : 'total FAQs'}
@@ -1095,14 +1095,14 @@ export default function CountryBuilderModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC]"
+            className="min-h-[42px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#1E293B] hover:bg-[#F8FAFC] cursor-pointer"
           >
             {lang === 'bn' ? 'বাতিল' : 'Cancel'}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-60"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#D49B2A] px-5 text-xs font-semibold text-[#091324] transition-colors hover:bg-[#BC8720] disabled:opacity-60 cursor-pointer"
           >
             <Save className="h-4 w-4" />
             <span>

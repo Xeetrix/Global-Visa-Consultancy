@@ -141,7 +141,7 @@ export function DashboardTab({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <div>
-          <h2 className="text-base font-semibold text-[#0B1F3A]">
+          <h2 className="text-base font-semibold text-[#0F1E36]">
             {bn ? 'অপারেশনস ওভারভিউ' : 'Operations Overview'}
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
@@ -155,7 +155,7 @@ export function DashboardTab({
             <button
               type="button"
               onClick={() => onExportCsv('leads')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white rounded-md text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white rounded-md text-[#1E293B] hover:border-[#0F1E36] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               {bn ? 'লিডস CSV' : 'Export Leads CSV'}
@@ -163,7 +163,7 @@ export function DashboardTab({
             <button
               type="button"
               onClick={() => onExportCsv('payments')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white rounded-md text-slate-700 hover:border-[#0B1F3A] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white rounded-md text-[#1E293B] hover:border-[#0F1E36] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               {bn ? 'পেমেন্ট CSV' : 'Export Payments CSV'}
@@ -177,15 +177,15 @@ export function DashboardTab({
         <div className="bg-white border border-slate-200 rounded-lg p-5">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{bn ? 'মোট সিআরএম লিড' : 'CRM Leads'}</span>
-            <Users className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+            <Users className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {leads.length}
           </p>
           <button
             type="button"
             onClick={() => onNavigate('crm')}
-            className="text-[11px] text-[#1D4ED8] hover:underline mt-1 cursor-pointer"
+            className="text-[11px] font-medium text-[#9A6D14] hover:underline mt-1 cursor-pointer"
           >
             {bn ? 'সিআরএম খুলুন' : 'Open CRM Pipeline'}
           </button>
@@ -194,9 +194,9 @@ export function DashboardTab({
         <div className="bg-white border border-slate-200 rounded-lg p-5">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{bn ? 'অ্যাক্টিভ ফাইল' : 'Active Student Files'}</span>
-            <FolderOpen className="w-4 h-4 text-[#0B1F3A]" aria-hidden="true" />
+            <FolderOpen className="w-4 h-4 text-[#0F1E36]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {students.length}
           </p>
           <p className="text-[11px] text-[#16A34A] mt-1">
@@ -209,7 +209,7 @@ export function DashboardTab({
             <span>{bn ? 'মোট পেমেন্ট সংগ্রহ' : 'Student Collections'}</span>
             <CreditCard className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {canSeeFinance ? `৳ ${totalRevenue.toLocaleString('en-US')}` : 'Restricted'}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
@@ -220,9 +220,9 @@ export function DashboardTab({
         <div className="bg-white border border-slate-200 rounded-lg p-5">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{bn ? 'পার্টনার ও B2B হিসাব' : 'Partners & B2B Net'}</span>
-            <Handshake className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+            <Handshake className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {partners.length}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
@@ -236,13 +236,13 @@ export function DashboardTab({
             <span>{bn ? 'পুশ সাবস্ক্রাইবার' : 'Push Subscribers'}</span>
             <Bell className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {pushSubscribersCount}
           </p>
           <button
             type="button"
             onClick={() => onNavigate('marketing')}
-            className="text-[11px] text-[#1D4ED8] hover:underline mt-1 cursor-pointer"
+            className="text-[11px] font-medium text-[#9A6D14] hover:underline mt-1 cursor-pointer"
           >
             {bn ? 'নোটিফিকেশন পাঠান' : 'Broadcast Alert'}
           </button>
@@ -253,7 +253,7 @@ export function DashboardTab({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#0B1F3A]">
+            <h2 className="text-sm font-semibold text-[#0F1E36]">
               {bn ? '১০-ধাপের ভিসা পাইপলাইন ফানেল' : '10-Stage Visa Pipeline Funnel'}
             </h2>
             <span className="font-mono text-[11px] text-slate-500">
@@ -265,7 +265,7 @@ export function DashboardTab({
               const pct = leads.length > 0 ? Math.round((item.count / maxStageCount) * 100) : 0;
               return (
                 <div key={item.stage} className="grid grid-cols-12 items-center gap-3 text-xs">
-                  <span className="col-span-5 sm:col-span-4 text-slate-700 truncate">
+                  <span className="col-span-5 sm:col-span-4 text-[#1E293B] truncate">
                     {item.stage}
                   </span>
                   <div className="col-span-5 sm:col-span-6 h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -273,12 +273,12 @@ export function DashboardTab({
                       className={`h-full rounded-full ${
                         item.stage === 'Visa Approved' || item.stage === 'Flown'
                           ? 'bg-[#16A34A]'
-                          : 'bg-[#1D4ED8]'
+                          : 'bg-[#0F1E36]'
                       }`}
                       style={{ width: `${item.count > 0 ? Math.max(8, pct) : 0}%` }}
                     />
                   </div>
-                  <span className="col-span-2 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                  <span className="col-span-2 text-right font-mono tabular-nums font-semibold text-[#0F1E36]">
                     {item.count}
                   </span>
                 </div>
@@ -291,8 +291,8 @@ export function DashboardTab({
           {/* Today's & Overdue Follow-Up Reminder Panel */}
           <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-1.5">
-                <CalendarClock className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-[#0F1E36] flex items-center gap-1.5">
+                <CalendarClock className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
                 {bn ? 'আজকের ও বকেয়া ফলো-আপ' : "Today's & Overdue Follow-Ups"} (
                 {allDueFollowUps.length})
               </h2>
@@ -306,7 +306,7 @@ export function DashboardTab({
                 onClick={() => setFollowUpFilter('all')}
                 className={`min-h-[32px] px-2.5 py-1 rounded border font-medium cursor-pointer ${
                   followUpFilter === 'all'
-                    ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
+                    ? 'bg-[#0F1E36] text-[#F3E5C2] border-[#0F1E36]'
                     : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -331,8 +331,8 @@ export function DashboardTab({
                 onClick={() => setFollowUpFilter('today')}
                 className={`min-h-[32px] px-2.5 py-1 rounded border font-medium cursor-pointer ${
                   followUpFilter === 'today'
-                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                    : 'bg-blue-50/70 text-[#1D4ED8] border-blue-200'
+                    ? 'bg-[#D49B2A] text-[#091324] border-[#D49B2A] font-semibold'
+                    : 'bg-[#F3E5C2]/30 text-[#9A6D14] border-[#F3E5C2]'
                 }`}
               >
                 {bn ? 'আজকের' : 'Today'} ({todayCount})
@@ -356,10 +356,10 @@ export function DashboardTab({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="font-semibold text-[#0B1F3A] truncate">{lead.full_name}</p>
+                          <p className="font-semibold text-[#0F1E36] truncate">{lead.full_name}</p>
                           <span
                             className={`text-[10px] font-mono font-semibold shrink-0 ${
-                              isOverdue ? 'text-red-700' : 'text-[#1D4ED8]'
+                              isOverdue ? 'text-red-700' : 'text-[#9A6D14]'
                             }`}
                           >
                             {isOverdue ? (bn ? 'বকেয়া' : 'OVERDUE') : bn ? 'আজ' : 'TODAY'}
@@ -372,7 +372,7 @@ export function DashboardTab({
                       <button
                         type="button"
                         onClick={() => onOpenLead360(lead)}
-                        className="min-h-[34px] px-2.5 py-1 text-[11px] font-medium text-[#1D4ED8] border border-[#1D4ED8]/30 hover:bg-blue-50 rounded shrink-0 cursor-pointer"
+                        className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold text-[#0F1E36] border border-[#D49B2A]/50 bg-[#F3E5C2]/30 hover:bg-[#F3E5C2]/55 rounded shrink-0 cursor-pointer"
                       >
                         360°
                       </button>
@@ -385,7 +385,7 @@ export function DashboardTab({
 
           {/* Recent Activity */}
           <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-[#0B1F3A]">
+            <h2 className="text-sm font-semibold text-[#0F1E36]">
               {bn ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activity & Notifications'}
             </h2>
             {automationLogs.length === 0 ? (
@@ -397,14 +397,14 @@ export function DashboardTab({
                 {automationLogs.slice(0, 6).map((log) => (
                   <div key={log.id} className="py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-medium text-[#1D4ED8]">
+                      <span className="font-mono text-[11px] font-semibold text-[#9A6D14]">
                         {log.event}
                       </span>
                       <span className="text-[10px] text-slate-400">
                         {new Date(log.created_at).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-slate-700 mt-0.5 leading-relaxed">{log.summary}</p>
+                    <p className="text-[#1E293B] mt-0.5 leading-relaxed">{log.summary}</p>
                   </div>
                 ))}
               </div>
@@ -607,7 +607,7 @@ export function CrmTab({
               onClick={() => setViewMode('table')}
               aria-pressed={viewMode === 'table'}
               className={`inline-flex min-h-[36px] items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-sm cursor-pointer ${
-                viewMode === 'table' ? 'bg-[#0B1F3A] text-white' : 'text-slate-600'
+                viewMode === 'table' ? 'bg-[#0F1E36] text-[#F3E5C2]' : 'text-slate-600'
               }`}
             >
               <List className="w-3.5 h-3.5" aria-hidden="true" />
@@ -618,7 +618,7 @@ export function CrmTab({
               onClick={() => setViewMode('kanban')}
               aria-pressed={viewMode === 'kanban'}
               className={`inline-flex min-h-[36px] items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-sm cursor-pointer ${
-                viewMode === 'kanban' ? 'bg-[#0B1F3A] text-white' : 'text-slate-600'
+                viewMode === 'kanban' ? 'bg-[#0F1E36] text-[#F3E5C2]' : 'text-slate-600'
               }`}
             >
               <Kanban className="w-3.5 h-3.5" aria-hidden="true" />
@@ -629,7 +629,7 @@ export function CrmTab({
             <button
               type="button"
               onClick={() => onExportCsv('leads')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#1E293B] bg-white border border-slate-300 hover:border-[#0F1E36] rounded-md cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               CSV
@@ -639,7 +639,7 @@ export function CrmTab({
             <button
               type="button"
               onClick={() => setShowAdd((s) => !s)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               {bn ? 'নতুন লিড' : 'Add Lead'}
@@ -653,7 +653,7 @@ export function CrmTab({
           onSubmit={handleCreateLead}
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 text-xs"
         >
-          <h3 className="text-sm font-semibold text-[#0B1F3A]">
+          <h3 className="text-sm font-semibold text-[#0F1E36]">
             {bn ? 'নতুন ওয়াক-ইন / B2B লিড যোগ করুন' : 'Add New Walk-In / B2B Lead'}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -662,21 +662,21 @@ export function CrmTab({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder={bn ? 'আবেদনকারীর পূর্ণ নাম *' : 'Applicant Full Name *'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
               placeholder={bn ? 'ফোন / WhatsApp *' : 'Phone / WhatsApp *'}
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               type="email"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder={bn ? 'ইমেইল ঠিকানা' : 'Email Address'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
@@ -694,7 +694,7 @@ export function CrmTab({
                 }
               }}
               placeholder={bn ? 'টার্গেট দেশ *' : 'Target Country *'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <datalist id="crm-country-list">
               {countries.map((c) => (
@@ -706,7 +706,7 @@ export function CrmTab({
                 aria-label="Visa category"
                 value={newVisa}
                 onChange={(e) => setNewVisa(e.target.value)}
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               >
                 {countryVisas.map((v) => (
                   <option key={v.visa_id} value={v.label_en}>
@@ -719,14 +719,14 @@ export function CrmTab({
                 value={newVisa}
                 onChange={(e) => setNewVisa(e.target.value)}
                 placeholder={bn ? 'ভিসা ক্যাটাগরি' : 'Visa Category'}
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
             )}
             <select
               aria-label="Referred by B2B Partner"
               value={newPartnerId}
               onChange={(e) => setNewPartnerId(e.target.value)}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             >
               <option value="">{bn ? 'সরাসরি ওয়াক-ইন / ওয়েব' : 'Direct Walk-In / Web'}</option>
               {b2bPartners.map((p) => (
@@ -743,7 +743,7 @@ export function CrmTab({
                   ? 'শিক্ষাগত যোগ্যতা / প্রোফাইল (যেমন: BSc, IELTS 6.5)'
                   : 'Academic / Work Profile (e.g., BSc CSE, IELTS 6.5)'
               }
-              className="sm:col-span-3 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="sm:col-span-3 h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -756,7 +756,7 @@ export function CrmTab({
             </button>
             <button
               type="submit"
-              className="min-h-[38px] px-4 py-1.5 text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               {bn ? 'লিড সেভ করুন' : 'Save Lead'}
             </button>
@@ -773,8 +773,8 @@ export function CrmTab({
                 key={stage}
                 className="w-72 shrink-0 bg-white border border-slate-200 rounded-lg flex flex-col max-h-[68vh]"
               >
-                <div className="px-3.5 py-2.5 bg-[#F8F9FA] border-b border-slate-200 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#0B1F3A] truncate">{stage}</span>
+                <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#0F1E36] truncate">{stage}</span>
                   <span className="font-mono text-[11px] text-slate-500">{stageLeads.length}</span>
                 </div>
                 <div className="p-2.5 space-y-2.5 overflow-y-auto flex-1">
@@ -786,17 +786,17 @@ export function CrmTab({
                     stageLeads.map((lead) => (
                       <div
                         key={lead.lead_id}
-                        className="p-3 bg-[#F8F9FA] hover:bg-white border border-slate-200 hover:border-[#1D4ED8]/50 rounded-md space-y-2 transition-colors text-xs"
+                        className="p-3 bg-[#F8FAFC] hover:bg-white border border-slate-200 hover:border-[#D49B2A]/60 rounded-md space-y-2 transition-colors text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-semibold text-[#0B1F3A] truncate">{lead.full_name}</p>
+                            <p className="font-semibold text-[#0F1E36] truncate">{lead.full_name}</p>
                             <p className="font-mono text-[10px] text-slate-500">{lead.phone}</p>
                           </div>
                           <button
                             type="button"
                             onClick={() => onOpenLead360(lead)}
-                            className="text-[11px] font-medium text-[#1D4ED8] hover:underline shrink-0 cursor-pointer"
+                            className="text-[11px] font-semibold text-[#9A6D14] hover:underline shrink-0 cursor-pointer"
                           >
                             360°
                           </button>
@@ -842,7 +842,7 @@ export function CrmTab({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#0B1F3A] text-sm truncate">
+                      <p className="font-semibold text-[#0F1E36] text-sm truncate">
                         {lead.full_name}
                       </p>
                       <p className="font-mono text-[11px] text-slate-500">
@@ -869,7 +869,7 @@ export function CrmTab({
                       disabled={!canChangeStage}
                       value={lead.stage}
                       onChange={(e) => void handleStageChange(lead, e.target.value as CrmStage)}
-                      className="h-9 px-2.5 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                      className="h-9 px-2.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-md disabled:opacity-60"
                     >
                       {CRM_STAGES.map((st) => (
                         <option key={st} value={st}>
@@ -880,7 +880,7 @@ export function CrmTab({
                     <button
                       type="button"
                       onClick={() => onOpenLead360(lead)}
-                      className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                      className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-[#F3E5C2] bg-[#0F1E36] hover:bg-[#193052] rounded-md cursor-pointer"
                     >
                       <UserCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       {bn ? '৩৬০° প্রোফাইল দেখুন' : 'Open 360° Profile'}
@@ -895,7 +895,7 @@ export function CrmTab({
           <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+                <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-medium">
                       {bn ? 'আবেদনকারী ও সোর্স' : 'Applicant & Source'}
@@ -921,7 +921,7 @@ export function CrmTab({
                     filtered.map((lead) => (
                       <tr key={lead.lead_id} className="hover:bg-slate-50">
                         <td className="px-4 py-3.5 align-top">
-                          <p className="font-semibold text-[#0B1F3A]">{lead.full_name}</p>
+                          <p className="font-semibold text-[#0F1E36]">{lead.full_name}</p>
                           <p className="font-mono text-[11px] text-slate-600">
                             {lead.lead_id} · {lead.phone}
                           </p>
@@ -930,7 +930,7 @@ export function CrmTab({
                           </p>
                         </td>
                         <td className="px-4 py-3.5 align-top">
-                          <p className="font-medium text-[#0B1F3A]">
+                          <p className="font-medium text-[#0F1E36]">
                             {lead.target_country} · {lead.visa_category}
                           </p>
                           <p className="text-[11px] text-slate-500 mt-0.5 max-w-xs truncate">
@@ -945,7 +945,7 @@ export function CrmTab({
                             onChange={(e) =>
                               void handleStageChange(lead, e.target.value as CrmStage)
                             }
-                            className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded disabled:opacity-60"
+                            className="h-8 px-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded disabled:opacity-60"
                           >
                             {CRM_STAGES.map((st) => (
                               <option key={st} value={st}>
@@ -967,7 +967,7 @@ export function CrmTab({
                                   'Counsellor reassigned.'
                                 )
                               }
-                              className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded disabled:opacity-60 max-w-[160px]"
+                              className="h-8 px-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded disabled:opacity-60 max-w-[160px]"
                             >
                               <option value="">Unassigned</option>
                               {employees.map((emp) => (
@@ -987,7 +987,7 @@ export function CrmTab({
                             <button
                               type="button"
                               onClick={() => onOpenLead360(lead)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#F3E5C2] bg-[#0F1E36] hover:bg-[#193052] rounded cursor-pointer"
                             >
                               <UserCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                               360° Profile
@@ -1162,7 +1162,7 @@ export function StudentsTab({
           <button
             type="button"
             onClick={() => setShowAdd((s) => !s)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             {bn ? 'নতুন ফাইল খুলুন' : 'New Student File'}
@@ -1175,7 +1175,7 @@ export function StudentsTab({
           onSubmit={handleAddStudent}
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-3 text-xs"
         >
-          <h3 className="text-sm font-semibold text-[#0B1F3A]">
+          <h3 className="text-sm font-semibold text-[#0F1E36]">
             {bn ? 'নতুন স্টুডেন্ট / অ্যাপ্লিক্যান্ট ফাইল' : 'Open New Student File'}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1184,33 +1184,33 @@ export function StudentsTab({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={bn ? 'আবেদনকারীর নাম *' : 'Applicant Full Name *'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder={bn ? 'ফোন *' : 'Phone *'}
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               placeholder={bn ? 'টার্গেট দেশ *' : 'Target Country *'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               value={uni}
               onChange={(e) => setUni(e.target.value)}
               placeholder={bn ? 'বিশ্ববিদ্যালয় / কোম্পানি' : 'University / Employer'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               value={visaType}
               onChange={(e) => setVisaType(e.target.value)}
               placeholder={bn ? 'ভিসা ধরন' : 'Visa Type'}
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               type="number"
@@ -1218,7 +1218,7 @@ export function StudentsTab({
               value={contractFee}
               onChange={(e) => setContractFee(e.target.value)}
               placeholder={bn ? 'কন্ট্রাক্ট ফি (টাকা)' : 'Contract Fee (BDT)'}
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -1231,7 +1231,7 @@ export function StudentsTab({
             </button>
             <button
               type="submit"
-              className="min-h-[38px] px-4 py-1.5 text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               {bn ? 'ফাইল তৈরি করুন' : 'Create File'}
             </button>
@@ -1256,7 +1256,7 @@ export function StudentsTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-sm text-[#0B1F3A] truncate">{st.full_name}</p>
+                    <p className="font-semibold text-sm text-[#0F1E36] truncate">{st.full_name}</p>
                     <p className="font-mono text-[11px] text-slate-500">
                       {st.student_id} · {st.phone}
                     </p>
@@ -1275,7 +1275,7 @@ export function StudentsTab({
                     </button>
                   )}
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-mono bg-[#F8F9FA] rounded px-3 py-2">
+                <div className="flex items-center justify-between text-[11px] font-mono bg-[#F8FAFC] rounded px-3 py-2">
                   <span>Paid: ৳ {bal.paidBdt.toLocaleString('en-US')}</span>
                   <span className="text-slate-500">Due: ৳ {bal.dueBdt.toLocaleString('en-US')}</span>
                 </div>
@@ -1286,7 +1286,7 @@ export function StudentsTab({
                   onChange={(e) =>
                     void handleStudentStageChange(st, e.target.value as CrmStage)
                   }
-                  className="w-full h-9 px-2.5 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                  className="w-full h-9 px-2.5 text-xs bg-[#F8FAFC] border border-slate-300 rounded-md disabled:opacity-60"
                 >
                   {CRM_STAGES.map((stage) => (
                     <option key={stage} value={stage}>
@@ -1298,7 +1298,7 @@ export function StudentsTab({
                   <button
                     type="button"
                     onClick={() => onOpenStudent360(st)}
-                    className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+                    className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 font-medium text-[#F3E5C2] bg-[#0F1E36] hover:bg-[#193052] rounded-md cursor-pointer"
                   >
                     <UserCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     360°
@@ -1326,7 +1326,7 @@ export function StudentsTab({
       <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+            <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-medium">
                   {bn ? 'ফাইল ও আবেদনকারী' : 'File & Applicant'}
@@ -1360,18 +1360,18 @@ export function StudentsTab({
                   return (
                     <tr key={st.student_id} className="hover:bg-slate-50">
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-semibold text-[#0B1F3A]">{st.full_name}</p>
+                        <p className="font-semibold text-[#0F1E36]">{st.full_name}</p>
                         <p className="font-mono text-[11px] text-slate-600">
                           {st.student_id} · {st.phone}
                         </p>
                         {st.partner_name && (
-                          <p className="text-[11px] text-[#1D4ED8] mt-0.5">
+                          <p className="text-[11px] text-[#9A6D14] font-medium mt-0.5">
                             Partner: {st.partner_name}
                           </p>
                         )}
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-medium text-[#0B1F3A]">
+                        <p className="font-medium text-[#0F1E36]">
                           {st.target_country} · {st.visa_type}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
@@ -1379,7 +1379,7 @@ export function StudentsTab({
                         </p>
                       </td>
                       <td className="px-4 py-3.5 align-top font-mono tabular-nums">
-                        <div className="text-[#0B1F3A]">
+                        <div className="text-[#0F1E36]">
                           Paid: ৳ {bal.paidBdt.toLocaleString('en-US')}
                         </div>
                         <div className="text-[11px] text-slate-500">
@@ -1394,7 +1394,7 @@ export function StudentsTab({
                           onChange={(e) =>
                             void handleStudentStageChange(st, e.target.value as CrmStage)
                           }
-                          className="h-8 px-2 text-xs bg-[#F8F9FA] border border-slate-300 rounded disabled:opacity-60"
+                          className="h-8 px-2 text-xs bg-[#F8FAFC] border border-slate-300 rounded disabled:opacity-60"
                         >
                           {CRM_STAGES.map((stage) => (
                             <option key={stage} value={stage}>
@@ -1409,7 +1409,7 @@ export function StudentsTab({
                               href={driveHref}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-0.5 text-[#1D4ED8] hover:underline"
+                              className="inline-flex items-center gap-0.5 text-[#9A6D14] font-medium hover:underline"
                             >
                               Drive <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                             </a>
@@ -1434,7 +1434,7 @@ export function StudentsTab({
                           <button
                             type="button"
                             onClick={() => onOpenStudent360(st)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#F3E5C2] bg-[#0F1E36] hover:bg-[#193052] rounded cursor-pointer"
                           >
                             <UserCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             360°
@@ -1666,7 +1666,7 @@ export function FinanceTab({
             onClick={() => setSubTab('student')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               subTab === 'student'
-                ? 'bg-[#0B1F3A] text-white'
+                ? 'bg-[#0F1E36] text-[#F3E5C2]'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
@@ -1680,7 +1680,7 @@ export function FinanceTab({
               onClick={() => setSubTab('partner')}
               className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
                 subTab === 'partner'
-                  ? 'bg-[#0B1F3A] text-white'
+                  ? 'bg-[#0F1E36] text-[#F3E5C2]'
                   : 'bg-white border border-slate-200 text-slate-600'
               }`}
             >
@@ -1696,7 +1696,7 @@ export function FinanceTab({
               onClick={() =>
                 onExportCsv(subTab === 'student' ? 'payments' : 'partner_ledger')
               }
-              className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0F1E36] rounded-md cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               CSV
@@ -1713,7 +1713,7 @@ export function FinanceTab({
               className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-4 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#0B1F3A]">
+                <h3 className="text-sm font-semibold text-[#0F1E36]">
                   {bn
                     ? `ভেরিফায়েড ক্যাশ-ফ্রি পেমেন্ট রেকর্ড (${settings.company_name})`
                     : `Record Verified Cash-Free Student Payment (${settings.company_name})`}
@@ -1725,14 +1725,14 @@ export function FinanceTab({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label htmlFor="pay-st" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-st" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'স্টুডেন্ট ফাইল লিংক করুন' : 'Link Student File'}
                   </label>
                   <select
                     id="pay-st"
                     value={studentId}
                     onChange={(e) => handleSelectStudent(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   >
                     <option value="">{bn ? 'ফাইল সিলেক্ট করুন...' : 'Select Student File...'}</option>
                     {students.map((s) => (
@@ -1744,7 +1744,7 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pay-name" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-name" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'আবেদনকারীর নাম *' : 'Student Name *'}
                   </label>
                   <input
@@ -1752,12 +1752,12 @@ export function FinanceTab({
                     required
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pay-phone" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-phone" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'ফোন *' : 'Phone *'}
                   </label>
                   <input
@@ -1765,12 +1765,12 @@ export function FinanceTab({
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pay-purpose" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-purpose" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'সেবা / খাত *' : 'Service / Purpose *'}
                   </label>
                   <input
@@ -1778,12 +1778,12 @@ export function FinanceTab({
                     required
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pay-amt" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-amt" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'টাকার পরিমাণ (BDT) *' : 'Amount (BDT) *'}
                   </label>
                   <input
@@ -1793,19 +1793,19 @@ export function FinanceTab({
                     required
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="w-full h-10 px-3 font-mono tabular-nums bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 font-mono tabular-nums bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pay-method" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-method" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'মাধ্যম (ক্যাশ-ফ্রি) *' : 'Channel (Cash-Free) *'}
                   </label>
                   <select
                     id="pay-method"
                     value={method}
                     onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   >
                     <option value="bKash">bKash</option>
                     <option value="Bank Transfer">Bank Transfer</option>
@@ -1813,7 +1813,7 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pay-trx" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-trx" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'ট্রানজেকশন আইডি / ব্যাংক রেফ *' : 'Transaction ID / Bank Ref *'}
                   </label>
                   <input
@@ -1822,12 +1822,12 @@ export function FinanceTab({
                     value={trxId}
                     onChange={(e) => setTrxId(e.target.value)}
                     placeholder="e.g., BKH8921KLP"
-                    className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pay-sender" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-sender" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'প্রেরকের নম্বর / ব্যাংকের নাম *' : 'Sender Number / Bank Name *'}
                   </label>
                   <input
@@ -1836,19 +1836,19 @@ export function FinanceTab({
                     value={senderAcc}
                     onChange={(e) => setSenderAcc(e.target.value)}
                     placeholder="e.g., City Bank Gulshan"
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pay-note" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pay-note" className="block font-medium text-[#0F1E36] mb-1">
                     {bn ? 'মন্তব্য' : 'Remarks'}
                   </label>
                   <input
                     id="pay-note"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
               </div>
@@ -1856,7 +1856,7 @@ export function FinanceTab({
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="min-h-[42px] px-5 py-2.5 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+                  className="min-h-[42px] px-5 py-2.5 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
                 >
                   {bn ? 'পেমেন্ট সেভ ও রসিদ তৈরি করুন' : 'Save Payment & Generate Receipt'}
                 </button>
@@ -1880,12 +1880,12 @@ export function FinanceTab({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-[#0B1F3A]">{p.student_name}</p>
+                        <p className="font-semibold text-[#0F1E36]">{p.student_name}</p>
                         <p className="font-mono text-[11px] text-slate-500">
                           {p.receipt_no} · {p.payment_date}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-sm text-[#0B1F3A]">
+                      <span className="font-mono font-semibold text-sm text-[#0F1E36]">
                         ৳ {p.amount_bdt.toLocaleString('en-US')}
                       </span>
                     </div>
@@ -1898,7 +1898,7 @@ export function FinanceTab({
                         <button
                           type="button"
                           onClick={() => onOpenReceipt(p)}
-                          className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-3 py-1.5 border border-[#1D4ED8]/30 text-[#1D4ED8] bg-blue-50 rounded font-medium cursor-pointer"
+                          className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-3 py-1.5 border border-[#D49B2A]/50 text-[#0F1E36] bg-[#F3E5C2]/30 hover:bg-[#F3E5C2]/55 rounded font-semibold cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                           {bn ? 'রসিদ' : 'Receipt'}
@@ -1936,7 +1936,7 @@ export function FinanceTab({
           <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+                <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-medium">
                       {bn ? 'রসিদ ও তারিখ' : 'Receipt & Date'}
@@ -1966,11 +1966,11 @@ export function FinanceTab({
                       return (
                         <tr key={p.receipt_no} className="hover:bg-slate-50">
                           <td className="px-4 py-3 font-mono">
-                            <p className="font-semibold text-[#0B1F3A]">{p.receipt_no}</p>
+                            <p className="font-semibold text-[#0F1E36]">{p.receipt_no}</p>
                             <p className="text-[11px] text-slate-500">{p.payment_date}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <p className="font-medium text-[#0B1F3A]">{p.student_name}</p>
+                            <p className="font-medium text-[#0F1E36]">{p.student_name}</p>
                             <p className="text-[11px] text-slate-500">{p.purpose}</p>
                           </td>
                           <td className="px-4 py-3">
@@ -1979,7 +1979,7 @@ export function FinanceTab({
                               {p.transaction_id}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                          <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0F1E36]">
                             ৳ {p.amount_bdt.toLocaleString('en-US')}
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -2001,7 +2001,7 @@ export function FinanceTab({
                                 <button
                                   type="button"
                                   onClick={() => onOpenReceipt(p)}
-                                  className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-[#9A6D14] hover:underline font-semibold cursor-pointer"
                                 >
                                   <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                                   Receipt
@@ -2052,7 +2052,7 @@ export function FinanceTab({
             </div>
             <div className="bg-white border border-slate-200 rounded-lg p-4">
               <p className="text-xs text-slate-500">Gross B2B Receivables</p>
-              <p className="font-mono tabular-nums text-xl font-semibold text-[#0B1F3A] mt-1">
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#0F1E36] mt-1">
                 ৳ {partnerSummary.totalReceivableBdt.toLocaleString('en-US')}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
@@ -2061,7 +2061,7 @@ export function FinanceTab({
             </div>
             <div className="bg-white border border-slate-200 rounded-lg p-4">
               <p className="text-xs text-slate-500">Net Settled Partner Position</p>
-              <p className="font-mono tabular-nums text-xl font-semibold text-[#1D4ED8] mt-1">
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#9A6D14] mt-1">
                 ৳ {partnerSummary.netSettledPositionBdt.toLocaleString('en-US')}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">Receivable minus Payables</p>
@@ -2074,8 +2074,8 @@ export function FinanceTab({
               className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-4 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[#0F1E36] flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
                   {bn
                     ? 'পার্টনার কমিশন / B2B সার্ভিস ফি রেকর্ড'
                     : 'Record Partner Commission / B2B Fixed Charge / Service Fee'}
@@ -2087,7 +2087,7 @@ export function FinanceTab({
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div>
-                  <label htmlFor="pl-partner" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-partner" className="block font-medium text-[#0F1E36] mb-1">
                     Partner *
                   </label>
                   <select
@@ -2095,7 +2095,7 @@ export function FinanceTab({
                     required
                     value={partnerId}
                     onChange={(e) => setPartnerId(e.target.value)}
-                    className="w-full h-10 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   >
                     <option value="">Select Partner...</option>
                     {partners.map((p) => (
@@ -2107,7 +2107,7 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pl-dir" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-dir" className="block font-medium text-[#0F1E36] mb-1">
                     Ledger Direction *
                   </label>
                   <select
@@ -2116,7 +2116,7 @@ export function FinanceTab({
                     onChange={(e) =>
                       setDirection(e.target.value as PartnerLedgerEntry['direction'])
                     }
-                    className="w-full h-10 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   >
                     <option value="Receivable from B2B">Receivable from B2B</option>
                     <option value="Payable Commission">Payable Commission</option>
@@ -2125,14 +2125,14 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pl-client" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-client" className="block font-medium text-[#0F1E36] mb-1">
                     Linked Client File
                   </label>
                   <select
                     id="pl-client"
                     value={linkedClientId}
                     onChange={(e) => setLinkedClientId(e.target.value)}
-                    className="w-full h-10 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   >
                     <option value="">General Account</option>
                     {students.map((s) => (
@@ -2144,7 +2144,7 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pl-amt" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-amt" className="block font-medium text-[#0F1E36] mb-1">
                     Amount (BDT) *
                   </label>
                   <input
@@ -2154,12 +2154,12 @@ export function FinanceTab({
                     required
                     value={pAmount}
                     onChange={(e) => setPAmount(e.target.value)}
-                    className="w-full h-10 px-2.5 font-mono tabular-nums bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 font-mono tabular-nums bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pl-status" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-status" className="block font-medium text-[#0F1E36] mb-1">
                     Settlement Status
                   </label>
                   <select
@@ -2171,7 +2171,7 @@ export function FinanceTab({
                       if (val === 'Settled' && pMethod === 'Pending') setPMethod('Bank Transfer');
                       if (val === 'Pending') setPMethod('Pending');
                     }}
-                    className="w-full h-10 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   >
                     <option value="Pending">Pending</option>
                     <option value="Settled">Settled</option>
@@ -2179,7 +2179,7 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pl-method" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-method" className="block font-medium text-[#0F1E36] mb-1">
                     Payment Channel
                   </label>
                   <select
@@ -2187,7 +2187,7 @@ export function FinanceTab({
                     disabled={pStatus === 'Pending'}
                     value={pMethod}
                     onChange={(e) => setPMethod(e.target.value as PaymentMethod | 'Pending')}
-                    className="w-full h-10 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md disabled:opacity-60"
                   >
                     {pStatus === 'Pending' && <option value="Pending">Pending</option>}
                     <option value="Bank Transfer">Bank Transfer</option>
@@ -2196,7 +2196,7 @@ export function FinanceTab({
                 </div>
 
                 <div>
-                  <label htmlFor="pl-trx" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-trx" className="block font-medium text-[#0F1E36] mb-1">
                     Bank Ref / bKash TrxID {pStatus === 'Settled' ? '*' : ''}
                   </label>
                   <input
@@ -2205,12 +2205,12 @@ export function FinanceTab({
                     value={pTrxId}
                     onChange={(e) => setPTrxId(e.target.value)}
                     placeholder="Required when Settled"
-                    className="w-full h-10 px-2.5 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="pl-note" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="pl-note" className="block font-medium text-[#0F1E36] mb-1">
                     Notes
                   </label>
                   <input
@@ -2218,7 +2218,7 @@ export function FinanceTab({
                     value={pNotes}
                     onChange={(e) => setPNotes(e.target.value)}
                     placeholder="e.g., B2B Fixed File Fee"
-                    className="w-full h-10 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                    className="w-full h-10 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
                   />
                 </div>
               </div>
@@ -2226,7 +2226,7 @@ export function FinanceTab({
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
                 >
                   {bn ? 'লেজার এন্ট্রি সেভ করুন' : 'Save Partner Ledger Entry'}
                 </button>
@@ -2243,12 +2243,12 @@ export function FinanceTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-[#0B1F3A]">{entry.partner_name}</p>
+                    <p className="font-semibold text-[#0F1E36]">{entry.partner_name}</p>
                     <p className="font-mono text-[11px] text-slate-500">
                       {entry.entry_id} · {entry.entry_date}
                     </p>
                   </div>
-                  <span className="font-mono font-semibold text-sm text-[#0B1F3A]">
+                  <span className="font-mono font-semibold text-sm text-[#0F1E36]">
                     ৳ {entry.amount_bdt.toLocaleString('en-US')}
                   </span>
                 </div>
@@ -2266,7 +2266,7 @@ export function FinanceTab({
                   <button
                     type="button"
                     onClick={() => onOpenPartnerVoucher(entry)}
-                    className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-3 py-1.5 border border-[#1D4ED8]/30 text-[#1D4ED8] bg-blue-50 rounded font-medium cursor-pointer"
+                    className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-3 py-1.5 border border-[#D49B2A]/50 text-[#0F1E36] bg-[#F3E5C2]/30 hover:bg-[#F3E5C2]/55 rounded font-semibold cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                     Voucher
@@ -2290,7 +2290,7 @@ export function FinanceTab({
           <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+                <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-medium">Voucher &amp; Date</th>
                     <th className="px-4 py-3 font-medium">Partner &amp; Direction</th>
@@ -2304,11 +2304,11 @@ export function FinanceTab({
                   {partnerLedger.map((entry) => (
                     <tr key={entry.entry_id} className="hover:bg-slate-50">
                       <td className="px-4 py-3 font-mono">
-                        <p className="font-semibold text-[#0B1F3A]">{entry.entry_id}</p>
+                        <p className="font-semibold text-[#0F1E36]">{entry.entry_id}</p>
                         <p className="text-[11px] text-slate-500">{entry.entry_date}</p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#0B1F3A]">{entry.partner_name}</p>
+                        <p className="font-semibold text-[#0F1E36]">{entry.partner_name}</p>
                         <p className="text-[11px] text-slate-500">
                           {entry.partner_type} · {entry.direction}
                         </p>
@@ -2333,7 +2333,7 @@ export function FinanceTab({
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#0F1E36]">
                         ৳ {entry.amount_bdt.toLocaleString('en-US')}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -2341,7 +2341,7 @@ export function FinanceTab({
                           <button
                             type="button"
                             onClick={() => onOpenPartnerVoucher(entry)}
-                            className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[#9A6D14] hover:underline font-semibold cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                             Voucher

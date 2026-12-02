@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
+import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import type { SiteSettings } from '@/lib/types';
 
 export function SiteHeader({ settings }: { settings: SiteSettings }) {
@@ -19,7 +20,8 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
     (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
     t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
   const tagline = lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
-  const logoSrc = normalizeDriveImageUrl(settings.logo_url);
+  const uploadedLogoSrc = normalizeDriveImageUrl(settings.logo_url);
+  const resolvedLogoSrc = uploadedLogoSrc && !logoFailed ? uploadedLogoSrc : DEFAULT_BRAND_LOGO;
 
   const navLinks = [
     { href: '/#countries', label: t('Countries', 'দেশসমূহ'), match: '/countries' },
@@ -35,26 +37,22 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Brand Identity */}
         <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 lg:flex-initial group">
-          {logoSrc && !logoFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoSrc}
-              alt={companyName}
-              referrerPolicy="no-referrer"
-              onError={() => setLogoFailed(true)}
-              className="h-9 sm:h-10 w-auto max-w-[110px] sm:max-w-[140px] object-contain shrink-0"
-            />
-          ) : (
-            <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-md bg-[#0B1F3A] text-white flex items-center justify-center font-serif text-sm sm:text-base font-semibold tracking-tight group-hover:bg-[#1D4ED8] transition-colors">
-              {companyName.slice(0, 1).toUpperCase()}
-            </div>
-          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={resolvedLogoSrc}
+            alt={companyName}
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (uploadedLogoSrc && !logoFailed) setLogoFailed(true);
+            }}
+            className="h-9 sm:h-11 w-auto max-w-[110px] sm:max-w-[140px] object-contain shrink-0"
+          />
           <div className="flex flex-col min-w-0">
-            <span className="font-serif text-base sm:text-xl font-semibold tracking-tight text-[#0B1F3A] leading-tight truncate">
+            <span className="font-serif text-base sm:text-xl font-semibold tracking-tight text-[#0F1E36] leading-tight truncate">
               {companyName}
             </span>
             {tagline && (
-              <span className="text-[11px] text-slate-500 hidden sm:block leading-tight mt-0.5 max-w-[220px] xl:max-w-[300px] truncate">
+              <span className="text-[11px] text-[#1E293B]/70 hidden sm:block leading-tight mt-0.5 max-w-[220px] xl:max-w-[300px] truncate">
                 {tagline}
               </span>
             )}
@@ -70,14 +68,14 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
                 key={item.href}
                 href={item.href}
                 className={`relative text-sm font-medium transition-colors whitespace-nowrap py-1 ${
-                  active ? 'text-[#1D4ED8]' : 'text-slate-700 hover:text-[#0B1F3A]'
+                  active ? 'text-[#0F1E36] font-semibold' : 'text-[#1E293B]/80 hover:text-[#0F1E36]'
                 }`}
               >
                 {item.label}
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-0.5 h-0.5 bg-[#1D4ED8] rounded-full"
+                    className="absolute left-0 right-0 -bottom-0.5 h-0.5 bg-[#D49B2A] rounded-full"
                   />
                 )}
               </Link>
@@ -90,7 +88,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
           <div
             role="group"
             aria-label="Language switch"
-            className="inline-flex items-center border border-slate-200 rounded-md p-0.5 bg-[#F8F9FA]"
+            className="inline-flex items-center border border-slate-200 rounded-md p-0.5 bg-[#F8FAFC]"
           >
             <button
               type="button"
@@ -98,8 +96,8 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
               aria-pressed={lang === 'en'}
               className={`px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium rounded-sm transition-colors cursor-pointer ${
                 lang === 'en'
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:text-[#0B1F3A]'
+                  ? 'bg-[#0F1E36] text-white'
+                  : 'text-[#1E293B]/75 hover:text-[#0F1E36]'
               }`}
             >
               EN
@@ -110,8 +108,8 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
               aria-pressed={lang === 'bn'}
               className={`px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium rounded-sm transition-colors cursor-pointer ${
                 lang === 'bn'
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:text-[#0B1F3A]'
+                  ? 'bg-[#0F1E36] text-white'
+                  : 'text-[#1E293B]/75 hover:text-[#0F1E36]'
               }`}
             >
               বাংলা
@@ -120,7 +118,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
 
           <Link
             href="/apply"
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap shadow-xs"
+            className="hidden sm:inline-flex items-center justify-center px-4 py-2.5 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors whitespace-nowrap shadow-xs"
           >
             {t('Free Assessment', 'ফ্রি অ্যাসেসমেন্ট')}
           </Link>
@@ -130,7 +128,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
             onClick={() => setMobileOpen((o) => !o)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="lg:hidden inline-flex items-center justify-center h-10 w-10 text-[#0B1F3A] border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer shrink-0"
+            className="lg:hidden inline-flex items-center justify-center h-10 w-10 text-[#0F1E36] border border-slate-200 rounded-md hover:bg-[#F3E5C2]/30 cursor-pointer shrink-0"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -154,7 +152,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={`block py-2.5 text-sm font-medium border-b border-slate-100 ${
-                    isActive(item.match) ? 'text-[#1D4ED8]' : 'text-[#0B1F3A]'
+                    isActive(item.match) ? 'text-[#9A6D14] font-semibold' : 'text-[#0F1E36]'
                   }`}
                 >
                   {item.label}
@@ -164,14 +162,14 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
                 <Link
                   href="/apply"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] rounded-md"
+                  className="inline-flex min-h-[44px] items-center justify-center px-4 py-2.5 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md"
                 >
                   {t('Book Free Assessment', 'ফ্রি অ্যাসেসমেন্ট বুক করুন')}
                 </Link>
                 <Link
                   href="/admin"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex items-center justify-center px-4 py-2 text-xs font-medium text-slate-600 border border-slate-200 rounded-md"
+                  className="inline-flex min-h-[40px] items-center justify-center px-4 py-2 text-xs font-medium text-[#0F1E36] border border-slate-200 rounded-md hover:bg-[#F8FAFC]"
                 >
                   {t('Staff Portal', 'স্টাফ পোর্টাল')}
                 </Link>

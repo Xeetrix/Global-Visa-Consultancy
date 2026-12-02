@@ -102,7 +102,7 @@ export function FileTrackerClient({
         onSubmit={handleSubmit}
         className="no-print bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-xs space-y-4"
       >
-        <label htmlFor="track-input" className="block text-sm font-medium text-[#0B1F3A]">
+        <label htmlFor="track-input" className="block text-sm font-medium text-[#0F1E36]">
           {t(
             'Enter Passport Number, Registered Phone, or File ID',
             'পাসপোর্ট নম্বর, নিবন্ধিত ফোন নম্বর বা ফাইল আইডি লিখুন'
@@ -123,13 +123,13 @@ export function FileTrackerClient({
                 'Passport Number, Mobile Number, or STD/LD Reference ID',
                 'পাসপোর্ট নম্বর, মোবাইল নম্বর বা ফাইল রেফারেন্স আইডি'
               )}
-              className="w-full h-12 pl-10 pr-4 text-sm font-mono bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+              className="w-full h-12 pl-10 pr-4 text-sm font-mono bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="h-12 px-6 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-md transition-colors shrink-0 cursor-pointer"
+            className="h-12 px-6 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] disabled:opacity-60 rounded-md transition-colors shrink-0 cursor-pointer"
           >
             {loading
               ? t('Checking...', 'যাচাই হচ্ছে...')
@@ -178,7 +178,7 @@ export function FileTrackerClient({
               <p className="font-mono text-xs text-slate-500">
                 {t('Reference ID', 'রেফারেন্স আইডি')}: {result.reference_id}
               </p>
-              <h2 className="text-2xl font-medium text-[#0B1F3A] mt-1">
+              <h2 className="text-2xl font-medium text-[#0F1E36] mt-1">
                 {result.applicant_masked}
               </h2>
               <p className="text-sm text-slate-600 mt-1">
@@ -189,12 +189,12 @@ export function FileTrackerClient({
 
             <div className="flex flex-col sm:items-end gap-2">
               <p className="text-xs text-slate-500">{t('Current Stage', 'বর্তমান ধাপ')}</p>
-              <p className="text-lg font-semibold text-[#1D4ED8]">{result.current_stage}</p>
+              <p className="text-lg font-semibold text-[#9A6D14]">{result.current_stage}</p>
               <div className="no-print flex items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={handleCopyShareLink}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0F1E36] border border-slate-200 hover:border-[#D49B2A] rounded-md cursor-pointer"
                 >
                   {copiedLink ? (
                     <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
@@ -206,7 +206,7 @@ export function FileTrackerClient({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0F1E36] border border-slate-200 hover:border-[#D49B2A] rounded-md cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                   {t('Print', 'প্রিন্ট')}
@@ -218,24 +218,24 @@ export function FileTrackerClient({
           {/* Progress Bar */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#0B1F3A]">
+              <span className="font-medium text-[#0F1E36]">
                 {t('Overall Pipeline Completion', 'সামগ্রিক প্রক্রিয়ার অগ্রগতি')}
               </span>
-              <span className="font-mono tabular-nums font-semibold text-[#1D4ED8]">
+              <span className="font-mono tabular-nums font-semibold text-[#9A6D14]">
                 {progressPercent}% ({currentIndex + 1}/{CRM_STAGES.length})
               </span>
             </div>
             <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#1D4ED8] rounded-full transition-all duration-300"
+                className="h-full bg-[#D49B2A] rounded-full transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
           </div>
 
           {/* Public Officer Note */}
-          <div className="bg-[#F8F9FA] border border-slate-200 rounded-lg p-5 space-y-1.5">
-            <p className="text-xs font-semibold text-[#0B1F3A] flex items-center gap-1.5">
+          <div className="bg-[#F8FAFC] border border-[#F3E5C2] rounded-lg p-5 space-y-1.5">
+            <p className="text-xs font-semibold text-[#0F1E36] flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
               {t('Official Processing Update', 'অফিশিয়াল প্রসেসিং আপডেট')}
             </p>
@@ -247,7 +247,7 @@ export function FileTrackerClient({
 
           {/* 10-Stage Horizontal/Grid Timeline */}
           <div className="space-y-4">
-            <h3 className="text-sm font-medium text-[#0B1F3A]">
+            <h3 className="text-sm font-medium text-[#0F1E36]">
               {t('10-Stage Application Progress', '১০-ধাপের আবেদন অগ্রগতি')}
             </h3>
             <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -259,10 +259,10 @@ export function FileTrackerClient({
                     key={stage}
                     className={`p-3.5 rounded-lg border text-xs transition-colors ${
                       isCurrent
-                        ? 'bg-[#1D4ED8]/5 border-[#1D4ED8] text-[#0B1F3A]'
+                        ? 'bg-[#F3E5C2]/30 border-[#D49B2A] text-[#0F1E36]'
                         : isDone
-                        ? 'bg-white border-[#16A34A]/40 text-[#0B1F3A]'
-                        : 'bg-[#F8F9FA] border-slate-200 text-slate-400'
+                        ? 'bg-white border-[#16A34A]/40 text-[#0F1E36]'
+                        : 'bg-[#F8FAFC] border-slate-200 text-slate-400'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
@@ -271,7 +271,7 @@ export function FileTrackerClient({
                       </span>
                       {isDone ? (
                         <CheckCircle2
-                          className={`w-4 h-4 ${isCurrent ? 'text-[#1D4ED8]' : 'text-[#16A34A]'}`}
+                          className={`w-4 h-4 ${isCurrent ? 'text-[#9A6D14]' : 'text-[#16A34A]'}`}
                           aria-hidden="true"
                         />
                       ) : (

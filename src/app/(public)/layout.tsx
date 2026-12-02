@@ -34,7 +34,7 @@ export default async function PublicLayout({ children }: { children: React.React
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-[#0B1F3A]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#1E293B]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

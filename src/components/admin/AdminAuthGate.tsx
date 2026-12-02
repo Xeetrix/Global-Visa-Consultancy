@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 
+import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import type { PermissionKey } from '@/lib/types';
 
 export interface AdminUser {
@@ -80,30 +81,39 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-center py-12 px-6">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center py-12 px-6">
       <div className="max-w-md w-full mx-auto space-y-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1F3A]"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1E293B]/75 hover:text-[#0F1E36]"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           Back to {companyName}
         </Link>
 
-        <div className="bg-white border border-slate-200 rounded-lg p-8 space-y-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              {needsClaim ? (
-                <ShieldCheck className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-              ) : (
-                <Lock className="w-4 h-4 text-[#0B1F3A]" aria-hidden="true" />
-              )}
-              <span>Staff &amp; Operations Portal</span>
+        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl p-8 space-y-6 shadow-xs">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0F1E36] via-[#D49B2A] to-[#0F1E36]" />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-[#9A6D14] font-medium">
+                {needsClaim ? (
+                  <ShieldCheck className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
+                ) : (
+                  <Lock className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
+                )}
+                <span>Staff &amp; Operations Portal</span>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={DEFAULT_BRAND_LOGO}
+                alt={companyName}
+                className="h-10 w-auto object-contain"
+              />
             </div>
-            <h1 className="text-2xl font-medium text-[#0B1F3A]">
+            <h1 className="text-2xl font-medium text-[#0F1E36]">
               {needsClaim ? 'First-Run Admin Setup' : 'Staff & Admin Sign In'}
             </h1>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-[#1E293B]/75 leading-relaxed">
               {needsClaim
                 ? 'Set your initial Super Admin email and PIN to unlock the operational dashboard.'
                 : 'Sign in using your registered Staff Email and PIN.'}
@@ -118,7 +128,7 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
             <form onSubmit={handleSubmit} className="space-y-4">
               {needsClaim && (
                 <div>
-                  <label htmlFor="auth-name" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+                  <label htmlFor="auth-name" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
                     Admin Full Name
                   </label>
                   <input
@@ -127,13 +137,13 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+                    className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md text-[#1E293B] focus:bg-white focus:outline-none focus:border-[#D49B2A]"
                   />
                 </div>
               )}
 
               <div>
-                <label htmlFor="auth-email" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+                <label htmlFor="auth-email" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
                   Staff Email Address
                 </label>
                 <input
@@ -143,12 +153,12 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@company.com"
-                  className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+                  className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md text-[#1E293B] focus:bg-white focus:outline-none focus:border-[#D49B2A]"
                 />
               </div>
 
               <div>
-                <label htmlFor="auth-pin" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+                <label htmlFor="auth-pin" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
                   {needsClaim ? 'Choose Admin PIN (4–16 chars)' : 'Staff PIN'}
                 </label>
                 <input
@@ -159,7 +169,7 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
                   placeholder="••••••"
-                  className="w-full h-11 px-3.5 text-sm font-mono bg-[#F8F9FA] border border-slate-300 rounded-md text-[#0B1F3A] focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+                  className="w-full h-11 px-3.5 text-sm font-mono bg-[#F8FAFC] border border-slate-300 rounded-md text-[#1E293B] focus:bg-white focus:outline-none focus:border-[#D49B2A]"
                 />
               </div>
 
@@ -172,7 +182,7 @@ export function AdminAuthGate({ companyName, onAuthenticated }: AdminAuthGatePro
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full h-11 text-sm font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                className="w-full h-11 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
               >
                 {submitting
                   ? 'Verifying...'

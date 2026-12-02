@@ -378,16 +378,16 @@ export function Client360Drawer({
       role="dialog"
       aria-modal="true"
       aria-label={`Client 360 Profile for ${fullName}`}
-      className="fixed inset-0 z-50 bg-slate-900/50 flex justify-end"
+      className="fixed inset-0 z-50 bg-[#091324]/55 flex justify-end"
     >
       <div className="bg-white w-full max-w-3xl h-full flex flex-col border-l border-slate-200 shadow-2xl">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-[#F8F9FA] flex items-start justify-between gap-4">
+        <div className="px-6 py-4 border-b border-slate-200 bg-[#F8FAFC] flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="font-mono text-[11px] text-slate-500">
               {refId} · {student ? 'Active Student File' : 'CRM Lead'} · {targetCountry}
             </p>
-            <h2 className="text-lg font-semibold text-[#0B1F3A] truncate">{fullName}</h2>
+            <h2 className="text-lg font-semibold text-[#0F1E36] truncate">{fullName}</h2>
             <p className="text-xs text-slate-600 mt-0.5">
               {phone} {email ? `· ${email}` : ''} {passportNo ? `· Passport: ${passportNo}` : ''}
             </p>
@@ -407,7 +407,7 @@ export function Client360Drawer({
               type="button"
               onClick={onClose}
               aria-label="Close client 360 profile"
-              className="p-1.5 text-slate-500 hover:text-[#0B1F3A] rounded-md cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-[#0F1E36] rounded-md cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -430,8 +430,8 @@ export function Client360Drawer({
               onClick={() => setSection(id)}
               className={`py-3 border-b-2 whitespace-nowrap cursor-pointer ${
                 section === id
-                  ? 'border-[#1D4ED8] text-[#0B1F3A]'
-                  : 'border-transparent text-slate-500 hover:text-[#0B1F3A]'
+                  ? 'border-[#D49B2A] text-[#0F1E36] font-semibold'
+                  : 'border-transparent text-slate-500 hover:text-[#0F1E36]'
               }`}
             >
               {label}
@@ -445,7 +445,7 @@ export function Client360Drawer({
             <form onSubmit={handleSaveProfile} className="space-y-5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="c360-name" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-name" className="block font-medium text-[#0F1E36] mb-1">
                     Full Name
                   </label>
                   <input
@@ -453,11 +453,11 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="c360-phone" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-phone" className="block font-medium text-[#0F1E36] mb-1">
                     Phone / WhatsApp
                   </label>
                   <input
@@ -465,11 +465,11 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="c360-email" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-email" className="block font-medium text-[#0F1E36] mb-1">
                     Email Address
                   </label>
                   <input
@@ -478,11 +478,11 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="c360-passport" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-passport" className="block font-medium text-[#0F1E36] mb-1">
                     Passport Number
                   </label>
                   <input
@@ -490,11 +490,11 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={passportNo}
                     onChange={(e) => setPassportNo(e.target.value)}
-                    className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="c360-country" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-country" className="block font-medium text-[#0F1E36] mb-1">
                     Target Country
                   </label>
                   <input
@@ -502,11 +502,11 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={targetCountry}
                     onChange={(e) => setTargetCountry(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label htmlFor="c360-visa" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-visa" className="block font-medium text-[#0F1E36] mb-1">
                     Visa Category / Track
                   </label>
                   <input
@@ -514,11 +514,11 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={visaType}
                     onChange={(e) => setVisaType(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="c360-inst" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-inst" className="block font-medium text-[#0F1E36] mb-1">
                     Academic Profile / University or Employer
                   </label>
                   <input
@@ -526,12 +526,12 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="c360-stage" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-stage" className="block font-medium text-[#0F1E36] mb-1">
                     10-Step Pipeline Stage
                   </label>
                   <select
@@ -539,7 +539,7 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={stage}
                     onChange={(e) => setStage(e.target.value as CrmStage)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   >
                     {CRM_STAGES.map((st) => (
                       <option key={st} value={st}>
@@ -550,7 +550,7 @@ export function Client360Drawer({
                 </div>
 
                 <div>
-                  <label htmlFor="c360-staff" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-staff" className="block font-medium text-[#0F1E36] mb-1">
                     Assigned Counsellor
                   </label>
                   <select
@@ -558,7 +558,7 @@ export function Client360Drawer({
                     disabled={!hasPermission(permissions, ['crm.assign_staff', 'students.edit_profile'])}
                     value={assignedTo}
                     onChange={(e) => setAssignedTo(e.target.value)}
-                    className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   >
                     <option value="">Unassigned</option>
                     {employees.map((emp) => (
@@ -571,7 +571,7 @@ export function Client360Drawer({
 
                 {mode === 'lead' && (
                   <div>
-                    <label htmlFor="c360-follow" className="block font-medium text-[#0B1F3A] mb-1">
+                    <label htmlFor="c360-follow" className="block font-medium text-[#0F1E36] mb-1">
                       Next Follow-Up Date
                     </label>
                     <input
@@ -580,13 +580,13 @@ export function Client360Drawer({
                       disabled={!canEditProfile}
                       value={followupDate}
                       onChange={(e) => setFollowupDate(e.target.value)}
-                      className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                      className="w-full h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label htmlFor="c360-fee" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-fee" className="block font-medium text-[#0F1E36] mb-1">
                     Agreed Consultancy Contract Fee (BDT)
                   </label>
                   <input
@@ -596,14 +596,14 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={contractFee}
                     onChange={(e) => setContractFee(e.target.value)}
-                    className="w-full h-10 px-3 font-mono tabular-nums bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full h-10 px-3 font-mono tabular-nums bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
               </div>
 
               {/* Partner Linkages */}
               <div className="pt-4 border-t border-slate-200 space-y-3">
-                <h3 className="text-xs font-semibold text-[#0B1F3A]">
+                <h3 className="text-xs font-semibold text-[#0F1E36]">
                   Partner &amp; Institutional Linkages
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -616,7 +616,7 @@ export function Client360Drawer({
                       disabled={!canEditProfile}
                       value={b2bPartnerId}
                       onChange={(e) => setB2bPartnerId(e.target.value)}
-                      className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                      className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
                     >
                       <option value="">Direct Client (No B2B)</option>
                       {b2bPartners.map((p) => (
@@ -638,7 +638,7 @@ export function Client360Drawer({
                           disabled={!canEditProfile}
                           value={servicePartnerId}
                           onChange={(e) => setServicePartnerId(e.target.value)}
-                          className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                          className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
                         >
                           <option value="">None</option>
                           {servicePartners.map((p) => (
@@ -658,7 +658,7 @@ export function Client360Drawer({
                           disabled={!canEditProfile}
                           value={uniPartnerId}
                           onChange={(e) => setUniPartnerId(e.target.value)}
-                          className="w-full h-9 px-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                          className="w-full h-9 px-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
                         >
                           <option value="">None</option>
                           {uniPartners.map((p) => (
@@ -675,7 +675,7 @@ export function Client360Drawer({
 
               {student && (
                 <div className="pt-4 border-t border-slate-200">
-                  <label htmlFor="c360-pubnote" className="block font-medium text-[#0B1F3A] mb-1">
+                  <label htmlFor="c360-pubnote" className="block font-medium text-[#0F1E36] mb-1">
                     Public Client Tracker Status Message (Visible at /track)
                   </label>
                   <textarea
@@ -684,7 +684,7 @@ export function Client360Drawer({
                     disabled={!canEditProfile}
                     value={publicNote}
                     onChange={(e) => setPublicNote(e.target.value)}
-                    className="w-full p-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                    className="w-full p-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
                   />
                 </div>
               )}
@@ -693,7 +693,7 @@ export function Client360Drawer({
                 <div className="flex justify-end pt-2">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                    className="px-5 py-2.5 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors cursor-pointer"
                   >
                     Save 360° Profile Changes
                   </button>
@@ -705,29 +705,29 @@ export function Client360Drawer({
           {section === 'finance' && (
             <div className="space-y-5">
               <div className="grid grid-cols-3 gap-4">
-                <div className="p-4 border border-slate-200 rounded-lg bg-[#F8F9FA]">
+                <div className="p-4 border border-slate-200 rounded-lg bg-[#F8FAFC]">
                   <p className="text-[11px] text-slate-500">Contract Fee</p>
-                  <p className="font-mono tabular-nums text-lg font-semibold text-[#0B1F3A] mt-1">
+                  <p className="font-mono tabular-nums text-lg font-semibold text-[#0F1E36] mt-1">
                     ৳ {balance.contractFeeBdt.toLocaleString('en-US')}
                   </p>
                 </div>
-                <div className="p-4 border border-slate-200 rounded-lg bg-[#F8F9FA]">
+                <div className="p-4 border border-slate-200 rounded-lg bg-[#F8FAFC]">
                   <p className="text-[11px] text-slate-500">Verified Paid</p>
                   <p className="font-mono tabular-nums text-lg font-semibold text-[#16A34A] mt-1">
                     ৳ {balance.paidBdt.toLocaleString('en-US')}
                   </p>
                 </div>
-                <div className="p-4 border border-slate-200 rounded-lg bg-[#F8F9FA]">
+                <div className="p-4 border border-slate-200 rounded-lg bg-[#F8FAFC]">
                   <p className="text-[11px] text-slate-500">Remaining Due</p>
-                  <p className="font-mono tabular-nums text-lg font-semibold text-[#B45309] mt-1">
+                  <p className="font-mono tabular-nums text-lg font-semibold text-[#9A6D14] mt-1">
                     ৳ {balance.dueBdt.toLocaleString('en-US')}
                   </p>
                 </div>
               </div>
 
               <div className="border border-slate-200 rounded-lg overflow-hidden">
-                <div className="px-4 py-2.5 bg-[#F8F9FA] border-b border-slate-200 text-xs font-semibold text-[#0B1F3A] flex items-center gap-2">
-                  <CreditCard className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+                <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-200 text-xs font-semibold text-[#0F1E36] flex items-center gap-2">
+                  <CreditCard className="w-3.5 h-3.5 text-[#9A6D14]" aria-hidden="true" />
                   Cash-Free Payment History ({clientPayments.length})
                 </div>
                 {clientPayments.length === 0 ? (
@@ -739,20 +739,20 @@ export function Client360Drawer({
                     {clientPayments.map((p) => (
                       <div key={p.receipt_no} className="px-4 py-3 flex items-center justify-between gap-3">
                         <div>
-                          <p className="font-semibold text-[#0B1F3A]">{p.purpose}</p>
+                          <p className="font-semibold text-[#0F1E36]">{p.purpose}</p>
                           <p className="font-mono text-[11px] text-slate-500">
                             {p.receipt_no} · {p.payment_date} · {p.payment_method} ({p.transaction_id})
                           </p>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className="font-mono tabular-nums font-semibold text-[#0B1F3A]">
+                          <span className="font-mono tabular-nums font-semibold text-[#0F1E36]">
                             ৳ {p.amount_bdt.toLocaleString('en-US')}
                           </span>
                           {canPrintReceipt && (
                             <button
                               type="button"
                               onClick={() => onOpenReceipt(p)}
-                              className="text-[#1D4ED8] hover:underline font-medium cursor-pointer"
+                              className="text-[#9A6D14] hover:underline font-semibold cursor-pointer"
                             >
                               Receipt
                             </button>
@@ -769,7 +769,7 @@ export function Client360Drawer({
           {section === 'docs' && (
             <div className="space-y-6 text-xs">
               {!student ? (
-                <div className="p-6 border border-slate-200 rounded-lg text-center space-y-3 bg-[#F8F9FA]">
+                <div className="p-6 border border-slate-200 rounded-lg text-center space-y-3 bg-[#F8FAFC]">
                   <p className="text-slate-600">
                     Convert this lead to an active Student File to unlock the Document Checklist and
                     Google Drive Vault.
@@ -788,8 +788,8 @@ export function Client360Drawer({
                 <>
                   {/* Document Checklist */}
                   <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className="px-4 py-2.5 bg-[#F8F9FA] border-b border-slate-200 flex items-center justify-between">
-                      <span className="font-semibold text-[#0B1F3A] flex items-center gap-1.5">
+                    <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
+                      <span className="font-semibold text-[#0F1E36] flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
                         Document Verification Checklist
                       </span>
@@ -801,7 +801,7 @@ export function Client360Drawer({
                           key={item.item_id}
                           className="px-4 py-2.5 flex items-center justify-between gap-2"
                         >
-                          <span className="text-[#0B1F3A]">{item.label}</span>
+                          <span className="text-[#0F1E36]">{item.label}</span>
                           <button
                             type="button"
                             disabled={!canEditChecklist}
@@ -810,7 +810,7 @@ export function Client360Drawer({
                               item.status === 'Verified'
                                 ? 'border-[#16A34A]/40 text-[#16A34A] bg-green-50'
                                 : item.status === 'Submitted'
-                                ? 'border-[#1D4ED8]/40 text-[#1D4ED8] bg-blue-50'
+                                ? 'border-[#D49B2A] text-[#9A6D14] bg-[#F3E5C2]/40'
                                 : 'border-slate-300 text-slate-600 bg-white'
                             }`}
                           >
@@ -822,17 +822,17 @@ export function Client360Drawer({
                     {canEditChecklist && (
                       <form
                         onSubmit={addChecklistItem}
-                        className="p-3 bg-[#F8F9FA] border-t border-slate-200 flex gap-2"
+                        className="p-3 bg-[#F8FAFC] border-t border-slate-200 flex gap-2"
                       >
                         <input
                           value={newCheckItem}
                           onChange={(e) => setNewCheckItem(e.target.value)}
                           placeholder="Add checklist requirement (e.g., Police Clearance)..."
-                          className="flex-1 h-9 px-3 bg-white border border-slate-300 rounded-md"
+                          className="flex-1 h-9 px-3 bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
                         />
                         <button
                           type="submit"
-                          className="inline-flex items-center gap-1 px-3 h-9 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 h-9 font-semibold text-[#F3E5C2] bg-[#0F1E36] hover:bg-[#193052] rounded-md cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                           Add
@@ -843,9 +843,9 @@ export function Client360Drawer({
 
                   {/* Google Drive Document Vault */}
                   <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className="px-4 py-2.5 bg-[#F8F9FA] border-b border-slate-200 flex items-center justify-between">
-                      <span className="font-semibold text-[#0B1F3A] flex items-center gap-1.5">
-                        <FolderOpen className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+                    <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
+                      <span className="font-semibold text-[#0F1E36] flex items-center gap-1.5">
+                        <FolderOpen className="w-3.5 h-3.5 text-[#9A6D14]" aria-hidden="true" />
                         Google Drive Document Vault
                       </span>
                       {canViewDocs && driveFolderHref && (
@@ -853,7 +853,7 @@ export function Client360Drawer({
                           href={driveFolderHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
+                          className="inline-flex items-center gap-1 font-medium text-[#9A6D14] hover:underline"
                         >
                           Open Drive Folder
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -880,7 +880,7 @@ export function Client360Drawer({
                                 className="px-4 py-3 flex items-center justify-between gap-3"
                               >
                                 <div className="min-w-0">
-                                  <p className="font-medium text-[#0B1F3A] flex items-center gap-1.5 truncate">
+                                  <p className="font-medium text-[#0F1E36] flex items-center gap-1.5 truncate">
                                     <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                                     {doc.title}
                                   </p>
@@ -894,7 +894,7 @@ export function Client360Drawer({
                                       href={href}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="text-[#1D4ED8] hover:underline font-medium"
+                                      className="text-[#9A6D14] hover:underline font-semibold"
                                     >
                                       View
                                     </a>
@@ -905,7 +905,7 @@ export function Client360Drawer({
                                         type="button"
                                         onClick={() => setEditingDoc(doc)}
                                         aria-label={`Edit document ${doc.title}`}
-                                        className="p-1 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                                        className="p-1 text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                                       >
                                         <Pencil className="w-3.5 h-3.5" />
                                       </button>
@@ -930,9 +930,9 @@ export function Client360Drawer({
                     {editingDoc && canEditDeleteDocs && (
                       <form
                         onSubmit={handleSaveDocEdit}
-                        className="p-4 bg-blue-50/50 border-t border-slate-200 space-y-2.5"
+                        className="p-4 bg-[#F3E5C2]/25 border-t border-[#F3E5C2] space-y-2.5"
                       >
-                        <p className="font-semibold text-[#0B1F3A]">Edit Document Details</p>
+                        <p className="font-semibold text-[#0F1E36]">Edit Document Details</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <input
                             value={editingDoc.title}
@@ -940,13 +940,13 @@ export function Client360Drawer({
                               setEditingDoc({ ...editingDoc, title: e.target.value })
                             }
                             placeholder="Document title"
-                            className="h-9 px-3 bg-white border border-slate-300 rounded-md"
+                            className="h-9 px-3 bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
                           />
                           <input
                             value={editingDoc.url}
                             onChange={(e) => setEditingDoc({ ...editingDoc, url: e.target.value })}
                             placeholder="Google Drive URL"
-                            className="h-9 px-3 bg-white border border-slate-300 rounded-md"
+                            className="h-9 px-3 bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
                           />
                         </div>
                         <div className="flex justify-end gap-2">
@@ -959,7 +959,7 @@ export function Client360Drawer({
                           </button>
                           <button
                             type="submit"
-                            className="px-3 py-1.5 bg-[#1D4ED8] text-white rounded cursor-pointer"
+                            className="px-3 py-1.5 font-semibold bg-[#D49B2A] hover:bg-[#BC8720] text-[#091324] rounded cursor-pointer"
                           >
                             Update Document
                           </button>
@@ -970,10 +970,10 @@ export function Client360Drawer({
                     {canUploadDocs && (
                       <form
                         onSubmit={handleUploadDoc}
-                        className="p-4 bg-[#F8F9FA] border-t border-slate-200 space-y-3"
+                        className="p-4 bg-[#F8FAFC] border-t border-slate-200 space-y-3"
                       >
-                        <p className="font-semibold text-[#0B1F3A] flex items-center gap-1.5">
-                          <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+                        <p className="font-semibold text-[#0F1E36] flex items-center gap-1.5">
+                          <Upload className="w-3.5 h-3.5 text-[#9A6D14]" aria-hidden="true" />
                           Attach / Upload Document to Drive Vault
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -982,13 +982,13 @@ export function Client360Drawer({
                             value={docTitle}
                             onChange={(e) => setDocTitle(e.target.value)}
                             placeholder="Document Title (e.g., IELTS TRF)"
-                            className="h-9 px-3 bg-white border border-slate-300 rounded-md"
+                            className="h-9 px-3 bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
                           />
                           <input
                             value={docUrl}
                             onChange={(e) => setDocUrl(e.target.value)}
                             placeholder="Drive URL (optional if uploading file)"
-                            className="h-9 px-3 bg-white border border-slate-300 rounded-md"
+                            className="h-9 px-3 bg-white border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
                           />
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1000,7 +1000,7 @@ export function Client360Drawer({
                           />
                           <button
                             type="submit"
-                            className="px-4 py-1.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                            className="px-4 py-1.5 font-semibold text-[#F3E5C2] bg-[#0F1E36] hover:bg-[#193052] rounded-md cursor-pointer"
                           >
                             Upload &amp; Attach
                           </button>
@@ -1017,7 +1017,7 @@ export function Client360Drawer({
             <div className="space-y-4 text-xs">
               {canAddNotes && (
                 <form onSubmit={handleAddNote} className="space-y-2.5">
-                  <label htmlFor="c360-newnote" className="block font-semibold text-[#0B1F3A]">
+                  <label htmlFor="c360-newnote" className="block font-semibold text-[#0F1E36]">
                     Add Timestamped Counsellor Call / Follow-Up Note
                   </label>
                   <textarea
@@ -1026,12 +1026,12 @@ export function Client360Drawer({
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder="Record call outcome, missing docs, university reply, or visa appointment date..."
-                    className="w-full p-3 bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:outline-none focus:border-[#1D4ED8]"
+                    className="w-full p-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:outline-none focus:border-[#D49B2A]"
                   />
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors cursor-pointer"
                     >
                       <MessageSquarePlus className="w-3.5 h-3.5" aria-hidden="true" />
                       Save Note to Timeline
@@ -1049,7 +1049,7 @@ export function Client360Drawer({
                   notesLog.map((n) => (
                     <div key={n.note_id} className="p-4 space-y-1">
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span className="font-semibold text-[#0B1F3A]">{n.author}</span>
+                        <span className="font-semibold text-[#0F1E36]">{n.author}</span>
                         <span className="font-mono">
                           {new Date(n.created_at).toLocaleString()}
                         </span>

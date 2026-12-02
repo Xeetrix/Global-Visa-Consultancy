@@ -171,14 +171,14 @@ export function HomeClient({
   const pinnedNotice = notices.find((n) => n.is_pinned) || notices[0];
 
   return (
-    <div className="bg-[#F8F9FA]">
+    <div className="bg-[#F8FAFC]">
       {/* Pinned Top Notice Strip */}
       {pinnedNotice && (
-        <div className="bg-[#0B1F3A] text-white border-b border-white/10">
+        <div className="bg-[#091324] text-white border-b border-[#D49B2A]/30">
           <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-2.5 flex items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Bell className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
-              <span className="font-mono text-[11px] text-slate-300 shrink-0 hidden sm:inline">
+              <Bell className="w-3.5 h-3.5 text-[#D49B2A] shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[11px] text-[#F3E5C2]/80 shrink-0 hidden sm:inline">
                 {pinnedNotice.publish_date}
               </span>
               <span className="truncate font-medium">
@@ -189,7 +189,7 @@ export function HomeClient({
             </div>
             <Link
               href="/notices"
-              className="shrink-0 inline-flex items-center gap-1 text-slate-200 hover:text-white underline underline-offset-4"
+              className="shrink-0 inline-flex items-center gap-1 text-[#F3E5C2] hover:text-[#D49B2A] underline underline-offset-4"
             >
               {t('All Notices', 'সব নোটিশ')}
               <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -209,23 +209,23 @@ export function HomeClient({
               className="lg:col-span-6 space-y-6"
             >
               {taglineText && (
-                <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8]">
+                <p className="text-xs font-semibold tracking-wider uppercase text-[#9A6D14]">
                   {taglineText}
                 </p>
               )}
 
-              <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-medium tracking-tight text-[#0B1F3A] leading-[1.1] text-balance">
+              <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-medium tracking-tight text-[#0F1E36] leading-[1.1] text-balance">
                 {heroTitle}
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+              <p className="text-base sm:text-lg text-[#1E293B]/85 leading-relaxed max-w-xl">
                 {heroSubtitle}
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <Link
                   href="/apply"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors shadow-xs"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors shadow-xs"
                 >
                   {t('Start Free Eligibility Check', 'ফ্রি যোগ্যতা যাচাই শুরু করুন')}
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -233,20 +233,20 @@ export function HomeClient({
 
                 <Link
                   href="/track"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-[#0B1F3A] bg-white hover:bg-slate-50 border border-slate-300 rounded-md transition-colors"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 text-sm font-medium text-[#0F1E36] bg-white hover:bg-[#F3E5C2]/30 border border-[#0F1E36]/20 rounded-md transition-colors"
                 >
-                  <FileSearch className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                  <FileSearch className="w-4 h-4 text-[#9A6D14]" aria-hidden="true" />
                   {t('Track Existing File', 'ফাইল স্ট্যাটাস দেখুন')}
                 </Link>
               </div>
 
-              <div className="pt-5 border-t border-slate-100 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-500">
+              <div className="pt-5 border-t border-slate-100 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#1E293B]/75">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
                   {t('100% Cash-Free bKash & Bank Receipts', '১০০% ক্যাশ-ফ্রি বিকাশ ও ব্যাংক রিসিট')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+                  <CheckCircle2 className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
                   {t('Direct Embassy Compliance', 'দূতাবাস কমপ্লায়েন্স অনুসরণ')}
                 </span>
               </div>
@@ -258,7 +258,7 @@ export function HomeClient({
               transition={{ duration: 0.4, delay: 0.08, ease: 'easeOut' }}
               className="lg:col-span-6"
             >
-              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-[#F3E5C2] shadow-sm">
                 <BrandMediaSurface
                   src={settings.hero_image_url}
                   alt={companyName}
@@ -276,16 +276,16 @@ export function HomeClient({
                   className="h-full w-full"
                 />
                 {settings.hero_image_url && (addressText || hoursText) && (
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0B1F3A]/90 via-[#0B1F3A]/45 to-transparent p-6 text-white">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#091324]/92 via-[#091324]/50 to-transparent p-6 text-white">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       {addressText && (
                         <span className="inline-flex items-center gap-1.5 font-medium">
-                          <MapPin className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                          <MapPin className="w-3.5 h-3.5 text-[#D49B2A] shrink-0" aria-hidden="true" />
                           <span className="line-clamp-1">{addressText}</span>
                         </span>
                       )}
                       {hoursText && (
-                        <span className="text-slate-200 font-mono text-[11px]">{hoursText}</span>
+                        <span className="text-[#F3E5C2] font-mono text-[11px]">{hoursText}</span>
                       )}
                     </div>
                   </div>
@@ -314,12 +314,12 @@ export function HomeClient({
               {stats.map((stat, idx) => (
                 <div
                   key={`${stat.label}-${idx}`}
-                  className="border-t-2 border-[#0B1F3A]/15 pt-4"
+                  className="border-t-2 border-[#D49B2A]/60 pt-4"
                 >
-                  <p className="font-mono tabular-nums text-2xl sm:text-3xl font-semibold text-[#0B1F3A]">
+                  <p className="font-mono tabular-nums text-2xl sm:text-3xl font-semibold text-[#0F1E36]">
                     {stat.value}
                   </p>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-snug">
+                  <p className="text-xs sm:text-sm text-[#1E293B]/75 mt-1.5 leading-snug">
                     {stat.label}
                   </p>
                 </div>
@@ -335,10 +335,10 @@ export function HomeClient({
           <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
               <div className="max-w-2xl">
-                <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
+                <p className="text-xs font-semibold tracking-wider uppercase text-[#9A6D14] mb-2">
                   {t('Active Destination Programs', 'সক্রিয় গন্তব্য ও ভিসা প্রোগ্রাম')}
                 </p>
-                <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-[#0B1F3A] text-balance">
+                <h2 className="text-2xl sm:text-4xl font-medium tracking-tight text-[#0F1E36] text-balance">
                   {t(
                     'Explore Countries by Visa Category',
                     'দেশ ও ভিসা ক্যাটাগরি অনুযায়ী পূর্ণাঙ্গ গাইড'
@@ -358,7 +358,7 @@ export function HomeClient({
                     onChange={(e) => setCountrySearch(e.target.value)}
                     aria-label={t('Filter destination programs', 'ভিসা গন্তব্য খুঁজুন')}
                     placeholder={t('Search country or visa...', 'দেশ বা ভিসার ধরন খুঁজুন...')}
-                    className="h-11 pl-9 pr-3 w-full sm:w-64 text-sm bg-white border border-slate-300 rounded-md focus:border-[#1D4ED8] focus:outline-none"
+                    className="h-11 pl-9 pr-3 w-full sm:w-64 text-sm bg-white border border-slate-300 rounded-md text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
               </div>
@@ -377,10 +377,10 @@ export function HomeClient({
                     role="tab"
                     aria-selected={visaFilter === 'all'}
                     onClick={() => setVisaFilter('all')}
-                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                       visaFilter === 'all'
-                        ? 'bg-[#1D4ED8] text-white'
-                        : 'bg-white text-slate-700 border border-slate-200 hover:border-[#1D4ED8]'
+                        ? 'bg-[#D49B2A] text-[#091324]'
+                        : 'bg-white text-[#1E293B] border border-slate-200 hover:border-[#D49B2A]'
                     }`}
                   >
                     {t('All Visa Types', 'সব ধরনের ভিসা')}
@@ -394,10 +394,10 @@ export function HomeClient({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setVisaFilter(preset.category)}
-                        className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                        className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#1D4ED8] text-white'
-                            : 'bg-white text-slate-700 border border-slate-200 hover:border-[#1D4ED8]'
+                            ? 'bg-[#D49B2A] text-[#091324]'
+                            : 'bg-white text-[#1E293B] border border-slate-200 hover:border-[#D49B2A]'
                         }`}
                       >
                         {lang === 'bn' ? preset.label_bn : preset.label_en}
@@ -424,8 +424,8 @@ export function HomeClient({
                         onClick={() => setRegionFilter(region)}
                         className={`min-h-[34px] px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#0B1F3A] text-white'
-                            : 'bg-transparent text-slate-600 border border-slate-200 hover:border-[#0B1F3A] hover:text-[#0B1F3A]'
+                            ? 'bg-[#0F1E36] text-white'
+                            : 'bg-transparent text-[#1E293B]/75 border border-slate-200 hover:border-[#0F1E36] hover:text-[#0F1E36]'
                         }`}
                       >
                         {region === 'All' ? t('All Regions', 'সব অঞ্চল') : region}
@@ -438,7 +438,7 @@ export function HomeClient({
 
             {filteredCountries.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-[#1E293B]/80">
                   {t(
                     'No destination matched your filter. Reset filters to view all active programs.',
                     'আপনার সার্চের সাথে কোনো গন্তব্য মেলেনি। সব প্রোগ্রাম দেখতে ফিল্টার রিসেট করুন।'
@@ -451,7 +451,7 @@ export function HomeClient({
                     setVisaFilter('all');
                     setCountrySearch('');
                   }}
-                  className="px-4 py-2 text-xs font-medium text-[#1D4ED8] border border-[#1D4ED8]/30 rounded-md hover:bg-blue-50 cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-[#0F1E36] bg-[#F3E5C2]/40 border border-[#D49B2A]/50 rounded-md hover:bg-[#F3E5C2]/70 cursor-pointer"
                 >
                   {t('Reset Filters', 'ফিল্টার রিসেট করুন')}
                 </button>
@@ -483,7 +483,7 @@ export function HomeClient({
                   return (
                     <article
                       key={country.slug}
-                      className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#0B1F3A]/40 hover:shadow-md transition-all duration-200"
+                      className="group bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col hover:border-[#D49B2A]/70 hover:shadow-md transition-all duration-200"
                     >
                       <div className="relative h-52 w-full overflow-hidden">
                         <BrandMediaSurface
@@ -499,10 +499,10 @@ export function HomeClient({
                         />
                         {country.cover_image_url && (
                           <>
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A]/80 via-[#0B1F3A]/15 to-transparent pointer-events-none" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#091324]/85 via-[#091324]/20 to-transparent pointer-events-none" />
                             <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2 text-white">
                               <div>
-                                <p className="text-[11px] uppercase tracking-wider text-slate-200">
+                                <p className="text-[11px] uppercase tracking-wider text-[#F3E5C2]">
                                   {country.region}
                                 </p>
                                 <h3 className="font-serif text-xl font-semibold leading-tight">
@@ -511,7 +511,7 @@ export function HomeClient({
                                     : country.name_en}
                                 </h3>
                               </div>
-                              <span className="font-mono text-[11px] text-slate-200 shrink-0">
+                              <span className="font-mono text-[11px] text-[#F3E5C2]/90 shrink-0">
                                 {visas.length} {t('Visas', 'ভিসা')} · {totalFaqs} FAQs
                               </span>
                             </div>
@@ -522,7 +522,7 @@ export function HomeClient({
                       <div className="p-6 flex-1 flex flex-col justify-between space-y-5">
                         <div className="space-y-3">
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <p className="font-medium text-[#1D4ED8] line-clamp-1">
+                            <p className="font-semibold text-[#9A6D14] line-clamp-1">
                               {visaSummary}
                             </p>
                             {!country.cover_image_url && (
@@ -531,7 +531,7 @@ export function HomeClient({
                               </span>
                             )}
                           </div>
-                          <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                          <p className="text-sm text-[#1E293B]/80 leading-relaxed line-clamp-3">
                             {lang === 'bn' && country.short_summary_bn
                               ? country.short_summary_bn
                               : country.short_summary_en}
@@ -540,19 +540,19 @@ export function HomeClient({
                           <dl className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
                             <div>
                               <dt className="text-slate-500 flex items-center gap-1">
-                                <Clock className="w-3 h-3" aria-hidden="true" />
+                                <Clock className="w-3 h-3 text-[#D49B2A]" aria-hidden="true" />
                                 {t('Processing', 'প্রসেসিং')}
                               </dt>
-                              <dd className="font-mono font-medium text-[#0B1F3A] mt-0.5 truncate">
+                              <dd className="font-mono font-medium text-[#0F1E36] mt-0.5 truncate">
                                 {matchingVisa?.processing_time || country.processing_time || '—'}
                               </dd>
                             </div>
                             <div>
                               <dt className="text-slate-500 flex items-center gap-1">
-                                <Calendar className="w-3 h-3" aria-hidden="true" />
+                                <Calendar className="w-3 h-3 text-[#D49B2A]" aria-hidden="true" />
                                 {t('Intakes', 'ইনটেক')}
                               </dt>
-                              <dd className="font-medium text-[#0B1F3A] mt-0.5 truncate">
+                              <dd className="font-medium text-[#0F1E36] mt-0.5 truncate">
                                 {matchingVisa?.intake_or_validity || country.intake_months || '—'}
                               </dd>
                             </div>
@@ -562,14 +562,14 @@ export function HomeClient({
                         <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                           <Link
                             href={detailHref}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-semibold text-[#0F1E36] group-hover:text-[#9A6D14] transition-colors"
                           >
                             {t('Visas & Checklist', 'ভিসা ও চেকলিস্ট')}
                             <ArrowRight className="w-4 h-4" aria-hidden="true" />
                           </Link>
                           <Link
                             href={applyHref}
-                            className="text-xs font-medium text-slate-600 hover:text-[#1D4ED8]"
+                            className="text-xs font-semibold text-[#9A6D14] hover:text-[#0F1E36]"
                           >
                             {t('Apply →', 'আবেদন →')}
                           </Link>
@@ -591,10 +591,10 @@ export function HomeClient({
       <section className="py-16 lg:py-20 bg-white border-y border-slate-200">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10">
           <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium tracking-wider uppercase text-[#1D4ED8] mb-2">
+            <p className="text-xs font-semibold tracking-wider uppercase text-[#9A6D14] mb-2">
               {t('How We Process Every File', 'আমাদের ৪ ধাপের স্বচ্ছ প্রক্রিয়া')}
             </p>
-            <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#0B1F3A] text-balance">
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#0F1E36] text-balance">
               {t(
                 'Structured compliance from first assessment to departure.',
                 'প্রাথমিক যাচাই থেকে ফ্লাইট পর্যন্ত প্রতিটি ধাপে স্বচ্ছ তদারকি।'
@@ -604,12 +604,12 @@ export function HomeClient({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {processSteps.map((step) => (
-              <div key={step.num} className="space-y-3 border-t border-slate-200 pt-5">
-                <span className="font-mono text-xs font-semibold text-[#1D4ED8]">
+              <div key={step.num} className="space-y-3 border-t-2 border-[#F3E5C2] pt-5">
+                <span className="font-mono text-xs font-semibold text-[#9A6D14]">
                   STEP {step.num}
                 </span>
-                <h3 className="text-lg font-medium text-[#0B1F3A]">{step.title}</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">{step.desc}</p>
+                <h3 className="text-lg font-medium text-[#0F1E36]">{step.title}</h3>
+                <p className="text-sm text-[#1E293B]/80 leading-relaxed">{step.desc}</p>
               </div>
             ))}
           </div>
@@ -618,14 +618,14 @@ export function HomeClient({
 
       {/* Verified Visa Success Stories */}
       {successStories.length > 0 && (
-        <section className="py-16 lg:py-24 bg-[#F8F9FA] border-b border-slate-200">
+        <section className="py-16 lg:py-24 bg-[#F8FAFC] border-b border-slate-200">
           <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
               <div>
-                <p className="text-xs font-medium tracking-wider uppercase text-[#16A34A] mb-2">
+                <p className="text-xs font-semibold tracking-wider uppercase text-[#16A34A] mb-2">
                   {t('Verified Visa Approvals', 'ভেরিফায়েড ভিসা অনুমোদন')}
                 </p>
-                <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#0B1F3A]">
+                <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#0F1E36]">
                   {t(
                     'Recent Visa Grants Across Active Destinations',
                     'সক্রিয় গন্তব্যগুলোতে সাম্প্রতিক ভিসা সাফল্য'
@@ -634,7 +634,7 @@ export function HomeClient({
               </div>
               <Link
                 href="/apply"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1D4ED8] hover:underline"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9A6D14] hover:text-[#0F1E36] hover:underline"
               >
                 {t('Start Your Application', 'আপনার আবেদন শুরু করুন')}
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -645,14 +645,14 @@ export function HomeClient({
               {successStories.slice(0, 6).map((story) => (
                 <article
                   key={story.id}
-                  className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between space-y-5"
+                  className="bg-white border border-slate-200 hover:border-[#F3E5C2] rounded-xl p-6 flex flex-col justify-between space-y-5 transition-colors"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-[#16A34A]">{story.visa_type}</span>
                       <span className="font-mono text-slate-500">{story.approval_days}</span>
                     </div>
-                    <p className="text-sm text-slate-700 leading-relaxed">
+                    <p className="text-sm text-[#1E293B] leading-relaxed">
                       &ldquo;
                       {lang === 'bn' && story.quote_bn ? story.quote_bn : story.quote_en}
                       &rdquo;
@@ -668,7 +668,7 @@ export function HomeClient({
                       className="w-10 h-10 shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0B1F3A] truncate">
+                      <p className="text-sm font-semibold text-[#0F1E36] truncate">
                         {story.applicant_name}
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5 truncate">
@@ -694,27 +694,27 @@ export function HomeClient({
               <div className={`${blogs.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'} space-y-5`}>
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <div className="flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-                    <h2 className="text-xl font-medium text-[#0B1F3A]">
+                    <Bell className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
+                    <h2 className="text-xl font-medium text-[#0F1E36]">
                       {t('Official Notices', 'অফিশিয়াল নোটিশ')}
                     </h2>
                   </div>
-                  <Link href="/notices" className="text-xs font-medium text-[#1D4ED8] hover:underline">
+                  <Link href="/notices" className="text-xs font-semibold text-[#9A6D14] hover:underline">
                     {t('View All', 'সব দেখুন')}
                   </Link>
                 </div>
 
-                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-[#F8F9FA]/50">
+                <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-[#F8FAFC]">
                   {notices.slice(0, 4).map((notice) => (
                     <div key={notice.notice_id} className="p-5 space-y-2">
                       <div className="flex items-center justify-between text-xs text-slate-500">
-                        <span className="font-medium text-[#1D4ED8]">{notice.category}</span>
+                        <span className="font-semibold text-[#9A6D14]">{notice.category}</span>
                         <span className="font-mono">{notice.publish_date}</span>
                       </div>
-                      <h3 className="text-base font-medium text-[#0B1F3A] leading-snug">
+                      <h3 className="text-base font-medium text-[#0F1E36] leading-snug">
                         {lang === 'bn' && notice.title_bn ? notice.title_bn : notice.title_en}
                       </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                      <p className="text-xs text-[#1E293B]/80 leading-relaxed line-clamp-2">
                         {lang === 'bn' && notice.summary_bn ? notice.summary_bn : notice.summary_en}
                       </p>
                     </div>
@@ -727,12 +727,12 @@ export function HomeClient({
               <div className={`${notices.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-5`}>
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <div className="flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-                    <h2 className="text-xl font-medium text-[#0B1F3A]">
+                    <BookOpen className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
+                    <h2 className="text-xl font-medium text-[#0F1E36]">
                       {t('Immigration Guides & Insights', 'ইমিগ্রেশন গাইড ও ব্লগ')}
                     </h2>
                   </div>
-                  <Link href="/blog" className="text-xs font-medium text-[#1D4ED8] hover:underline">
+                  <Link href="/blog" className="text-xs font-semibold text-[#9A6D14] hover:underline">
                     {t('All Articles', 'সব আর্টিকেল')}
                   </Link>
                 </div>
@@ -742,21 +742,21 @@ export function HomeClient({
                     <Link
                       key={post.slug}
                       href={`/blog/${post.slug}`}
-                      className="group border border-slate-200 rounded-xl p-5 bg-white hover:border-[#0B1F3A]/40 hover:shadow-sm transition-all flex flex-col justify-between space-y-4"
+                      className="group border border-slate-200 rounded-xl p-5 bg-white hover:border-[#D49B2A]/60 hover:shadow-sm transition-all flex flex-col justify-between space-y-4"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs text-slate-500">
-                          <span className="font-medium text-[#1D4ED8]">{post.category}</span>
+                          <span className="font-semibold text-[#9A6D14]">{post.category}</span>
                           <span className="font-mono">{post.published_at}</span>
                         </div>
-                        <h3 className="text-base font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8] transition-colors leading-snug">
+                        <h3 className="text-base font-medium text-[#0F1E36] group-hover:text-[#9A6D14] transition-colors leading-snug">
                           {lang === 'bn' && post.title_bn ? post.title_bn : post.title_en}
                         </h3>
-                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                        <p className="text-xs text-[#1E293B]/80 leading-relaxed line-clamp-3">
                           {lang === 'bn' && post.excerpt_bn ? post.excerpt_bn : post.excerpt_en}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0B1F3A] group-hover:text-[#1D4ED8]">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F1E36] group-hover:text-[#9A6D14]">
                         {t('Read Guide', 'বিস্তারিত পড়ুন')}
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
@@ -769,17 +769,17 @@ export function HomeClient({
         </section>
       )}
 
-      {/* Bottom Institutional CTA Band */}
-      <section className="bg-[#0B1F3A] text-white">
+      {/* Bottom Institutional CTA Band — Deep Satin Navy + Warm Amber Gold CTA */}
+      <section className="bg-[#091324] text-white border-t border-[#D49B2A]/35">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-6 lg:px-10 py-14 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <h2 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight">
+            <h2 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-white">
               {t(
                 'Ready to evaluate your study or work visa profile?',
                 'আপনার স্টাডি বা ওয়ার্ক ভিসার যোগ্যতা যাচাই করতে প্রস্তুত?'
               )}
             </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-[#F3E5C2]/80 leading-relaxed">
               {t(
                 'Receive an honest eligibility assessment, transparent fee structure, and a live 10-stage file tracking ID.',
                 'সঠিক যোগ্যতা যাচাই, স্বচ্ছ ফি কাঠামো এবং লাইভ ১০-ধাপের ফাইল ট্র্যাকিং আইডি পান।'
@@ -789,14 +789,14 @@ export function HomeClient({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/apply"
-              className="inline-flex min-h-[46px] items-center gap-2 px-6 py-3 text-sm font-medium text-[#0B1F3A] bg-white hover:bg-slate-100 rounded-md transition-colors"
+              className="inline-flex min-h-[46px] items-center gap-2 px-6 py-3 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors shadow-xs"
             >
               {t('Book Free Assessment', 'ফ্রি অ্যাসেসমেন্ট বুক করুন')}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               href="/track"
-              className="inline-flex min-h-[46px] items-center gap-2 px-5 py-3 text-sm font-medium text-white border border-white/25 hover:bg-white/10 rounded-md transition-colors"
+              className="inline-flex min-h-[46px] items-center gap-2 px-5 py-3 text-sm font-medium text-[#F3E5C2] border border-[#F3E5C2]/30 hover:bg-[#0F1E36] rounded-md transition-colors"
             >
               {t('Track File', 'ফাইল ট্র্যাক')}
             </Link>

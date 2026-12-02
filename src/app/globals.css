@@ -4,13 +4,21 @@
   --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", "Hind Siliguri", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand-navy: #0F1E36;
+  --color-brand-deep: #091324;
+  --color-brand-gold: #D49B2A;
+  --color-brand-gold-hover: #BC8720;
+  --color-brand-gold-text: #9A6D14;
+  --color-brand-champagne: #F3E5C2;
+  --color-brand-bg: #F8FAFC;
+  --color-brand-text: #1E293B;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f8f9fa;
-    color: #0b1f3a;
+    background-color: #F8FAFC;
+    color: #1E293B;
   }
 
   h1,

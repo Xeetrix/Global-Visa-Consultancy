@@ -187,9 +187,9 @@ export function PartnersTab({
         <div className="bg-white border border-slate-200 rounded-lg p-5">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>B2B Agents</span>
-            <Handshake className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+            <Handshake className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {counts['B2B Agent']}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
@@ -200,9 +200,9 @@ export function PartnersTab({
         <div className="bg-white border border-slate-200 rounded-lg p-5">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Service Partners</span>
-            <Wrench className="w-4 h-4 text-[#0B1F3A]" aria-hidden="true" />
+            <Wrench className="w-4 h-4 text-[#0F1E36]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {counts['Service Partner']}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
@@ -215,7 +215,7 @@ export function PartnersTab({
             <span>Universities</span>
             <Building2 className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0B1F3A] mt-2">
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#0F1E36] mt-2">
             {counts.University}
           </p>
           <p className="text-[11px] text-slate-500 mt-1">
@@ -236,8 +236,8 @@ export function PartnersTab({
               onClick={() => setFilterCat(cat)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 filterCat === cat
-                  ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+                  ? 'bg-[#0F1E36] text-[#F3E5C2] border-[#0F1E36]'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-[#D49B2A]/60 hover:text-[#0F1E36]'
               }`}
             >
               {cat}
@@ -250,7 +250,7 @@ export function PartnersTab({
             <button
               type="button"
               onClick={onOpenPartnerLedger}
-              className="px-3 py-2 text-xs font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+              className="px-3 py-2 text-xs font-medium text-[#0F1E36] bg-white border border-slate-300 hover:border-[#D49B2A] rounded-md cursor-pointer"
             >
               Open Partner Finance Ledger
             </button>
@@ -259,7 +259,7 @@ export function PartnersTab({
             <button
               type="button"
               onClick={() => onExportCsv('partners')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:border-[#0F1E36] rounded-md cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               Export CSV
@@ -269,7 +269,7 @@ export function PartnersTab({
             <button
               type="button"
               onClick={openNew}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               Add Partner
@@ -285,13 +285,13 @@ export function PartnersTab({
           className="bg-white border border-slate-200 rounded-lg p-6 space-y-4"
         >
           <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-            <h3 className="text-sm font-semibold text-[#0B1F3A]">
+            <h3 className="text-sm font-semibold text-[#0F1E36]">
               {form.partner_id ? `Edit Partner (${form.partner_id})` : 'Add New Partner'}
             </h3>
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="text-xs text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+              className="text-xs text-slate-500 hover:text-[#0F1E36] cursor-pointer"
             >
               Cancel
             </button>
@@ -299,7 +299,7 @@ export function PartnersTab({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div>
-              <label htmlFor="pt-cat" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-cat" className="block font-medium text-[#0F1E36] mb-1">
                 Partner Category *
               </label>
               <select
@@ -308,7 +308,7 @@ export function PartnersTab({
                 onChange={(e) =>
                   setForm((f) => ({ ...f, partner_type: e.target.value as PartnerCategory }))
                 }
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               >
                 {PARTNER_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -319,7 +319,7 @@ export function PartnersTab({
             </div>
 
             <div>
-              <label htmlFor="pt-org" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-org" className="block font-medium text-[#0F1E36] mb-1">
                 Organization / Institution Name *
               </label>
               <input
@@ -328,12 +328,12 @@ export function PartnersTab({
                 value={form.organization_name || ''}
                 onChange={(e) => setForm((f) => ({ ...f, organization_name: e.target.value }))}
                 placeholder="e.g., Sylhet Global Study Hub"
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-contact" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-contact" className="block font-medium text-[#0F1E36] mb-1">
                 Contact Person *
               </label>
               <input
@@ -341,12 +341,12 @@ export function PartnersTab({
                 required
                 value={form.contact_person || ''}
                 onChange={(e) => setForm((f) => ({ ...f, contact_person: e.target.value }))}
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-phone" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-phone" className="block font-medium text-[#0F1E36] mb-1">
                 Phone / WhatsApp
               </label>
               <input
@@ -354,12 +354,12 @@ export function PartnersTab({
                 value={form.phone || ''}
                 onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                 placeholder="+880 17XX-XXXXXX"
-                className="w-full h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-email" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-email" className="block font-medium text-[#0F1E36] mb-1">
                 Email Address
               </label>
               <input
@@ -367,12 +367,12 @@ export function PartnersTab({
                 type="email"
                 value={form.email || ''}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-country" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-country" className="block font-medium text-[#0F1E36] mb-1">
                 Country Focus
               </label>
               <input
@@ -380,12 +380,12 @@ export function PartnersTab({
                 value={form.country_focus || ''}
                 onChange={(e) => setForm((f) => ({ ...f, country_focus: e.target.value }))}
                 placeholder="Target destination countries or regions"
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-model" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-model" className="block font-medium text-[#0F1E36] mb-1">
                 Business Model
               </label>
               <select
@@ -398,7 +398,7 @@ export function PartnersTab({
                     business_model: e.target.value as PartnerBusinessModel,
                   }))
                 }
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
               >
                 {BUSINESS_MODELS.map((m) => (
                   <option key={m} value={m}>
@@ -409,7 +409,7 @@ export function PartnersTab({
             </div>
 
             <div>
-              <label htmlFor="pt-rate" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-rate" className="block font-medium text-[#0F1E36] mb-1">
                 Rate / Commission Terms
               </label>
               <input
@@ -418,12 +418,12 @@ export function PartnersTab({
                 value={form.rate_or_commission || ''}
                 onChange={(e) => setForm((f) => ({ ...f, rate_or_commission: e.target.value }))}
                 placeholder="e.g., BDT 20,000 / visa or 12% tuition"
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md disabled:opacity-60"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-payout" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-payout" className="block font-medium text-[#0F1E36] mb-1">
                 Bank / bKash Payout Account
               </label>
               <input
@@ -431,12 +431,12 @@ export function PartnersTab({
                 value={form.payout_account || ''}
                 onChange={(e) => setForm((f) => ({ ...f, payout_account: e.target.value }))}
                 placeholder="City Bank A/C ... or bKash ..."
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="pt-scope" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-scope" className="block font-medium text-[#0F1E36] mb-1">
                 Service Scope / Intake Notes
               </label>
               <input
@@ -444,12 +444,12 @@ export function PartnersTab({
                 value={form.service_scope || ''}
                 onChange={(e) => setForm((f) => ({ ...f, service_scope: e.target.value }))}
                 placeholder="e.g., Ministry Apostille, Certified Translation, March & Sept Intakes"
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="pt-portal" className="block font-medium text-[#0B1F3A] mb-1">
+              <label htmlFor="pt-portal" className="block font-medium text-[#0F1E36] mb-1">
                 Partner Portal / MOU Link (URL)
               </label>
               <input
@@ -458,7 +458,7 @@ export function PartnersTab({
                 value={form.portal_or_doc_url || ''}
                 onChange={(e) => setForm((f) => ({ ...f, portal_or_doc_url: e.target.value }))}
                 placeholder="https://..."
-                className="w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
               />
             </div>
           </div>
@@ -470,14 +470,14 @@ export function PartnersTab({
               onChange={(e) =>
                 setForm((f) => ({ ...f, status: e.target.value as 'Active' | 'Paused' }))
               }
-              className="h-9 px-3 text-xs bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-9 px-3 text-xs bg-[#F8FAFC] border border-slate-300 rounded-md focus:border-[#D49B2A] focus:outline-none"
             >
               <option value="Active">Active</option>
               <option value="Paused">Paused</option>
             </select>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+              className="px-5 py-2 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors cursor-pointer"
             >
               Save Partner
             </button>
@@ -502,7 +502,7 @@ export function PartnersTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#0B1F3A] text-sm truncate">
+                    <p className="font-semibold text-[#0F1E36] text-sm truncate">
                       {p.organization_name}
                     </p>
                     <p className="text-[11px] text-slate-500">
@@ -539,7 +539,7 @@ export function PartnersTab({
                     <button
                       type="button"
                       onClick={() => openEdit(p)}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-300 px-3 font-medium text-[#0B1F3A]"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-300 px-3 font-medium text-[#0F1E36] hover:border-[#D49B2A]"
                     >
                       <Pencil className="w-3.5 h-3.5" /> Edit
                     </button>
@@ -565,7 +565,7 @@ export function PartnersTab({
       <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+            <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Partner &amp; Category</th>
                 <th className="px-4 py-3 font-medium">Contact</th>
@@ -587,12 +587,12 @@ export function PartnersTab({
                   const countsRow = linkedClientCount(p.partner_id);
                   const portalHref = sanitizeExternalUrl(p.portal_or_doc_url);
                   return (
-                    <tr key={p.partner_id} className="hover:bg-slate-50">
+                    <tr key={p.partner_id} className="hover:bg-[#F8FAFC]">
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-semibold text-[#0B1F3A]">{p.organization_name}</p>
+                        <p className="font-semibold text-[#0F1E36]">{p.organization_name}</p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           <span className="font-mono">{p.partner_id}</span> ·{' '}
-                          <span className="font-medium text-[#1D4ED8]">{p.partner_type}</span> ·{' '}
+                          <span className="font-semibold text-[#9A6D14]">{p.partner_type}</span> ·{' '}
                           {p.country_focus || 'Multi-Country'}
                         </p>
                         {p.service_scope && (
@@ -600,12 +600,12 @@ export function PartnersTab({
                         )}
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-medium text-[#0B1F3A]">{p.contact_person}</p>
+                        <p className="font-medium text-[#0F1E36]">{p.contact_person}</p>
                         <p className="font-mono text-[11px] text-slate-600">{p.phone}</p>
                         <p className="text-[11px] text-slate-500">{p.email}</p>
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-medium text-[#0B1F3A]">{p.business_model}</p>
+                        <p className="font-medium text-[#0F1E36]">{p.business_model}</p>
                         <p className="text-[11px] text-slate-600 mt-0.5">{p.rate_or_commission}</p>
                         {p.payout_account && (
                           <p className="font-mono text-[10px] text-slate-500 mt-0.5">
@@ -634,7 +634,7 @@ export function PartnersTab({
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label={`Open portal for ${p.organization_name}`}
-                              className="p-1.5 text-slate-500 hover:text-[#1D4ED8]"
+                              className="p-1.5 text-slate-500 hover:text-[#9A6D14]"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
@@ -644,7 +644,7 @@ export function PartnersTab({
                               type="button"
                               onClick={() => openEdit(p)}
                               aria-label={`Edit ${p.organization_name}`}
-                              className="p-1.5 text-slate-600 hover:text-[#0B1F3A] cursor-pointer"
+                              className="p-1.5 text-slate-600 hover:text-[#0F1E36] cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>

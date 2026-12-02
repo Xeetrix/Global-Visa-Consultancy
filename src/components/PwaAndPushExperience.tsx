@@ -169,13 +169,13 @@ export function PwaAndPushExperience() {
         <div
           role="region"
           aria-label="Instant alerts and app install"
-          className="no-print fixed bottom-4 left-4 right-20 sm:right-auto sm:max-w-lg z-40 bg-[#0B1F3A] text-white border border-white/15 rounded-lg px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3"
+          className="no-print fixed bottom-4 left-4 right-20 sm:right-auto sm:max-w-lg z-40 bg-[#091324] text-white border border-[#D49B2A]/35 rounded-lg px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             {pushStatus === 'enabled' ? (
               <BellRing className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
             ) : (
-              <Bell className="w-4 h-4 text-blue-300 shrink-0" aria-hidden="true" />
+              <Bell className="w-4 h-4 text-[#D49B2A] shrink-0" aria-hidden="true" />
             )}
             <p className="text-xs leading-snug text-slate-100">
               {feedback ||
@@ -192,7 +192,7 @@ export function PwaAndPushExperience() {
                 type="button"
                 disabled={pushStatus === 'subscribing'}
                 onClick={() => void handleEnableNotifications()}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                className="px-3 py-1.5 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors whitespace-nowrap cursor-pointer"
               >
                 {pushStatus === 'subscribing'
                   ? t('Enabling...', 'চালু হচ্ছে...')
@@ -203,7 +203,7 @@ export function PwaAndPushExperience() {
               <button
                 type="button"
                 onClick={() => void handleInstallApp()}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#0B1F3A] bg-white hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#0F1E36] bg-[#F8FAFC] hover:bg-[#F3E5C2] rounded-md transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 {t('Install App', 'অ্যাপ ইনস্টল')}
@@ -216,7 +216,7 @@ export function PwaAndPushExperience() {
                 setShowPushBar(false);
                 window.localStorage.setItem('gvc_push_dismissed', '1');
               }}
-              className="p-1 text-slate-300 hover:text-white rounded-sm cursor-pointer"
+              className="p-1 text-slate-300 hover:text-[#F3E5C2] rounded-sm cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

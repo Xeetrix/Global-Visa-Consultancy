@@ -241,7 +241,7 @@ export default function MediaUploader({
           <button
             type="button"
             onClick={() => setShowUrlInput((s) => !s)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#9A6D14] hover:underline"
           >
             <Link2 className="h-3.5 w-3.5" />
             <span>
@@ -290,12 +290,12 @@ export default function MediaUploader({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F1F5F9] disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F1E36] hover:border-[#D49B2A] hover:bg-[#F8FAFC] disabled:opacity-50"
               >
                 {uploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1D4ED8]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9A6D14]" />
                 ) : (
-                  <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  <Upload className="h-3.5 w-3.5 text-[#9A6D14]" />
                 )}
                 <span>
                   {uploading
@@ -318,18 +318,18 @@ export default function MediaUploader({
         ) : value && isPdfUrl ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F3E5C2]/40 text-[#9A6D14]">
                 <FileText className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[#0B1F3A]">
+                <p className="truncate text-xs font-semibold text-[#0F1E36]">
                   {lang === 'bn' ? 'সংযুক্ত ডকুমেন্ট / PDF' : 'Attached Document / PDF'}
                 </p>
                 <a
                   href={value}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9A6D14] hover:underline"
                 >
                   <span>{lang === 'bn' ? 'ফাইল দেখুন' : 'Open attachment'}</span>
                   <ExternalLink className="h-3 w-3" />
@@ -340,7 +340,7 @@ export default function MediaUploader({
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-[#F8FAFC]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F1E36] hover:border-[#D49B2A] hover:bg-[#F8FAFC]"
             >
               {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
               <span>{lang === 'bn' ? 'বদলান' : 'Replace'}</span>
@@ -348,7 +348,7 @@ export default function MediaUploader({
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-3 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#1D4ED8] shadow-xs border border-[#E2E8F0]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#9A6D14] shadow-xs border border-[#F3E5C2]">
               {pdfOnly ? <FileText className="h-5 w-5" /> : <ImagePlus className="h-5 w-5" />}
             </div>
             <p className="mt-2 text-xs font-medium text-[#334155]">
@@ -365,7 +365,7 @@ export default function MediaUploader({
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#16345C] disabled:opacity-60"
+              className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#0F1E36] px-4 py-2 text-xs font-semibold text-[#F3E5C2] transition-colors hover:bg-[#193052] disabled:opacity-60"
             >
               {uploading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -421,7 +421,7 @@ export default function MediaUploader({
               ? 'https://drive.google.com/file/d/.../view'
               : 'https://lh3.googleusercontent.com/... or Google Drive share link'
           }
-          className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-xs text-[#0B1F3A] focus:border-[#1D4ED8] focus:outline-none"
+          className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
         />
       ) : null}
 

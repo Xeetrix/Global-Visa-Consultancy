@@ -21,6 +21,8 @@ import {
   X,
 } from 'lucide-react';
 import { canAccessTab, type AdminTabId } from '@/lib/permissions';
+import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
+import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
 import { useLanguage } from '../LanguageProvider';
 import ConfirmDialog, { type ConfirmDialogOptions } from '../ConfirmDialog';
 import { AdminAuthGate, type AdminUser } from './AdminAuthGate';
@@ -392,24 +394,37 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
       ? bundle.employees.find((e) => e.employee_id === permDrawerEmpId) || null
       : null;
 
+  const sidebarLogoSrc = normalizeDriveImageUrl(bundle?.settings.logo_url) || DEFAULT_BRAND_LOGO;
+
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#0B1F3A] flex">
-      {/* Fixed Desktop Sidebar (240px) */}
+    <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex">
+      {/* Fixed Desktop Sidebar (240px) — Deep Satin Navy */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 w-60 bg-[#0B1F3A] text-white flex flex-col justify-between transition-transform duration-150 lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-40 w-60 bg-[#091324] text-white border-r border-[#D49B2A]/20 flex flex-col justify-between transition-transform duration-150 lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="overflow-y-auto">
-          <div className="h-16 px-5 border-b border-white/10 flex items-center justify-between">
-            <span className="font-serif text-base font-semibold tracking-tight truncate">
-              {companyName}
-            </span>
+          <div className="h-16 px-4 border-b border-white/10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D49B2A]/50 bg-[#F8FAFC] p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={sidebarLogoSrc}
+                  alt={companyName}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <span className="font-serif text-sm font-semibold tracking-tight text-white truncate">
+                {companyName}
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Close sidebar"
-              className="lg:hidden text-slate-300 hover:text-white cursor-pointer"
+              className="lg:hidden text-slate-300 hover:text-white cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -428,10 +443,10 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                     setActiveTab(item.id);
                     setSidebarOpen(false);
                   }}
-                  className={`w-full min-h-[42px] flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  className={`w-full min-h-[42px] flex items-center gap-2.5 px-3 py-2.5 text-xs rounded-md transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#1D4ED8] text-white'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#D49B2A] text-[#091324] font-semibold shadow-xs'
+                      : 'text-slate-300 font-medium hover:bg-[#0F1E36] hover:text-[#F3E5C2]'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -445,14 +460,14 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         <div className="p-4 border-t border-white/10 space-y-3 text-xs">
           <div>
             <p className="font-medium text-white truncate">{user.fullName}</p>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="text-[11px] text-[#F3E5C2]/75 truncate">
               {user.role} · {permissions.length} perms
             </p>
           </div>
           <div className="flex items-center gap-2">
             <a
               href="/"
-              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] bg-white/10 hover:bg-white/15 rounded-sm text-white"
+              className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] bg-[#0F1E36] hover:bg-[#193052] border border-[#D49B2A]/25 rounded-sm text-[#F3E5C2]"
             >
               Public Site
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -465,7 +480,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                 setBundle(null);
               }}
               aria-label="Sign out"
-              className="p-1.5 bg-white/10 hover:bg-white/15 rounded-sm text-slate-200 cursor-pointer"
+              className="p-1.5 bg-[#0F1E36] hover:bg-[#193052] border border-white/10 rounded-sm text-slate-200 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
@@ -477,7 +492,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-30 bg-[#0B1F3A]/45 lg:hidden"
+          className="fixed inset-0 z-30 bg-[#091324]/55 lg:hidden"
           aria-hidden="true"
         />
       )}
@@ -490,14 +505,14 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open admin sidebar"
-              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center text-[#0B1F3A] hover:bg-slate-100 rounded-md cursor-pointer"
+              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center text-[#0F1E36] hover:bg-[#F3E5C2]/35 rounded-md cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-500 truncate">
               <span className="hidden sm:inline">{lang === 'bn' ? 'অপারেশনস' : 'Operations'}</span>
               <span className="hidden sm:inline" aria-hidden="true">/</span>
-              <span className="font-semibold text-[#0B1F3A] truncate">
+              <span className="font-semibold text-[#0F1E36] truncate">
                 {lang === 'bn' ? activeNav.labelBn : activeNav.label}
               </span>
             </div>
@@ -519,7 +534,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   ? 'লিড, স্টুডেন্ট, পাসপোর্ট বা পার্টনার খুঁজুন...'
                   : 'Jump to Lead, Student, Passport, or Partner...'
               }
-              className="w-full h-9 pl-8 pr-3 text-xs bg-[#F8F9FA] border border-slate-200 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+              className="w-full h-9 pl-8 pr-3 text-xs bg-[#F8FAFC] border border-slate-200 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
             />
             {quickSearchResults.length > 0 && (
               <div className="absolute left-0 right-0 top-10 bg-white border border-slate-200 rounded-lg shadow-xl z-50 divide-y divide-slate-100 overflow-hidden">
@@ -528,13 +543,13 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                     key={`${item.type}-${item.id}`}
                     type="button"
                     onClick={item.onSelect}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#F3E5C2]/20 flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#0B1F3A] truncate">{item.title}</p>
+                      <p className="text-xs font-semibold text-[#0F1E36] truncate">{item.title}</p>
                       <p className="text-[11px] text-slate-500 truncate">{item.subtitle}</p>
                     </div>
-                    <span className="font-mono text-[10px] font-medium text-[#1D4ED8] shrink-0">
+                    <span className="font-mono text-[10px] font-semibold text-[#9A6D14] shrink-0">
                       {item.type}
                     </span>
                   </button>
@@ -548,9 +563,9 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               type="button"
               onClick={toggleLang}
               aria-label="Switch admin language between English and Bangla"
-              className="inline-flex min-h-[38px] items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-md whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0F1E36] bg-[#F8FAFC] hover:bg-[#F3E5C2]/35 border border-slate-200 rounded-md whitespace-nowrap cursor-pointer"
             >
-              <Globe className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+              <Globe className="w-3.5 h-3.5 text-[#D49B2A]" aria-hidden="true" />
               <span>{lang === 'bn' ? 'EN' : 'বাংলা'}</span>
             </button>
             <button
@@ -559,13 +574,13 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
               disabled={loading}
               aria-label="Refresh live data"
               title="Refresh live data"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md cursor-pointer disabled:opacity-50"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[#1E293B] hover:text-[#0F1E36] border border-slate-200 rounded-md cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <a
               href="/track"
-              className="hidden sm:inline-flex items-center px-3 py-2 text-xs font-medium text-slate-600 hover:text-[#0B1F3A] border border-slate-200 rounded-md whitespace-nowrap"
+              className="hidden sm:inline-flex items-center px-3 py-2 text-xs font-medium text-[#1E293B] hover:text-[#0F1E36] border border-slate-200 rounded-md whitespace-nowrap"
             >
               {lang === 'bn' ? 'পাবলিক ট্র্যাকার' : 'Public Tracker'}
             </a>
@@ -575,9 +590,9 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         {savingAction && (
           <div
             role="status"
-            className="no-print mx-6 mt-4 px-4 py-2.5 rounded-md border border-blue-200 bg-blue-50/70 text-[#1D4ED8] text-xs font-medium flex items-center gap-2"
+            className="no-print mx-6 mt-4 px-4 py-2.5 rounded-md border border-[#D49B2A]/45 bg-[#F3E5C2]/35 text-[#0F1E36] text-xs font-medium flex items-center gap-2"
           >
-            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0 text-[#9A6D14]" aria-hidden="true" />
             <span>Saving changes...</span>
           </div>
         )}
@@ -758,11 +773,17 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                  active ? 'text-[#1D4ED8]' : 'text-slate-500'
+                className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium cursor-pointer ${
+                  active ? 'text-[#0F1E36] font-semibold' : 'text-slate-500'
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-[#D49B2A]"
+                  />
+                )}
+                <Icon className={`h-4 w-4 ${active ? 'text-[#D49B2A]' : ''}`} aria-hidden="true" />
                 <span className="truncate">{lang === 'bn' ? item.shortBn : item.shortEn}</span>
               </button>
             );

@@ -421,7 +421,7 @@ export function CmsTab({
             onClick={() => setSub('countries')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'countries'
-                ? 'bg-[#0B1F3A] text-white'
+                ? 'bg-[#0F1E36] text-[#F3E5C2]'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
@@ -434,7 +434,7 @@ export function CmsTab({
             onClick={() => setSub('notices')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'notices'
-                ? 'bg-[#0B1F3A] text-white'
+                ? 'bg-[#0F1E36] text-[#F3E5C2]'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
@@ -447,7 +447,7 @@ export function CmsTab({
             onClick={() => setSub('blogs')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'blogs'
-                ? 'bg-[#0B1F3A] text-white'
+                ? 'bg-[#0F1E36] text-[#F3E5C2]'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
@@ -460,7 +460,7 @@ export function CmsTab({
             onClick={() => setSub('stories')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-md cursor-pointer ${
               sub === 'stories'
-                ? 'bg-[#0B1F3A] text-white'
+                ? 'bg-[#0F1E36] text-[#F3E5C2]'
                 : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
@@ -484,7 +484,7 @@ export function CmsTab({
                 setEditingCountry(null);
                 setCountryModalOpen(true);
               }}
-              className="inline-flex min-h-[42px] items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+              className="inline-flex min-h-[42px] items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               {bn ? 'নতুন দেশ যোগ করুন' : 'Add Country'}
@@ -493,8 +493,8 @@ export function CmsTab({
 
           {countries.length === 0 ? (
             <div className="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center space-y-3">
-              <Globe2 className="w-8 h-8 text-[#1D4ED8] mx-auto" aria-hidden="true" />
-              <p className="text-sm font-semibold text-[#0B1F3A]">
+              <Globe2 className="w-8 h-8 text-[#D49B2A] mx-auto" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[#0F1E36]">
                 {bn ? 'এখনো কোনো দেশ যুক্ত করা হয়নি' : 'No countries added yet'}
               </p>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -515,7 +515,7 @@ export function CmsTab({
                     className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-16 h-12 rounded-md overflow-hidden shrink-0 border border-slate-200 bg-gradient-to-br from-[#0B1F3A] to-[#1D4ED8] flex items-center justify-center text-white font-serif text-sm font-semibold">
+                      <div className="w-16 h-12 rounded-md overflow-hidden shrink-0 border border-[#D49B2A]/40 bg-gradient-to-br from-[#091324] to-[#0F1E36] flex items-center justify-center text-[#F3E5C2] font-serif text-sm font-semibold">
                         {thumb ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -529,7 +529,7 @@ export function CmsTab({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold text-sm text-[#0B1F3A] truncate">
+                        <p className="font-semibold text-sm text-[#0F1E36] truncate">
                           {c.name_en} {c.name_bn ? `(${c.name_bn})` : ''}
                         </p>
                         <p className="text-[11px] text-slate-600 truncate mt-0.5">
@@ -548,7 +548,7 @@ export function CmsTab({
                           setEditingCountry(c);
                           setCountryModalOpen(true);
                         }}
-                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-md font-medium text-[#0B1F3A] hover:border-[#0B1F3A] cursor-pointer"
+                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-md font-medium text-[#0F1E36] hover:border-[#0F1E36] cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                         {bn ? 'এডিট ও ভিসা' : 'Edit & Visas'}
@@ -619,7 +619,7 @@ export function CmsTab({
             onSubmit={handleSaveNotice}
             className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
-            <h3 className="text-sm font-semibold text-[#0B1F3A]">
+            <h3 className="text-sm font-semibold text-[#0F1E36]">
               {noticeForm.notice_id
                 ? bn
                   ? `নোটিশ এডিট (${noticeForm.notice_id})`
@@ -634,19 +634,19 @@ export function CmsTab({
                 value={noticeForm.title_en || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, title_en: e.target.value }))}
                 placeholder="Notice Title (EN) *"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={noticeForm.title_bn || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, title_bn: e.target.value }))}
                 placeholder="নোটিশ শিরোনাম (বাংলা)"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={noticeForm.category || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, category: e.target.value }))}
                 placeholder="Category (Embassy Update / Intake Deadline)"
-                className="sm:col-span-2 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-2 h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <textarea
                 rows={2}
@@ -654,14 +654,14 @@ export function CmsTab({
                 value={noticeForm.summary_en || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, summary_en: e.target.value }))}
                 placeholder="Summary (EN) *"
-                className="p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <textarea
                 rows={2}
                 value={noticeForm.summary_bn || ''}
                 onChange={(e) => setNoticeForm((f) => ({ ...f, summary_bn: e.target.value }))}
                 placeholder="বিস্তারিত (বাংলা)"
-                className="p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
             </div>
 
@@ -695,7 +695,7 @@ export function CmsTab({
                   />
                   {bn ? 'হোমপেজে পিন করুন' : 'Pin on Homepage'}
                 </label>
-                <label className="inline-flex items-center gap-1.5 text-[#1D4ED8] font-medium">
+                <label className="inline-flex items-center gap-1.5 text-[#9A6D14] font-medium">
                   <input
                     type="checkbox"
                     checked={noticeForm.send_push}
@@ -718,7 +718,7 @@ export function CmsTab({
                 )}
                 <button
                   type="submit"
-                  className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
                 >
                   {bn ? 'নোটিশ পাবলিশ করুন' : 'Save & Publish Notice'}
                 </button>
@@ -730,9 +730,9 @@ export function CmsTab({
             {notices.map((n) => (
               <div key={n.notice_id} className="px-4 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#0B1F3A] truncate">
+                  <p className="font-semibold text-[#0F1E36] truncate">
                     {n.title_en}{' '}
-                    {n.is_pinned && <span className="text-[#1D4ED8] font-normal">(Pinned)</span>}
+                    {n.is_pinned && <span className="text-[#9A6D14] font-normal">(Pinned)</span>}
                   </p>
                   <p className="text-[11px] text-slate-500">
                     {n.notice_id} · {n.category} · {n.publish_date}
@@ -743,7 +743,7 @@ export function CmsTab({
                     type="button"
                     onClick={() => setNoticeForm({ ...n, send_push: false })}
                     aria-label={`Edit notice ${n.title_en}`}
-                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -796,7 +796,7 @@ export function CmsTab({
             onSubmit={handleSaveBlog}
             className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
-            <h3 className="text-sm font-semibold text-[#0B1F3A]">
+            <h3 className="text-sm font-semibold text-[#0F1E36]">
               {blogForm.slug
                 ? bn
                   ? `ব্লগ এডিট (${blogForm.slug})`
@@ -811,31 +811,31 @@ export function CmsTab({
                 value={blogForm.title_en || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, title_en: e.target.value }))}
                 placeholder="Article Title (EN) *"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.title_bn || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, title_bn: e.target.value }))}
                 placeholder="আর্টিকেল শিরোনাম (বাংলা)"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.slug || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, slug: e.target.value }))}
                 placeholder="Slug (auto if blank)"
-                className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.category || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, category: e.target.value }))}
                 placeholder="Category"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={blogForm.author_name || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, author_name: e.target.value }))}
                 placeholder="Author Name"
-                className="sm:col-span-2 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-2 h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <div className="sm:col-span-3">
                 <MediaUploader
@@ -857,7 +857,7 @@ export function CmsTab({
                 value={blogForm.excerpt_en || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, excerpt_en: e.target.value }))}
                 placeholder="Excerpt (EN)"
-                className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-3 p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <textarea
                 rows={4}
@@ -865,19 +865,19 @@ export function CmsTab({
                 value={blogForm.content_en || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, content_en: e.target.value }))}
                 placeholder="Markdown Content (EN) *"
-                className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-3 p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <textarea
                 rows={3}
                 value={blogForm.content_bn || ''}
                 onChange={(e) => setBlogForm((f) => ({ ...f, content_bn: e.target.value }))}
                 placeholder="আর্টিকেল কনটেন্ট (বাংলা)"
-                className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-3 p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-1.5 text-[#1D4ED8] font-medium">
+              <label className="inline-flex items-center gap-1.5 text-[#9A6D14] font-medium">
                 <input
                   type="checkbox"
                   checked={blogForm.send_push}
@@ -897,7 +897,7 @@ export function CmsTab({
                 )}
                 <button
                   type="submit"
-                  className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
                 >
                   {bn ? 'ব্লগ পাবলিশ করুন' : 'Publish Blog Guide'}
                 </button>
@@ -909,7 +909,7 @@ export function CmsTab({
             {blogs.map((b) => (
               <div key={b.slug} className="px-4 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#0B1F3A] truncate">{b.title_en}</p>
+                  <p className="font-semibold text-[#0F1E36] truncate">{b.title_en}</p>
                   <p className="text-[11px] text-slate-500">
                     /blog/{b.slug} · {b.category} · {b.published_at}
                   </p>
@@ -919,7 +919,7 @@ export function CmsTab({
                     type="button"
                     onClick={() => setBlogForm({ ...b, send_push: false })}
                     aria-label={`Edit blog ${b.title_en}`}
-                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -945,7 +945,7 @@ export function CmsTab({
             onSubmit={handleSaveStory}
             className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
           >
-            <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-1.5">
+            <h3 className="text-sm font-semibold text-[#0F1E36] flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-[#16A34A]" aria-hidden="true" />
               {storyForm.id
                 ? bn
@@ -961,39 +961,39 @@ export function CmsTab({
                 value={storyForm.applicant_name || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, applicant_name: e.target.value }))}
                 placeholder="Applicant Name (e.g., Farhana T.) *"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 required
                 value={storyForm.country_name_en || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, country_name_en: e.target.value }))}
                 placeholder="Country (EN) *"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={storyForm.country_name_bn || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, country_name_bn: e.target.value }))}
                 placeholder="দেশ (বাংলা)"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 required
                 value={storyForm.visa_type || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, visa_type: e.target.value }))}
                 placeholder="Visa Type *"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={storyForm.institution || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, institution: e.target.value }))}
                 placeholder="University / Employer"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <input
                 value={storyForm.approval_days || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, approval_days: e.target.value }))}
                 placeholder="Approval Time (e.g., 16 Working Days)"
-                className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <div className="sm:col-span-3">
                 <MediaUploader
@@ -1015,14 +1015,14 @@ export function CmsTab({
                 value={storyForm.quote_en || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, quote_en: e.target.value }))}
                 placeholder="Client Testimonial Quote (EN)"
-                className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-3 p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
               <textarea
                 rows={2}
                 value={storyForm.quote_bn || ''}
                 onChange={(e) => setStoryForm((f) => ({ ...f, quote_bn: e.target.value }))}
                 placeholder="ক্লায়েন্ট রিভিউ (বাংলা)"
-                className="sm:col-span-3 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+                className="sm:col-span-3 p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
               />
             </div>
             <div className="flex justify-end gap-2">
@@ -1037,7 +1037,7 @@ export function CmsTab({
               )}
               <button
                 type="submit"
-                className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+                className="min-h-[40px] px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
               >
                 {bn ? 'সাকসেস স্টোরি সেভ করুন' : 'Save Success Story'}
               </button>
@@ -1048,7 +1048,7 @@ export function CmsTab({
             {successStories.map((s) => (
               <div key={s.id} className="px-4 py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#0B1F3A] truncate">
+                  <p className="font-semibold text-[#0F1E36] truncate">
                     {s.applicant_name} — {s.country_name_en} ({s.visa_type})
                   </p>
                   <p className="text-[11px] text-slate-500">
@@ -1060,7 +1060,7 @@ export function CmsTab({
                     type="button"
                     onClick={() => setStoryForm(s)}
                     aria-label={`Edit story ${s.applicant_name}`}
-                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -1222,14 +1222,14 @@ export function MarketingTab({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-lg p-4">
           <p className="text-slate-500">Facebook &amp; Instagram</p>
-          <p className="font-semibold text-[#0B1F3A] mt-1">
+          <p className="font-semibold text-[#0F1E36] mt-1">
             {meta?.socialStatus.facebookConfigured ? 'Facebook Ready' : 'Facebook Pending'} ·{' '}
             {meta?.socialStatus.instagramConfigured ? 'Instagram Ready' : 'Instagram Pending'}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
           <p className="text-slate-500">LinkedIn, YouTube &amp; TikTok</p>
-          <p className="font-semibold text-[#0B1F3A] mt-1">
+          <p className="font-semibold text-[#0F1E36] mt-1">
             {meta?.socialStatus.webhookConfigured ? 'Connected' : 'Pending Setup'}
           </p>
         </div>
@@ -1237,7 +1237,7 @@ export function MarketingTab({
           <p className="text-slate-500">
             {bn ? 'পুশ সাবস্ক্রাইবার ডিভাইস' : 'Push Notification Subscribers'}
           </p>
-          <p className="font-semibold text-[#0B1F3A] mt-1">
+          <p className="font-semibold text-[#0F1E36] mt-1">
             <span className="font-mono">{meta?.subscriberCount ?? 0}</span> active devices
           </p>
         </div>
@@ -1250,8 +1250,8 @@ export function MarketingTab({
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
-              <BellRing className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[#0F1E36] flex items-center gap-2">
+              <BellRing className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
               {bn
                 ? 'ইনস্ট্যান্ট পুশ নোটিফিকেশন ব্রডকাস্ট'
                 : 'Instant Push Notification Broadcast'}
@@ -1268,26 +1268,26 @@ export function MarketingTab({
               value={pushTitle}
               onChange={(e) => setPushTitle(e.target.value)}
               placeholder="Alert Headline (e.g., Germany Intake Open!)"
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
               value={pushBody}
               onChange={(e) => setPushBody(e.target.value)}
               placeholder="Short notification message..."
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               value={pushUrl}
               onChange={(e) => setPushUrl(e.target.value)}
               placeholder="Target link (e.g., /notices)"
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
           </div>
           <div className="flex justify-end">
             <button
               type="submit"
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
               {bn ? 'পুশ ব্রডকাস্ট পাঠান' : 'Send Push Broadcast Now'}
@@ -1302,7 +1302,7 @@ export function MarketingTab({
           onSubmit={handleSavePost}
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-4"
         >
-          <h3 className="text-sm font-semibold text-[#0B1F3A]">
+          <h3 className="text-sm font-semibold text-[#0F1E36]">
             {form.post_id
               ? `Edit Social Post (${form.post_id})`
               : bn
@@ -1319,7 +1319,7 @@ export function MarketingTab({
                   platform: e.target.value as MarketingPost['platform'],
                 }))
               }
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             >
               <option value="Facebook">Facebook</option>
               <option value="Instagram">Instagram</option>
@@ -1331,14 +1331,14 @@ export function MarketingTab({
               type="date"
               value={form.scheduled_date || ''}
               onChange={(e) => setForm((f) => ({ ...f, scheduled_date: e.target.value }))}
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
               value={form.title || ''}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="Campaign Title *"
-              className="sm:col-span-2 h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="sm:col-span-2 h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <textarea
               rows={2}
@@ -1346,7 +1346,7 @@ export function MarketingTab({
               value={form.caption_brief || ''}
               onChange={(e) => setForm((f) => ({ ...f, caption_brief: e.target.value }))}
               placeholder="Post caption text *"
-              className="sm:col-span-4 p-2.5 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="sm:col-span-4 p-2.5 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <div className="sm:col-span-4">
               <MediaUploader
@@ -1367,7 +1367,7 @@ export function MarketingTab({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer"
+              className="min-h-[40px] px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               {bn ? 'ক্যালেন্ডারে সেভ করুন' : 'Save to Calendar'}
             </button>
@@ -1388,10 +1388,10 @@ export function MarketingTab({
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-[#1D4ED8]">
+                  <span className="font-mono text-[11px] font-semibold text-[#9A6D14]">
                     {post.platform}
                   </span>
-                  <span className="font-semibold text-[#0B1F3A]">{post.title}</span>
+                  <span className="font-semibold text-[#0F1E36]">{post.title}</span>
                   <span className="font-mono text-[11px] text-slate-500">
                     ({post.scheduled_date} · {post.status})
                   </span>
@@ -1417,7 +1417,7 @@ export function MarketingTab({
                   <button
                     type="button"
                     onClick={() => void handleDirectPublish(post)}
-                    className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded cursor-pointer"
+                    className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded cursor-pointer"
                   >
                     <Send className="w-3 h-3" aria-hidden="true" />
                     Publish to {post.platform}
@@ -1429,7 +1429,7 @@ export function MarketingTab({
                       type="button"
                       onClick={() => setForm(post)}
                       aria-label={`Edit post ${post.title}`}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -1550,14 +1550,14 @@ export function TeamTab({
       {/* Attendance Action Strip */}
       <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-[#0B1F3A] flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-[#0F1E36] flex items-center gap-2">
+            <Clock className="w-4 h-4 text-[#D49B2A]" aria-hidden="true" />
             {bn
               ? 'দৈনিক স্টাফ অ্যাটেনডেন্স ও সকাল ১০:৩০ এলার্ট'
               : 'Daily Staff Attendance & 10:30 AM Alert Desk'}
           </h3>
           <p className="text-slate-500 mt-0.5">
-            Signed in as <span className="font-mono text-[#0B1F3A]">{currentUserEmail}</span>
+            Signed in as <span className="font-mono text-[#0F1E36]">{currentUserEmail}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1587,7 +1587,7 @@ export function TeamTab({
                   'Morning attendance audit completed & alerts dispatched.'
                 )
               }
-              className="min-h-[40px] px-3.5 py-2 font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 font-medium text-[#0F1E36] bg-white border border-slate-300 hover:border-[#0F1E36] rounded-md cursor-pointer"
             >
               {bn ? '১০:৩০ মিসিং এলার্ট চালান' : 'Run 10:30 AM Missing Alert'}
             </button>
@@ -1601,7 +1601,7 @@ export function TeamTab({
           onSubmit={handleSaveEmployee}
           className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
         >
-          <h3 className="text-sm font-semibold text-[#0B1F3A]">
+          <h3 className="text-sm font-semibold text-[#0F1E36]">
             {empForm.employee_id
               ? `Edit Staff (${empForm.employee_id})`
               : bn
@@ -1614,7 +1614,7 @@ export function TeamTab({
               value={empForm.full_name || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, full_name: e.target.value }))}
               placeholder="Staff Full Name *"
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               required
@@ -1622,13 +1622,13 @@ export function TeamTab({
               value={empForm.email || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="Staff Login Email *"
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               value={empForm.phone || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, phone: e.target.value }))}
               placeholder="Phone"
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <select
               aria-label="Staff role"
@@ -1636,7 +1636,7 @@ export function TeamTab({
               onChange={(e) =>
                 setEmpForm((f) => ({ ...f, role: e.target.value as EmployeeRole }))
               }
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             >
               {EMPLOYEE_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -1648,7 +1648,7 @@ export function TeamTab({
               value={empForm.department || ''}
               onChange={(e) => setEmpForm((f) => ({ ...f, department: e.target.value }))}
               placeholder="Department"
-              className="h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
             <input
               type="password"
@@ -1657,7 +1657,7 @@ export function TeamTab({
               placeholder={
                 empForm.employee_id ? 'New PIN (leave blank to keep)' : 'Set 4–16 char PIN *'
               }
-              className="h-10 px-3 font-mono bg-[#F8F9FA] border border-slate-300 rounded-md"
+              className="h-10 px-3 font-mono bg-[#F8FAFC] border border-slate-300 rounded-md"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -1682,7 +1682,7 @@ export function TeamTab({
             )}
             <button
               type="submit"
-              className="min-h-[40px] px-4 py-2 font-medium text-white bg-[#0B1F3A] rounded-md cursor-pointer"
+              className="min-h-[40px] px-4 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer"
             >
               {bn ? 'স্টাফ সেভ করুন' : 'Save Staff Account'}
             </button>
@@ -1700,7 +1700,7 @@ export function TeamTab({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-semibold text-sm text-[#0B1F3A]">{emp.full_name}</p>
+                  <p className="font-semibold text-sm text-[#0F1E36]">{emp.full_name}</p>
                   <p className="font-mono text-[11px] text-slate-500">{emp.email}</p>
                   <p className="text-[11px] text-slate-600 mt-0.5">
                     {emp.role} · {emp.department}
@@ -1719,7 +1719,7 @@ export function TeamTab({
                   <button
                     type="button"
                     onClick={() => onOpenPermissions(emp)}
-                    className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 font-medium text-[#1D4ED8] bg-blue-50 border border-[#1D4ED8]/30 rounded cursor-pointer"
+                    className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 font-semibold text-[#0F1E36] bg-[#F3E5C2]/30 border border-[#D49B2A]/50 hover:bg-[#F3E5C2]/55 rounded cursor-pointer"
                   >
                     <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                     Permissions
@@ -1758,7 +1758,7 @@ export function TeamTab({
         <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500">
+              <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">Staff Member</th>
                   <th className="px-4 py-3 font-medium">Role &amp; Department</th>
@@ -1770,11 +1770,11 @@ export function TeamTab({
                 {employees.map((emp) => (
                   <tr key={emp.employee_id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0B1F3A]">{emp.full_name}</p>
+                      <p className="font-semibold text-[#0F1E36]">{emp.full_name}</p>
                       <p className="font-mono text-[11px] text-slate-500">{emp.email}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-[#0B1F3A]">{emp.role}</p>
+                      <p className="font-medium text-[#0F1E36]">{emp.role}</p>
                       <p className="text-[11px] text-slate-500">{emp.department}</p>
                     </td>
                     <td className="px-4 py-3">
@@ -1796,7 +1796,7 @@ export function TeamTab({
                           <button
                             type="button"
                             onClick={() => onOpenPermissions(emp)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium text-[#1D4ED8] bg-blue-50 border border-[#1D4ED8]/30 hover:bg-blue-100 rounded cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 font-semibold text-[#0F1E36] bg-[#F3E5C2]/30 border border-[#D49B2A]/50 hover:bg-[#F3E5C2]/55 rounded cursor-pointer"
                           >
                             <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                             Permissions (51)
@@ -1808,7 +1808,7 @@ export function TeamTab({
                               type="button"
                               onClick={() => setEmpForm({ ...emp, new_pin: '' })}
                               aria-label={`Edit staff ${emp.full_name}`}
-                              className="p-1.5 text-slate-500 hover:text-[#0B1F3A] cursor-pointer"
+                              className="p-1.5 text-slate-500 hover:text-[#0F1E36] cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -1836,14 +1836,14 @@ export function TeamTab({
 
       {/* Attendance Log */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="px-4 py-2.5 bg-[#F8F9FA] border-b border-slate-200 font-semibold text-[#0B1F3A]">
+        <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-200 font-semibold text-[#0F1E36]">
           {bn ? 'সাম্প্রতিক অ্যাটেনডেন্স লগ' : 'Recent Attendance Logs'} ({attendance.length})
         </div>
         <div className="divide-y divide-slate-100">
           {attendance.slice(0, 12).map((a) => (
             <div key={a.log_id} className="px-4 py-2.5 flex items-center justify-between gap-2">
               <div>
-                <span className="font-medium text-[#0B1F3A]">{a.employee_name}</span>{' '}
+                <span className="font-medium text-[#0F1E36]">{a.employee_name}</span>{' '}
                 <span className="text-slate-500">({a.date})</span>
               </div>
               <div className="font-mono text-[11px] text-slate-600">
@@ -1911,7 +1911,7 @@ export function SettingsTab({
 
   const field = (id: string, label: string, key: keyof SiteSettings, mono = false) => (
     <div key={key}>
-      <label htmlFor={id} className="block font-medium text-[#0B1F3A] mb-1">
+      <label htmlFor={id} className="block font-medium text-[#0F1E36] mb-1">
         {label}
       </label>
       <input
@@ -1919,7 +1919,7 @@ export function SettingsTab({
         disabled={!canEditSettings}
         value={form[key] || ''}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-        className={`w-full h-10 px-3 bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none disabled:opacity-60 ${
+        className={`w-full h-10 px-3 bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none disabled:opacity-60 ${
           mono ? 'font-mono' : ''
         }`}
       />
@@ -1935,7 +1935,7 @@ export function SettingsTab({
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <div>
-              <h3 className="text-sm font-semibold text-[#0B1F3A]">
+              <h3 className="text-sm font-semibold text-[#0F1E36]">
                 {bn
                   ? 'প্রতিষ্ঠানের প্রোফাইল, ব্র্যান্ডিং ও ওয়েবসাইট সেটিংস'
                   : 'Organization Profile & Website Settings'}
@@ -1949,7 +1949,7 @@ export function SettingsTab({
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[40px] px-5 py-2 font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="min-h-[40px] px-5 py-2 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {saving
                 ? bn
@@ -1971,8 +1971,8 @@ export function SettingsTab({
               label={bn ? 'প্রতিষ্ঠানের লোগো' : 'Organization Logo'}
               hint={
                 bn
-                  ? 'ট্রান্সপারেন্ট PNG/WebP লোগো সরাসরি Google Drive-এ আপলোড করুন।'
-                  : 'Upload transparent PNG/WebP logo directly to Google Drive or paste URL.'
+                  ? 'ফাঁকা রাখলে ডিফল্ট মেটালিক নেভি PNG লোগো ব্যবহৃত হবে; চাইলে নতুন PNG/WebP আপলোড করুন।'
+                  : 'Defaults to the transparent metallic Navy brand PNG if blank; upload PNG/WebP to override.'
               }
               value={form.logo_url || ''}
               onChange={(url) => setForm((f) => ({ ...f, logo_url: url }))}
@@ -1984,8 +1984,8 @@ export function SettingsTab({
               label={bn ? 'হোমপেজ হিরো ব্যানার ফটো' : 'Homepage Hero Banner Photo'}
               hint={
                 bn
-                  ? 'ছবি না দিলে হোমপেজে ক্লিন ইনস্টিটিউশনাল ব্র্যান্ড ডিজাইন দেখাবে।'
-                  : 'Leave empty to display a clean institutional brand gradient banner on the homepage.'
+                  ? 'ছবি না দিলে ডিপ নেভি (#091324) ও সোনালী বর্ডারের ব্র্যান্ড কার্ড দেখাবে।'
+                  : 'Leave empty to display the Deep Satin Navy & Gold institutional brand card on the homepage.'
               }
               value={form.hero_image_url || ''}
               onChange={(url) => setForm((f) => ({ ...f, hero_image_url: url }))}
@@ -2020,7 +2020,7 @@ export function SettingsTab({
           </div>
 
           <div className="pt-4 border-t border-slate-200 space-y-3">
-            <h4 className="font-semibold text-[#0B1F3A]">
+            <h4 className="font-semibold text-[#0F1E36]">
               {bn ? 'হোমপেজ মূল পরিসংখ্যান' : 'Homepage Key Highlights'}
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2046,7 +2046,7 @@ export function SettingsTab({
             <button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 font-medium text-white bg-[#0B1F3A] hover:bg-[#16325B] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {saving
                 ? bn
@@ -2063,7 +2063,7 @@ export function SettingsTab({
       {/* System Audit Logs */}
       {canViewAudit && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-3 bg-[#F8F9FA] border-b border-slate-200 font-semibold text-[#0B1F3A]">
+          <div className="px-5 py-3 bg-[#F8FAFC] border-b border-slate-200 font-semibold text-[#0F1E36]">
             {bn ? 'সিকিউরিটি ও অ্যাকশন অডিট লগ' : 'Security & Action Audit Trail'} ({auditLogs.length})
           </div>
           {auditLogs.length === 0 ? (
@@ -2078,8 +2078,8 @@ export function SettingsTab({
                   className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2"
                 >
                   <div>
-                    <span className="font-semibold text-[#0B1F3A]">{log.actor_name}</span>{' '}
-                    <span className="font-mono text-[11px] text-[#1D4ED8]">{log.action}</span>{' '}
+                    <span className="font-semibold text-[#0F1E36]">{log.actor_name}</span>{' '}
+                    <span className="font-mono text-[11px] font-semibold text-[#9A6D14]">{log.action}</span>{' '}
                     <span className="text-slate-600">— {log.summary}</span>
                   </div>
                   <span className="font-mono text-[10px] text-slate-400">

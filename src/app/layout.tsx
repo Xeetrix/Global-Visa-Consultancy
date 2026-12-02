@@ -3,12 +3,13 @@ import { LanguageProvider } from '@/components/LanguageProvider';
 import { PwaAndPushExperience } from '@/components/PwaAndPushExperience';
 import { getPublicBundle } from '@/lib/dataStore';
 import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
+import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
 
 export const viewport: Viewport = {
-  themeColor: '#0B1F3A',
+  themeColor: '#0F1E36',
   width: 'device-width',
   initialScale: 1,
 };
@@ -41,8 +42,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: brandName,
     },
     icons: {
-      icon: '/icons/pwa-192x192.png',
-      apple: '/icons/apple-touch-icon.png',
+      icon: [{ url: DEFAULT_BRAND_LOGO, type: 'image/png' }],
+      shortcut: DEFAULT_BRAND_LOGO,
+      apple: DEFAULT_BRAND_LOGO,
     },
     openGraph: {
       type: 'website',
@@ -72,7 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#F8F9FA] text-[#0B1F3A] antialiased selection:bg-[#1D4ED8]/15 selection:text-[#0B1F3A]">
+      <body className="bg-[#F8FAFC] text-[#1E293B] antialiased selection:bg-[#F3E5C2] selection:text-[#091324]">
         <LanguageProvider>
           <PwaAndPushExperience />
           {children}

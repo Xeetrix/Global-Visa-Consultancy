@@ -132,7 +132,7 @@ export function AssessmentForm({
         <div className="flex items-start gap-3">
           <CheckCircle2 className="w-7 h-7 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <h2 className="text-2xl font-medium text-[#0B1F3A]">
+            <h2 className="text-2xl font-medium text-[#0F1E36]">
               {t('Assessment Request Logged', 'আপনার অ্যাসেসমেন্ট আবেদন গৃহীত হয়েছে')}
             </h2>
             <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
@@ -144,17 +144,17 @@ export function AssessmentForm({
           </div>
         </div>
 
-        <div className="bg-[#F8F9FA] border border-slate-200 rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#F8FAFC] border border-[#F3E5C2] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs text-slate-500">
               {t('Your File Reference Number', 'আপনার রেফারেন্স নম্বর')}
             </p>
-            <p className="font-mono text-2xl font-semibold text-[#0B1F3A] mt-1">{submittedRef}</p>
+            <p className="font-mono text-2xl font-semibold text-[#0F1E36] mt-1">{submittedRef}</p>
           </div>
           <button
             type="button"
             onClick={copyRefId}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0B1F3A] bg-white border border-slate-300 hover:border-[#0B1F3A] rounded-md cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F1E36] bg-white border border-slate-300 hover:border-[#D49B2A] rounded-md cursor-pointer"
           >
             {copiedRef ? (
               <Check className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
@@ -168,7 +168,7 @@ export function AssessmentForm({
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link
             href={`/track?q=${encodeURIComponent(submittedRef)}`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-md"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] rounded-md transition-colors"
           >
             {t('Track Status Now', 'এখনই স্ট্যাটাস দেখুন')}
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -199,7 +199,7 @@ export function AssessmentForm({
               setEducationProfile('');
               setNotes('');
             }}
-            className="px-4 py-2.5 text-sm font-medium text-[#0B1F3A] border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
+            className="px-4 py-2.5 text-sm font-medium text-[#0F1E36] border border-slate-300 rounded-md hover:bg-[#F8FAFC] hover:border-[#0F1E36]/40 cursor-pointer"
           >
             {t('Submit Another Profile', 'আরেকটি আবেদন করুন')}
           </button>
@@ -215,7 +215,7 @@ export function AssessmentForm({
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <div>
-          <label htmlFor="lead-name" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-name" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
             {t('Full Name (as per passport) *', 'পূর্ণ নাম (পাসপোর্ট অনুযায়ী) *')}
           </label>
           <input
@@ -224,12 +224,12 @@ export function AssessmentForm({
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder={t('Enter your full legal name', 'আপনার পূর্ণ নাম লিখুন')}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="lead-phone" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-phone" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
             {t('Phone / WhatsApp Number *', 'ফোন / হোয়াটসঅ্যাপ নম্বর *')}
           </label>
           <input
@@ -239,12 +239,12 @@ export function AssessmentForm({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder={t('Enter active phone or WhatsApp', 'সচল মোবাইল / হোয়াটসঅ্যাপ নম্বর')}
-            className="w-full h-11 px-3.5 text-sm font-mono bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            className="w-full h-11 px-3.5 text-sm font-mono bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="lead-email" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-email" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
             {t('Email Address', 'ইমেইল ঠিকানা')}
           </label>
           <input
@@ -253,12 +253,12 @@ export function AssessmentForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t('name@domain.com', 'আপনার ইমেইল ঠিকানা')}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="lead-passport" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-passport" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
             {t('Passport Number (optional)', 'পাসপোর্ট নম্বর (ঐচ্ছিক)')}
           </label>
           <input
@@ -266,19 +266,19 @@ export function AssessmentForm({
             value={passportNo}
             onChange={(e) => setPassportNo(e.target.value)}
             placeholder={t('Optional — enables instant file tracking', 'ঐচ্ছিক — ফাইল ট্র্যাকিংয়ের জন্য')}
-            className="w-full h-11 px-3.5 text-sm font-mono uppercase bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            className="w-full h-11 px-3.5 text-sm font-mono uppercase bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="lead-country" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-country" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
             {t('Preferred Destination *', 'পছন্দের গন্তব্য দেশ *')}
           </label>
           <select
             id="lead-country"
             value={targetCountry}
             onChange={(e) => handleCountryChange(e.target.value)}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
           >
             {defaultCountry &&
               !countries.some((c) => c.name_en.toLowerCase() === defaultCountry.toLowerCase()) && (
@@ -296,14 +296,14 @@ export function AssessmentForm({
         </div>
 
         <div>
-          <label htmlFor="lead-visa" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+          <label htmlFor="lead-visa" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
             {t('Visa Category *', 'ভিসার ধরন *')}
           </label>
           <select
             id="lead-visa"
             value={visaCategory}
             onChange={(e) => setVisaCategory(e.target.value)}
-            className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+            className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
           >
             {visaOptions.map((opt) => (
               <option key={opt} value={opt}>
@@ -315,7 +315,7 @@ export function AssessmentForm({
       </div>
 
       <div>
-        <label htmlFor="lead-profile" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+        <label htmlFor="lead-profile" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
           {t(
             'Academic Qualification / Work Experience & Language Score *',
             'শিক্ষাগত যোগ্যতা / কাজের অভিজ্ঞতা ও ভাষা স্কোর *'
@@ -330,12 +330,12 @@ export function AssessmentForm({
             'Highest degree, GPA/CGPA, passing year, IELTS/TOPIK or work experience',
             'সর্বোচ্চ ডিগ্রি, জিপিএ/সিজিপিএ, পাসের বছর, IELTS/TOPIK বা কাজের অভিজ্ঞতা'
           )}
-          className="w-full h-11 px-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+          className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
         />
       </div>
 
       <div>
-        <label htmlFor="lead-notes" className="block text-xs font-medium text-[#0B1F3A] mb-1.5">
+        <label htmlFor="lead-notes" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
           {t('Preferred Intake or Questions (optional)', 'পছন্দের ইনটেক বা প্রশ্ন (ঐচ্ছিক)')}
         </label>
         <textarea
@@ -347,7 +347,7 @@ export function AssessmentForm({
             'Share target intake, budget preference, or any specific question...',
             'আপনার পছন্দের ইনটেক, বাজেট বা বিশেষ কোনো প্রশ্ন লিখুন...'
           )}
-          className="w-full p-3.5 text-sm bg-[#F8F9FA] border border-slate-300 rounded-md focus:bg-white focus:border-[#1D4ED8] focus:outline-none"
+          className="w-full p-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
         />
       </div>
 
@@ -368,7 +368,7 @@ export function AssessmentForm({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center justify-center gap-2 px-7 py-3 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-7 py-3 text-sm font-semibold text-[#091324] bg-[#D49B2A] hover:bg-[#BC8720] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
         >
           {submitting
             ? t('Submitting...', 'জমা হচ্ছে...')

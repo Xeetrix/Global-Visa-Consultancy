@@ -61,10 +61,10 @@ export function WhatsAppWidget({
             transition={{ duration: 0.16, ease: 'easeOut' }}
             className="mb-3 w-80 max-w-[calc(100vw-2.5rem)] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden"
           >
-            <div className="bg-[#0B1F3A] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+            <div className="bg-[#091324] text-white border-b border-[#D49B2A]/25 px-4 py-3.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium truncate">{companyName}</p>
-                <p className="text-[11px] text-slate-300 mt-0.5">
+                <p className="text-[11px] text-[#F3E5C2]/80 mt-0.5">
                   {t('WhatsApp Advisory Desk', 'হোয়াটসঅ্যাপ অ্যাডভাইজরি ডেস্ক')}
                 </p>
               </div>
@@ -72,7 +72,7 @@ export function WhatsAppWidget({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close WhatsApp menu"
-                className="text-slate-300 hover:text-white p-1 rounded cursor-pointer"
+                className="text-slate-300 hover:text-[#F3E5C2] p-1 rounded cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -96,10 +96,10 @@ export function WhatsAppWidget({
                     href={buildWaUrl(opt.msg)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-medium text-[#0B1F3A] bg-[#F8F9FA] hover:bg-[#1D4ED8]/8 hover:text-[#1D4ED8] border border-slate-200/80 rounded-lg transition-colors"
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-medium text-[#0F1E36] bg-[#F8FAFC] hover:bg-[#F3E5C2]/35 hover:border-[#D49B2A]/60 border border-slate-200/80 rounded-lg transition-colors"
                   >
                     <span className="truncate">{opt.label}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-[#9A6D14]" aria-hidden="true" />
                   </a>
                 ))}
               </div>
@@ -109,7 +109,7 @@ export function WhatsAppWidget({
                   <span>{t('Direct Hotline', 'সরাসরি হটলাইন')}</span>
                   <a
                     href={`tel:${settings.phone.replace(/\s+/g, '')}`}
-                    className="inline-flex items-center gap-1 font-mono text-[#0B1F3A] hover:text-[#1D4ED8]"
+                    className="inline-flex items-center gap-1 font-mono text-[#0F1E36] hover:text-[#9A6D14]"
                   >
                     <PhoneCall className="w-3 h-3" aria-hidden="true" />
                     {lang === 'bn' && settings.phone_bn ? settings.phone_bn : settings.phone}
