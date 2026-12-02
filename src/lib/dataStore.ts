@@ -137,8 +137,12 @@ function persistLocalDb(db: LocalDatabase): void {
   }
 }
 
-export function isAppsScriptConnected(): boolean {
-  return Boolean(process.env.APPS_SCRIPT_URL?.trim() && process.env.APPS_SCRIPT_SECRET?.trim());
+export function getAppsScriptSecret(env: NodeJS.ProcessEnv = process.env): string {
+  return (env.APPS_SCRIPT_SECRET || env.API_SECRET || '').trim();
+}
+
+export function isAppsScriptConnected(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.APPS_SCRIPT_URL?.trim() && getAppsScriptSecret(env));
 }
 
 export function isStrictPersistenceEnvironment(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -155,10 +159,10 @@ export function isStrictPersistenceEnvironment(env: NodeJS.ProcessEnv = process.
  * and returning a false "Saved successfully" toast when remote database env vars are missing.
  */
 export function assertPersistentBackendForWrite(env: NodeJS.ProcessEnv = process.env): void {
-  const connected = Boolean(env.APPS_SCRIPT_URL?.trim() && env.APPS_SCRIPT_SECRET?.trim());
+  const connected = isAppsScriptConnected(env);
   if (!connected && isStrictPersistenceEnvironment(env)) {
     console.error(
-      '[DataStore] Write blocked on serverless deployment: APPS_SCRIPT_URL or APPS_SCRIPT_SECRET is missing in environment variables.'
+      '[DataStore] Write blocked on serverless deployment: APPS_SCRIPT_URL or APPS_SCRIPT_SECRET/API_SECRET is missing in environment variables.'
     );
     throw new Error(
       'Changes could not be saved because the live database connection is not active on this server.'
@@ -218,7 +222,7 @@ async function callAppsScriptGetWithDiag<T>(
     };
   }
   const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
-  const secret = process.env.APPS_SCRIPT_SECRET!.trim();
+  const secret = getAppsScriptSecret();
   const urlKind = classifyAppsScriptUrl(baseUrl);
 
   if (urlKind === 'dev') {
@@ -406,7 +410,7 @@ async function callAppsScriptPost<T>(action: string, data: unknown): Promise<T |
   assertPersistentBackendForWrite();
   if (!isAppsScriptConnected()) return null;
   const baseUrl = process.env.APPS_SCRIPT_URL!.trim();
-  const secret = process.env.APPS_SCRIPT_SECRET!.trim();
+  const secret = getAppsScriptSecret();
   if (classifyAppsScriptUrl(baseUrl) === 'dev') {
     throw new Error(
       'APPS_SCRIPT_URL uses /dev instead of /exec. Update APPS_SCRIPT_URL to your deployed /exec Web App URL.'

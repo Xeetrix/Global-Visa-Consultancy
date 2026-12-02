@@ -128,6 +128,15 @@ test('assertPersistentBackendForWrite blocks silent ephemeral writes on Vercel w
     })
   );
 
+  assert.doesNotThrow(() =>
+    assertPersistentBackendForWrite({
+      VERCEL: '1',
+      NODE_ENV: 'production',
+      APPS_SCRIPT_URL: 'https://script.google.com/macros/s/test/exec',
+      API_SECRET: 'secret-1234567890',
+    })
+  );
+
   assert.doesNotThrow(() => assertPersistentBackendForWrite({ NODE_ENV: 'development' }));
 });
 

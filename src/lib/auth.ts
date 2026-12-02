@@ -16,8 +16,9 @@ function getSessionSecret(): string {
   if (process.env.ADMIN_SESSION_SECRET && process.env.ADMIN_SESSION_SECRET.length >= 16) {
     return process.env.ADMIN_SESSION_SECRET;
   }
-  if (process.env.APPS_SCRIPT_SECRET && process.env.APPS_SCRIPT_SECRET.length >= 16) {
-    return crypto.createHash('sha256').update(`gvc-session:${process.env.APPS_SCRIPT_SECRET}`).digest('hex');
+  const sharedSecret = (process.env.APPS_SCRIPT_SECRET || process.env.API_SECRET || '').trim();
+  if (sharedSecret.length >= 16) {
+    return crypto.createHash('sha256').update(`gvc-session:${sharedSecret}`).digest('hex');
   }
   if (!globalForAuth.__gvcSessionSecret) {
     globalForAuth.__gvcSessionSecret = crypto.randomBytes(32).toString('hex');
