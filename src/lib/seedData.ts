@@ -45,4 +45,5 @@ export const EMPTY_SETTINGS: SiteSettings = {
   whatsapp_menu_intro_bn: '',
   footer_disclaimer: '',
   footer_disclaimer_bn: '',
+  ai_auto_triage_enabled: 'false',
 };

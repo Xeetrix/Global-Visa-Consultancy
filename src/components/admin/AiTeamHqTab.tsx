@@ -13,14 +13,22 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Send,
   ShieldAlert,
   Trash2,
   UserCheck,
+  Workflow,
   X,
   XCircle,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import type { ConfirmDialogOptions } from '../ConfirmDialog';
+import {
+  AiTeamPipelinesPanel,
+  isSocialPublishableTask,
+  MetaSocialPublishBox,
+  type MetaIntegrationStatusInfo,
+} from './AiTeamPipelinesPanel';
 import type {
   AiKnowledgeCategory,
   AiKnowledgeEntry,
@@ -30,6 +38,7 @@ import type {
   CountryProgram,
   Lead,
   PermissionKey,
+  StudentFile,
 } from '@/lib/types';
 import type {
   AiDepartmentDefinition,
@@ -59,6 +68,10 @@ interface ClientAgentInfo {
 interface AiTeamPayload {
   geminiConfigured: boolean;
   connected: boolean;
+  metaStatus?: MetaIntegrationStatusInfo;
+  autoTriageEnabled?: boolean;
+  autoTriageEnvForced?: boolean;
+  unsyncedCallingLeadsCount?: number;
   departments: AiDepartmentDefinition[];
   agents: ClientAgentInfo[];
   aiTasks: AiTaskRecord[];
@@ -79,11 +92,12 @@ interface AiTeamHqTabProps {
   permissions: PermissionKey[];
   countries: CountryProgram[];
   leads: Lead[];
+  students: StudentFile[];
   onRequestConfirm: (opts: ConfirmDialogOptions) => Promise<boolean>;
   onToast: (type: 'ok' | 'err', text: string) => void;
 }
 
-type SubViewId = 'organogram' | 'runner' | 'tasks' | 'calling' | 'knowledge';
+type SubViewId = 'organogram' | 'pipelines' | 'runner' | 'tasks' | 'calling' | 'knowledge';
 
 const HUMAN_CALLING_AGENTS = [
   'Human Calling Agent 1',
@@ -161,6 +175,7 @@ export function AiTeamHqTab({
   permissions,
   countries,
   leads,
+  students,
   onRequestConfirm,
   onToast,
 }: AiTeamHqTabProps) {
@@ -174,23 +189,32 @@ export function AiTeamHqTab({
   const [selectedAgentId, setSelectedAgentId] = useState<string>('general_manager');
   const [selectedSubRoleId, setSelectedSubRoleId] = useState<string>('');
   const [modelOverride, setModelOverride] = useState<GeminiModelTier>('gemini-2.5-pro');
+  const [runnerTargetKey, setRunnerTargetKey] = useState<string>('');
   const [runnerCountry, setRunnerCountry] = useState<string>('');
   const [runnerVisaType, setRunnerVisaType] = useState<string>('');
   const [runnerPrompt, setRunnerPrompt] = useState<string>('');
   const [includeLiveSnapshot, setIncludeLiveSnapshot] = useState<boolean>(true);
   const [runningAgent, setRunningAgent] = useState<boolean>(false);
   const [activeTaskResult, setActiveTaskResult] = useState<AiTaskRecord | null>(null);
+  const [lastLiveContextLabel, setLastLiveContextLabel] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string>('');
 
-  // Task Log filters
+  // Task Log filters & inline Meta Publish toggle
   const [taskFilter, setTaskFilter] = useState<'all' | 'pending' | 'completed' | 'failed'>('all');
   const [taskSearch, setTaskSearch] = useState('');
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [metaPublishTaskId, setMetaPublishTaskId] = useState<string | null>(null);
   const [processingTaskId, setProcessingTaskId] = useState<string | null>(null);
 
   // Calling Queue state
   const [callingAgentFilter, setCallingAgentFilter] = useState<string>('all');
   const [generatingScriptId, setGeneratingScriptId] = useState<string | null>(null);
+  const [handingOverId, setHandingOverId] = useState<string | null>(null);
+  const [handoverPreview, setHandoverPreview] = useState<{
+    clientName: string;
+    message: string;
+  } | null>(null);
+  const [syncingCallingInQueue, setSyncingCallingInQueue] = useState(false);
   const [expandedScriptId, setExpandedScriptId] = useState<string | null>(null);
   const [savingCallItem, setSavingCallItem] = useState(false);
   const [newCallForm, setNewCallForm] = useState({
@@ -227,6 +251,14 @@ export function AiTeamHqTab({
   const canApprove = hasPermission(permissions, 'ai_team.approve_tasks');
   const canCalling = hasPermission(permissions, 'ai_team.calling_queue');
   const canManageKb = hasPermission(permissions, 'ai_team.manage_kb');
+  const canPublishMeta = hasPermission(permissions, [
+    'ai_team.approve_tasks',
+    'marketing.publish_meta',
+  ]);
+  const canToggleTriage = hasPermission(permissions, [
+    'ai_team.approve_tasks',
+    'settings.view_edit',
+  ]);
 
   const fetchWorkspace = useCallback(async () => {
     setLoading(true);
@@ -329,15 +361,21 @@ export function AiTeamHqTab({
       return;
     }
 
+    const [targetKind, targetId] = runnerTargetKey ? runnerTargetKey.split(':') : ['', ''];
+
     setRunningAgent(true);
+    setLastLiveContextLabel('');
     try {
       const json = await postAiTeamAction<{
         task?: AiTaskRecord;
         usedKnowledgeCount?: number;
+        liveContextLabel?: string;
       }>('run_agent', {
         agentId: selectedAgent.id,
         subRoleId: selectedSubRoleId || undefined,
         modelOverride,
+        studentId: targetKind === 'student' ? targetId : undefined,
+        leadId: targetKind === 'lead' ? targetId : undefined,
         country: runnerCountry,
         visaType: runnerVisaType,
         prompt: runnerPrompt.trim(),
@@ -351,6 +389,10 @@ export function AiTeamHqTab({
           await fetchWorkspace();
         }
         return;
+      }
+
+      if (json.liveContextLabel) {
+        setLastLiveContextLabel(json.liveContextLabel);
       }
 
       if (json.task) {
@@ -483,6 +525,57 @@ export function AiTeamHqTab({
       await fetchWorkspace();
     } finally {
       setGeneratingScriptId(null);
+    }
+  };
+
+  const handleCloserHandover = async (item: CallingQueueItem) => {
+    if (!canCalling || !canRun) return;
+    setHandingOverId(item.id);
+    try {
+      const json = await postAiTeamAction<{
+        item?: CallingQueueItem;
+        parsedOutput?: AiStructuredAgentOutput;
+      }>('pipeline_closer_handover', { callingItemId: item.id });
+      if (!json.ok) {
+        onToast('err', json.error || 'Sales Closer হ্যান্ডওভার ব্যর্থ হয়েছে।');
+        return;
+      }
+      setHandoverPreview({
+        clientName: item.client_name,
+        message:
+          json.parsedOutput?.deliverable_text ||
+          json.parsedOutput?.executive_summary ||
+          'Sales Closer ফলো-আপ প্রস্তুত হয়েছে।',
+      });
+      onToast('ok', `${item.client_name}-কে Sales Closer AI-তে হ্যান্ডওভার করা হয়েছে।`);
+      await fetchWorkspace();
+    } finally {
+      setHandingOverId(null);
+    }
+  };
+
+  const handleQuickCallingSync = async () => {
+    if (!canCalling || !canRun) return;
+    setSyncingCallingInQueue(true);
+    try {
+      const json = await postAiTeamAction<{
+        syncedItems?: CallingQueueItem[];
+        skippedReason?: string;
+      }>('pipeline_crm_calling_sync', { maxLeads: 5 });
+      if (!json.ok) {
+        onToast('err', json.error || 'CRM লিড সিঙ্ক ব্যর্থ হয়েছে।');
+        return;
+      }
+      const count = json.syncedItems?.length || 0;
+      onToast(
+        'ok',
+        count > 0
+          ? `${count}টি নতুন CRM লিড কলিং কিউ-তে সিঙ্ক ও স্ক্রিপ্ট তৈরি হয়েছে।`
+          : json.skippedReason || 'নতুন কোনো আন-অ্যাসাইনড লিড নেই।'
+      );
+      await fetchWorkspace();
+    } finally {
+      setSyncingCallingInQueue(false);
     }
   };
 
@@ -733,7 +826,7 @@ export function AiTeamHqTab({
           </div>
         </div>
 
-        {/* 5-View Segmented Command Navigation */}
+        {/* 6-View Segmented Command Navigation */}
         <div
           role="tablist"
           aria-label="AI Team HQ views"
@@ -745,6 +838,11 @@ export function AiTeamHqTab({
                 id: 'organogram',
                 label: 'অর্গানোগ্রাম ও এজেন্ট',
                 icon: Network,
+              },
+              {
+                id: 'pipelines',
+                label: 'ওয়ার্কফ্লো পাইপলাইন (৪)',
+                icon: Workflow,
               },
               {
                 id: 'runner',
@@ -790,6 +888,38 @@ export function AiTeamHqTab({
           })}
         </div>
       </section>
+
+      {/* ==================================================================== */}
+      {/* VIEW 1B: 4 MULTI-AGENT WORKFLOW PIPELINES                            */}
+      {/* ==================================================================== */}
+      {subView === 'pipelines' ? (
+        <AiTeamPipelinesPanel
+          countries={countries}
+          leads={leads}
+          students={students}
+          metaStatus={
+            workspace.metaStatus || {
+              facebookConfigured: false,
+              instagramConfigured: false,
+              webhookConfigured: false,
+            }
+          }
+          autoTriageEnabled={Boolean(workspace.autoTriageEnabled)}
+          autoTriageEnvForced={Boolean(workspace.autoTriageEnvForced)}
+          unsyncedCallingLeadsCount={workspace.unsyncedCallingLeadsCount || 0}
+          canRun={canRun}
+          canCalling={canCalling}
+          canToggleTriage={canToggleTriage}
+          onPostAction={postAiTeamAction}
+          onRefreshWorkspace={fetchWorkspace}
+          onOpenTaskResult={(task) => {
+            setActiveTaskResult(task);
+            setSubView('runner');
+          }}
+          onNavigateSubView={(v) => setSubView(v)}
+          onToast={onToast}
+        />
+      ) : null}
 
       {/* ==================================================================== */}
       {/* VIEW 1: ORGANOGRAM & DEPARTMENT AGENT HUB                            */}
@@ -1159,6 +1289,59 @@ export function AiTeamHqTab({
               </div>
             </div>
 
+            {/* Live Client Visa File / CRM Lead Dossier Selector */}
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0F1E36]">
+                ক্লায়েন্ট ভিসা ফাইল বা CRM লিড (লাইভ ফাইল কনটেক্সট — ঐচ্ছিক)
+              </label>
+              <select
+                value={runnerTargetKey}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setRunnerTargetKey(val);
+                  if (!val) return;
+                  const [kind, id] = val.split(':');
+                  if (kind === 'student') {
+                    const st = students.find((s) => s.student_id === id);
+                    if (st) {
+                      setRunnerCountry(st.target_country || '');
+                      setRunnerVisaType(st.visa_type || '');
+                    }
+                  } else if (kind === 'lead') {
+                    const ld = leads.find((l) => l.lead_id === id);
+                    if (ld) {
+                      setRunnerCountry(ld.target_country || '');
+                      setRunnerVisaType(ld.visa_category || '');
+                    }
+                  }
+                }}
+                className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
+              >
+                <option value="">— নির্দিষ্ট ক্লায়েন্ট ছাড়া সাধারণ ডিপার্টমেন্ট ডেটা —</option>
+                {students.length > 0 ? (
+                  <optgroup label={`অ্যাক্টিভ ভিসা ফাইল (${students.length})`}>
+                    {students.slice(0, 60).map((s) => (
+                      <option key={s.student_id} value={`student:${s.student_id}`}>
+                        {s.student_id} · {s.full_name} ({s.target_country} · {s.visa_type})
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+                {leads.length > 0 ? (
+                  <optgroup label={`CRM লিড (${leads.length})`}>
+                    {leads.slice(0, 60).map((l) => (
+                      <option key={l.lead_id} value={`lead:${l.lead_id}`}>
+                        {l.lead_id} · {l.full_name} ({l.target_country} · {l.visa_category})
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+              </select>
+              <p className="mt-1 text-[11px] text-slate-500">
+                ফাইল বা লিড বাছলে পাসপোর্ট মেয়াদ, চেকলিস্ট, পেমেন্ট ও নোট অটোমেটিক এজেন্টের কাছে চলে যাবে।
+              </p>
+            </div>
+
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#0F1E36]">
                 দেশ বা অঞ্চল কনটেক্সট (নলেজ বেস ম্যাচিংয়ের জন্য)
@@ -1222,7 +1405,7 @@ export function AiTeamHqTab({
                 onChange={(e) => setIncludeLiveSnapshot(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 accent-[#D49B2A]"
               />
-              <span>Wasia World-এর লাইভ লিড, ফাইল ও পেমেন্ট স্ন্যাপশট কনটেক্সট যুক্ত করুন</span>
+              <span>ডিপার্টমেন্টভিত্তিক আসল Google Sheet ডেটা (Leads/Files/Payments/HR) যুক্ত করুন</span>
             </label>
 
             {selectedAgent?.requiresApproval ? (
@@ -1409,8 +1592,30 @@ export function AiTeamHqTab({
                       </div>
                     </div>
 
+                    {canPublishMeta &&
+                    activeTaskResult.approval_status === 'approved' &&
+                    isSocialPublishableTask(activeTaskResult) ? (
+                      <MetaSocialPublishBox
+                        task={activeTaskResult}
+                        metaStatus={
+                          workspace.metaStatus || {
+                            facebookConfigured: false,
+                            instagramConfigured: false,
+                            webhookConfigured: false,
+                          }
+                        }
+                        onPostAction={postAiTeamAction}
+                        onPublished={async (updatedTask) => {
+                          if (updatedTask) setActiveTaskResult(updatedTask);
+                          await fetchWorkspace();
+                        }}
+                        onToast={onToast}
+                      />
+                    ) : null}
+
                     <p className="font-mono text-[11px] text-slate-400 pt-2 border-t border-slate-100">
                       {activeTaskResult.tokens_or_cost_note}
+                      {lastLiveContextLabel ? ` · লাইভ ডেটা: ${lastLiveContextLabel}` : ''}
                     </p>
                   </div>
                 ) : null}
@@ -1542,6 +1747,20 @@ export function AiTeamHqTab({
                             </button>
                           </>
                         ) : null}
+                        {canPublishMeta &&
+                        task.approval_status === 'approved' &&
+                        isSocialPublishableTask(task) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMetaPublishTaskId(metaPublishTaskId === task.id ? null : task.id)
+                            }
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-[#0F1E36] hover:bg-[#193052] px-3 py-1.5 text-xs font-semibold text-[#F3E5C2] cursor-pointer"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>Meta-তে পোস্ট করুন</span>
+                          </button>
+                        ) : null}
                         {canApprove ? (
                           <button
                             type="button"
@@ -1555,6 +1774,28 @@ export function AiTeamHqTab({
                         ) : null}
                       </div>
                     </div>
+
+                    {metaPublishTaskId === task.id &&
+                    canPublishMeta &&
+                    task.approval_status === 'approved' &&
+                    isSocialPublishableTask(task) ? (
+                      <MetaSocialPublishBox
+                        task={task}
+                        defaultOpen
+                        metaStatus={
+                          workspace.metaStatus || {
+                            facebookConfigured: false,
+                            instagramConfigured: false,
+                            webhookConfigured: false,
+                          }
+                        }
+                        onPostAction={postAiTeamAction}
+                        onPublished={async () => {
+                          await fetchWorkspace();
+                        }}
+                        onToast={onToast}
+                      />
+                    ) : null}
 
                     {isExpanded && parsed ? (
                       <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-4 space-y-3 text-xs text-slate-700">
@@ -1740,9 +1981,28 @@ export function AiTeamHqTab({
           {/* Calling Queue List */}
           <section className="lg:col-span-8 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-serif text-base font-semibold text-[#0F1E36]">
-                দৈনিক হিউম্যান কলিং কিউ ({filteredCallingQueue.length})
-              </h3>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h3 className="font-serif text-base font-semibold text-[#0F1E36]">
+                  দৈনিক হিউম্যান কলিং কিউ ({filteredCallingQueue.length})
+                </h3>
+                {canCalling && canRun ? (
+                  <button
+                    type="button"
+                    disabled={syncingCallingInQueue}
+                    onClick={() => void handleQuickCallingSync()}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#0F1E36] hover:bg-[#193052] disabled:opacity-60 px-3 py-1.5 text-xs font-semibold text-[#F3E5C2] cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${syncingCallingInQueue ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {syncingCallingInQueue
+                        ? 'CRM সিঙ্ক হচ্ছে...'
+                        : `CRM লিড অটো-সিঙ্ক (${workspace.unsyncedCallingLeadsCount || 0})`}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
               <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F8FAFC] border border-slate-200 overflow-x-auto">
                 <button
                   type="button"
@@ -1769,6 +2029,43 @@ export function AiTeamHqTab({
                 ))}
               </div>
             </div>
+
+            {handoverPreview ? (
+              <div className="rounded-lg border border-[#D49B2A] bg-[#F3E5C2]/20 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#0F1E36]">
+                    Sales Closer AI হ্যান্ডওভার মেসেজ — {handoverPreview.clientName}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyText('closer-handover', handoverPreview.message)
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-[#0F1E36] cursor-pointer"
+                    >
+                      {copiedId === 'closer-handover' ? (
+                        <Check className="w-3 h-3 text-[#16A34A]" />
+                      ) : (
+                        <ClipboardCopy className="w-3 h-3" />
+                      )}
+                      <span>{copiedId === 'closer-handover' ? 'কপি হয়েছে' : 'কপি'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHandoverPreview(null)}
+                      aria-label="Close handover preview"
+                      className="text-slate-500 hover:text-[#0F1E36] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#0F1E36]">
+                  {handoverPreview.message}
+                </p>
+              </div>
+            ) : null}
 
             {filteredCallingQueue.length === 0 ? (
               <div className="py-12 text-center space-y-1.5 border-t border-slate-100">
@@ -1836,6 +2133,22 @@ export function AiTeamHqTab({
                                 <Bot className="w-3.5 h-3.5" />
                               )}
                               <span>AI কল স্ক্রিপ্ট</span>
+                            </button>
+                          ) : null}
+
+                          {canCalling && canRun && item.call_status === 'interested' ? (
+                            <button
+                              type="button"
+                              disabled={handingOverId === item.id}
+                              onClick={() => void handleCloserHandover(item)}
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap cursor-pointer"
+                            >
+                              {handingOverId === item.id ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <UserCheck className="w-3.5 h-3.5" />
+                              )}
+                              <span>Sales Closer-এ হ্যান্ডওভার</span>
                             </button>
                           ) : null}
 

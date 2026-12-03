@@ -140,6 +140,7 @@ export interface SiteSettings {
   whatsapp_menu_intro_bn: string;
   footer_disclaimer: string;
   footer_disclaimer_bn: string;
+  ai_auto_triage_enabled?: string;
 }
 
 export type VisaCategoryKey =
@@ -219,6 +220,7 @@ export interface Lead {
   phone: string;
   email: string;
   passport_no: string;
+  passport_expiry?: string;
   target_country: string;
   visa_category: string;
   education_or_profile: string;
@@ -250,6 +252,7 @@ export interface StudentFile {
   phone: string;
   email: string;
   passport_no: string;
+  passport_expiry?: string;
   target_country: string;
   university_or_employer: string;
   visa_type: string;

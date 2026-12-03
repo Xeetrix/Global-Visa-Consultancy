@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { createLeadRecord } from '@/lib/dataStore';
+import { runFrontDeskAutoTriage } from '@/lib/ai-team/pipelines';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+]?[\d\s()-]{7,20}$/;
@@ -40,6 +41,19 @@ export async function POST(request: Request) {
       education_or_profile: educationOrProfile,
       source,
       notes,
+    });
+
+    // Non-blocking AI Front Desk Auto-Triage (only runs when enabled via env/settings & Gemini configured)
+    after(async () => {
+      try {
+        await runFrontDeskAutoTriage({
+          lead,
+          triggeredBy: 'Website Assessment Form (Auto-Triage)',
+          enforceToggle: true,
+        });
+      } catch (triageErr) {
+        console.warn('[api/leads auto-triage skipped]', triageErr instanceof Error ? triageErr.message : triageErr);
+      }
     });
 
     return NextResponse.json({ ok: true, data: lead }, { status: 201 });

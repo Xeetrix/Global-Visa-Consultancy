@@ -1,11 +1,13 @@
 import crypto from 'crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { createLeadRecord, getAdminBundle } from '@/lib/dataStore';
+import { runFrontDeskAutoTriage } from '@/lib/ai-team/pipelines';
 import {
   fetchSingleMetaLead,
   mapMetaLeadFieldsToCrmLead,
   verifyMetaWebhookSignature,
 } from '@/lib/metaHub';
+import type { Lead } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -100,6 +102,7 @@ export async function POST(request: Request) {
     }
 
     let imported = 0;
+    const newlyCreatedLeads: Lead[] = [];
     if (leadgenIds.length > 0) {
       const bundle = await getAdminBundle();
       const existingNotes = bundle.leads.map((l) => l.notes || '');
@@ -112,7 +115,7 @@ export async function POST(request: Request) {
         const metaLead = await fetchSingleMetaLead(leadgenId);
         if (!metaLead) continue;
         const mapped = mapMetaLeadFieldsToCrmLead(metaLead, 'Facebook Instant Lead Ad');
-        await createLeadRecord({
+        const createdLead = await createLeadRecord({
           full_name: mapped.full_name,
           phone: mapped.phone,
           email: mapped.email,
@@ -122,9 +125,29 @@ export async function POST(request: Request) {
           source: mapped.source,
           notes: mapped.notes,
         });
+        newlyCreatedLeads.push(createdLead);
         existingNotes.push(mapped.notes);
         imported += 1;
       }
+    }
+
+    if (newlyCreatedLeads.length > 0) {
+      after(async () => {
+        for (const lead of newlyCreatedLeads) {
+          try {
+            await runFrontDeskAutoTriage({
+              lead,
+              triggeredBy: 'Meta Lead Ads Webhook (Auto-Triage)',
+              enforceToggle: true,
+            });
+          } catch (triageErr) {
+            console.warn(
+              '[api/webhooks/meta auto-triage skipped]',
+              triageErr instanceof Error ? triageErr.message : triageErr
+            );
+          }
+        }
+      });
     }
 
     return NextResponse.json({ ok: true, imported });

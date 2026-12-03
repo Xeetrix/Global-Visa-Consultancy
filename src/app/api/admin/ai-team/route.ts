@@ -8,14 +8,28 @@ import {
   getAiTeamWorkspaceData,
   getAllEmployeesForAuth,
   recordAuditLog,
+  saveSiteSettings,
   updateAiTaskApproval,
   upsertAiKnowledgeRecord,
   upsertAiTaskRecord,
   upsertCallingQueueRecord,
 } from '@/lib/dataStore';
+import { getSocialIntegrationStatus } from '@/lib/metaPublisher';
 import { hasPermission, resolvePermissionsForEmployee } from '@/lib/permissions';
 import { sanitizeUserFacingError } from '@/lib/security';
+import { buildDepartmentLiveContext } from '@/lib/ai-team/contextBuilder';
 import { isGeminiConfigured, resolveGeminiModel, runGeminiStructuredAgent } from '@/lib/ai-team/geminiClient';
+import {
+  isAutoTriageEnabled,
+  loadOperationalSnapshot,
+  publishApprovedSocialTaskToMeta,
+  runCallingToCloserHandover,
+  runCrmToCallingQueuePipeline,
+  runFrontDeskAutoTriage,
+  runSocialContentFactoryPipeline,
+  runVisaAuditCompliancePipeline,
+  selectAndBalanceLeadsForCallingQueue,
+} from '@/lib/ai-team/pipelines';
 import {
   AI_AGENT_REGISTRY,
   AI_DEPARTMENTS,
@@ -113,7 +127,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const workspace = await getAiTeamWorkspaceData();
+    const [workspace, bundle] = await Promise.all([getAiTeamWorkspaceData(), getAdminBundle()]);
     const pendingApprovals = workspace.aiTasks.filter(
       (t) => t.status === 'needs_approval' || t.approval_status === 'pending'
     ).length;
@@ -122,12 +136,26 @@ export async function GET(request: Request) {
     ).length;
     const activeKbCount = workspace.aiKnowledgeBase.filter((k) => k.is_active).length;
 
+    const autoTriageEnvForced = ['true', '1'].includes(
+      (process.env.AI_AUTO_TRIAGE_LEADS || '').trim().toLowerCase()
+    );
+    const autoTriageEnabled = isAutoTriageEnabled(bundle.settings);
+    const unsyncedCallingLeadsCount = selectAndBalanceLeadsForCallingQueue(
+      bundle.leads,
+      workspace.callingQueue,
+      10
+    ).length;
+
     return NextResponse.json(
       {
         ok: true,
         data: {
           geminiConfigured: isGeminiConfigured(),
           connected: workspace.connected,
+          metaStatus: getSocialIntegrationStatus(),
+          autoTriageEnabled,
+          autoTriageEnvForced,
+          unsyncedCallingLeadsCount,
           departments: AI_DEPARTMENTS,
           agents: serializeAgentsForClient(),
           aiTasks: workspace.aiTasks,
@@ -168,7 +196,7 @@ export async function POST(request: Request) {
   const payload = body.payload || {};
 
   try {
-    // 1. RUN ANY AI AGENT TASK VIA GEMINI
+    // 1. RUN ANY AI AGENT TASK VIA GEMINI (WITH LIVE DEPARTMENT CONTEXT + CLIENT DOSSIER)
     if (action === 'run_agent') {
       if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
         return NextResponse.json(
@@ -179,9 +207,11 @@ export async function POST(request: Request) {
 
       const agentId = String(payload.agentId || '').trim();
       const promptText = String(payload.prompt || '').trim();
-      const country = String(payload.country || '').trim();
-      const visaType = String(payload.visaType || '').trim();
+      let country = String(payload.country || '').trim();
+      let visaType = String(payload.visaType || '').trim();
       const subRoleId = String(payload.subRoleId || '').trim();
+      const studentId = String(payload.studentId || '').trim();
+      const leadId = String(payload.leadId || '').trim();
       const includeLiveSnapshot = payload.includeLiveSnapshot !== false;
 
       const agent = getAgentById(agentId);
@@ -201,6 +231,40 @@ export async function POST(request: Request) {
       );
 
       const workspace = await getAiTeamWorkspaceData();
+
+      let liveContextBlock = '';
+      let liveContextLabel = '';
+      let selectedSubjectTag = '';
+
+      if (includeLiveSnapshot || studentId || leadId) {
+        try {
+          const snapshot = await loadOperationalSnapshot();
+          const built = buildDepartmentLiveContext(agent, snapshot, {
+            studentId: studentId || undefined,
+            leadId: leadId || undefined,
+            country: country || undefined,
+            visaType: visaType || undefined,
+          });
+          liveContextBlock = built.text;
+
+          if (built.matchedStudent) {
+            if (!country) country = built.matchedStudent.target_country;
+            if (!visaType) visaType = built.matchedStudent.visa_type;
+            selectedSubjectTag = `${built.matchedStudent.student_id} ${built.matchedStudent.full_name}`;
+          } else if (built.matchedLead) {
+            if (!country) country = built.matchedLead.target_country;
+            if (!visaType) visaType = built.matchedLead.visa_category;
+            selectedSubjectTag = `${built.matchedLead.lead_id} ${built.matchedLead.full_name}`;
+          }
+
+          liveContextLabel = selectedSubjectTag
+            ? `${agent.nameBn} + ${selectedSubjectTag}`
+            : `${agent.nameBn} (${built.summaryStats.leadsCount} লিড · ${built.summaryStats.studentsCount} ফাইল)`;
+        } catch {
+          // Proceed cleanly without live snapshot if Google Sheet fetch fails
+        }
+      }
+
       const matchedKb = selectRelevantKnowledgeEntries(workspace.aiKnowledgeBase, {
         country,
         visaType,
@@ -215,30 +279,10 @@ export async function POST(request: Request) {
       const contextLines: string[] = [];
       if (country) contextLines.push(`লক্ষ্য দেশ / অঞ্চল: ${country}`);
       if (visaType) contextLines.push(`ভিসার ধরন: ${visaType}`);
-
-      if (includeLiveSnapshot) {
-        try {
-          const bundle = await getAdminBundle();
-          const verifiedPaymentsTotal = bundle.payments
-            .filter((p) => p.status === 'Verified')
-            .reduce((sum, p) => sum + Number(p.amount_bdt || 0), 0);
-          const pendingCalls = workspace.callingQueue.filter((c) => c.call_status === 'pending').length;
-          const activeCountries = bundle.countries
-            .filter((c) => c.status === 'Active')
-            .map((c) => c.name_en)
-            .slice(0, 12)
-            .join(', ');
-
-          contextLines.push(
-            `Wasia World লাইভ অপারেশন স্ন্যাপশট (রেফারেন্স ডেটা): সক্রিয় দেশ (${bundle.countries.filter((c) => c.status === 'Active').length}টি: ${activeCountries || 'নির্ধারিত নয়'}), মোট CRM লিড: ${bundle.leads.length}, সক্রিয় ফাইল: ${bundle.students.length}, ভেরিফায়েড পেমেন্ট মোট: ৳${verifiedPaymentsTotal.toLocaleString('en-US')}, পেন্ডিং কলিং কিউ: ${pendingCalls}, মোট স্টাফ: ${bundle.employees.length}।`
-          );
-        } catch {
-          // Proceed cleanly without live snapshot if unavailable
-        }
-      }
+      if (liveContextBlock) contextLines.push(liveContextBlock);
 
       const fullPrompt = [
-        contextLines.length > 0 ? `প্রাসঙ্গিক কনটেক্সট:\n${contextLines.join('\n')}` : '',
+        contextLines.length > 0 ? `প্রাসঙ্গিক লাইভ অপারেশনাল কনটেক্সট:\n${contextLines.join('\n\n')}` : '',
         `অ্যাডমিনের নির্দেশনা:\n${promptText}`,
       ]
         .filter(Boolean)
@@ -246,9 +290,10 @@ export async function POST(request: Request) {
 
       const inputSummary = [
         subRoleId ? `[${subRoleId}]` : '',
+        selectedSubjectTag ? `[${selectedSubjectTag}]` : '',
         country ? `${country}` : '',
         visaType ? `${visaType}` : '',
-        promptText.slice(0, 220),
+        promptText.slice(0, 200),
       ]
         .filter(Boolean)
         .join(' · ');
@@ -285,6 +330,7 @@ export async function POST(request: Request) {
           task: savedTask,
           parsedOutput: result.output,
           usedKnowledgeCount: matchedKb.length,
+          liveContextLabel,
         });
       } catch (geminiErr) {
         const errMessage =
@@ -309,6 +355,273 @@ export async function POST(request: Request) {
           { status: isGeminiConfigured() ? 502 : 503 }
         );
       }
+    }
+
+    // 1B. PIPELINE A: SOCIAL MEDIA CONTENT FACTORY
+    if (action === 'pipeline_social_factory') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const topic = String(payload.topic || '').trim();
+      if (topic.length < 4) {
+        return NextResponse.json(
+          { ok: false, error: 'সোশ্যাল কনটেন্টের বিষয় বা টপিক কমপক্ষে ৪ অক্ষরের লিখুন।' },
+          { status: 400 }
+        );
+      }
+      const res = await runSocialContentFactoryPipeline({
+        topic,
+        country: typeof payload.country === 'string' ? payload.country.trim() : '',
+        visaType: typeof payload.visaType === 'string' ? payload.visaType.trim() : '',
+        platformFocus: typeof payload.platformFocus === 'string' ? payload.platformFocus.trim() : '',
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        task: res.task,
+        parsedOutput: res.structured,
+      });
+    }
+
+    // 1C. PIPELINE A (PUBLISH): PUBLISH OR SCHEDULE APPROVED SOCIAL TASK TO META
+    if (action === 'publish_social_to_meta') {
+      const canPublish = hasPermission(auth.permissions, [
+        'ai_team.approve_tasks',
+        'marketing.publish_meta',
+      ]);
+      if (!canPublish) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: 'Permission denied: ai_team.approve_tasks or marketing.publish_meta required.',
+          },
+          { status: 403 }
+        );
+      }
+      const taskId = String(payload.taskId || '').trim();
+      if (!taskId) {
+        return NextResponse.json({ ok: false, error: 'Task ID is required.' }, { status: 400 });
+      }
+      const rawPlatforms = Array.isArray(payload.platforms) ? payload.platforms : [];
+      const platforms = rawPlatforms.filter(
+        (p): p is 'Facebook' | 'Instagram' => p === 'Facebook' || p === 'Instagram'
+      );
+      const mode: 'publish_now' | 'schedule' =
+        payload.mode === 'schedule' ? 'schedule' : 'publish_now';
+      const scheduledAt =
+        typeof payload.scheduledAt === 'string' ? payload.scheduledAt.trim() : undefined;
+      const imageUrl = typeof payload.imageUrl === 'string' ? payload.imageUrl.trim() : undefined;
+      const customCaption =
+        typeof payload.customCaption === 'string' ? payload.customCaption.trim() : undefined;
+
+      if (mode === 'schedule' && !scheduledAt) {
+        return NextResponse.json(
+          { ok: false, error: 'শিডিউল পোস্টের জন্য তারিখ ও সময় (Scheduled At) নির্বাচন করুন।' },
+          { status: 400 }
+        );
+      }
+
+      const publishRes = await publishApprovedSocialTaskToMeta({
+        taskId,
+        platforms,
+        mode,
+        scheduledAt,
+        imageUrl,
+        customCaption,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+
+      return NextResponse.json({
+        ok: publishRes.ok,
+        results: publishRes.results,
+        task: publishRes.task,
+        marketingPost: publishRes.marketingPost,
+        error: publishRes.ok
+          ? undefined
+          : publishRes.results.map((r) => `${r.platform}: ${r.message}`).join(' | '),
+      });
+    }
+
+    // 1D. PIPELINE B1: CRM LEAD -> CALLING QUEUE AUTO-SYNC (MAX 5 LEADS)
+    if (action === 'pipeline_crm_calling_sync') {
+      if (
+        !hasPermission(auth.permissions, 'ai_team.calling_queue') ||
+        !hasPermission(auth.permissions, 'ai_team.run_tasks')
+      ) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: 'Permission denied: ai_team.calling_queue and ai_team.run_tasks required.',
+          },
+          { status: 403 }
+        );
+      }
+      const maxLeads = Math.max(1, Math.min(Number(payload.maxLeads || 5), 5));
+      const syncRes = await runCrmToCallingQueuePipeline({
+        maxLeads,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        syncedItems: syncRes.syncedItems,
+        task: syncRes.task,
+        skippedReason: syncRes.skippedReason,
+      });
+    }
+
+    // 1E. PIPELINE B2: CALLING QUEUE INTERESTED -> SALES CLOSER HANDOVER
+    if (action === 'pipeline_closer_handover') {
+      if (
+        !hasPermission(auth.permissions, 'ai_team.calling_queue') ||
+        !hasPermission(auth.permissions, 'ai_team.run_tasks')
+      ) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: 'Permission denied: ai_team.calling_queue and ai_team.run_tasks required.',
+          },
+          { status: 403 }
+        );
+      }
+      const callingItemId = String(payload.callingItemId || payload.id || '').trim();
+      if (!callingItemId) {
+        return NextResponse.json(
+          { ok: false, error: 'Calling queue item ID is required.' },
+          { status: 400 }
+        );
+      }
+      const handoverRes = await runCallingToCloserHandover({
+        callingItemId,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        item: handoverRes.item,
+        task: handoverRes.task,
+        parsedOutput: handoverRes.output,
+      });
+    }
+
+    // 1F. PIPELINE C: VISA FILE AUDIT & FRAUD/COMPLIANCE SCREENING
+    if (action === 'pipeline_visa_audit') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const studentId = String(payload.studentId || '').trim();
+      const leadId = String(payload.leadId || '').trim();
+      const passportExpiryOverride = String(payload.passportExpiryOverride || '').trim();
+      const extraAuditNotes = String(payload.extraAuditNotes || '').trim();
+
+      if (!studentId && !leadId) {
+        return NextResponse.json(
+          { ok: false, error: 'একটি ভিসা ফাইল অথবা CRM লিড নির্বাচন করুন।' },
+          { status: 400 }
+        );
+      }
+
+      const auditRes = await runVisaAuditCompliancePipeline({
+        studentId: studentId || undefined,
+        leadId: leadId || undefined,
+        passportExpiryOverride: passportExpiryOverride || undefined,
+        extraAuditNotes: extraAuditNotes || undefined,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        task: auditRes.task,
+        parsedOutput: auditRes.output,
+        passportAudit: auditRes.passportAudit,
+        regionSubRole: auditRes.regionSubRole,
+      });
+    }
+
+    // 1G. PIPELINE D: MANUAL FRONT DESK AUTO-TRIAGE ON A SELECTED LEAD
+    if (action === 'pipeline_lead_triage') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const leadId = String(payload.leadId || '').trim();
+      if (!leadId) {
+        return NextResponse.json({ ok: false, error: 'Lead ID is required.' }, { status: 400 });
+      }
+      const bundle = await getAdminBundle();
+      const targetLead = bundle.leads.find((l) => l.lead_id === leadId);
+      if (!targetLead) {
+        return NextResponse.json({ ok: false, error: 'Lead not found.' }, { status: 404 });
+      }
+
+      const triageRes = await runFrontDeskAutoTriage({
+        lead: targetLead,
+        triggeredBy: `${auth.session.name} (${auth.session.email})`,
+        enforceToggle: false,
+      });
+
+      if (!triageRes.ran) {
+        return NextResponse.json(
+          { ok: false, error: triageRes.skippedReason || 'Auto-triage could not run.' },
+          { status: 503 }
+        );
+      }
+
+      await recordAuditLog({
+        actor_email: auth.session.email,
+        actor_name: auth.session.name,
+        action: 'ai_team.pipeline_lead_triage',
+        target: triageRes.task?.id || leadId,
+        summary: `Ran Main Receptionist Triage on lead ${targetLead.lead_id} (${targetLead.full_name}).`,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        task: triageRes.task,
+        parsedOutput: triageRes.output,
+      });
+    }
+
+    // 1H. PIPELINE D: TOGGLE AUTO-TRIAGE SETTING (PERSISTED IN SETTINGS SHEET)
+    if (action === 'toggle_auto_triage') {
+      const canToggle = hasPermission(auth.permissions, [
+        'ai_team.approve_tasks',
+        'settings.view_edit',
+      ]);
+      if (!canToggle) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: 'Permission denied: ai_team.approve_tasks or settings.view_edit required.',
+          },
+          { status: 403 }
+        );
+      }
+      const enabled = Boolean(payload.enabled);
+      const updatedSettings = await saveSiteSettings({
+        ai_auto_triage_enabled: enabled ? 'true' : 'false',
+      });
+      const autoTriageEnvForced = ['true', '1'].includes(
+        (process.env.AI_AUTO_TRIAGE_LEADS || '').trim().toLowerCase()
+      );
+      await recordAuditLog({
+        actor_email: auth.session.email,
+        actor_name: auth.session.name,
+        action: 'ai_team.toggle_auto_triage',
+        target: 'SiteSettings.ai_auto_triage_enabled',
+        summary: `Set AI Lead Auto-Triage setting to ${enabled ? 'ON' : 'OFF'}.`,
+      });
+      return NextResponse.json({
+        ok: true,
+        autoTriageEnabled: isAutoTriageEnabled(updatedSettings),
+        autoTriageEnvForced,
+      });
     }
 
     // 2. APPROVE OR REJECT AN AI TASK

@@ -655,6 +655,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   permissions={permissions}
                   countries={bundle.countries}
                   leads={bundle.leads}
+                  students={bundle.students}
                   onRequestConfirm={requestConfirm}
                   onToast={showToast}
                 />
