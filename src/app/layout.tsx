@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { LanguageProvider } from '@/components/LanguageProvider';
 import { PwaAndPushExperience } from '@/components/PwaAndPushExperience';
 import { getPublicBundle } from '@/lib/dataStore';
-import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
-import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
+import { resolveAbsoluteMediaUrl } from '@/lib/visaPrograms';
+import { BRAND_NAME_EN, DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -17,13 +17,13 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getPublicBundle();
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
-  const brandName = settings.company_name || 'Visa Advisory Portal';
+  const brandName = settings.company_name || BRAND_NAME_EN;
   const title = settings.tagline ? `${brandName} — ${settings.tagline}` : brandName;
   const description =
     settings.hero_subtitle ||
     settings.tagline ||
-    'Visa advisory, eligibility assessment, and live passport file status tracking.';
-  const ogImage = normalizeDriveImageUrl(settings.hero_image_url);
+    'Wasia World — Transparent study, work, and residency visa advisory with live file status tracking.';
+  const ogImage = resolveAbsoluteMediaUrl(settings.hero_image_url, siteUrl);
 
   return {
     metadataBase: new URL(siteUrl),

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
-import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BRAND_NAME_EN, DEFAULT_BRAND_LOGO } from '@/lib/brand';
+import { getDriveImageCandidates } from '@/lib/visaPrograms';
 
 interface BrandMediaSurfaceProps {
   src?: string | null;
@@ -13,6 +13,8 @@ interface BrandMediaSurfaceProps {
   variant?: 'hero' | 'country-card' | 'country-hero' | 'blog-card' | 'blog-hero' | 'avatar';
   className?: string;
   priority?: boolean;
+  /** Optional overlay rendered strictly when the photo is actively showing (never duplicates fallback text) */
+  imageOverlay?: ReactNode;
 }
 
 export default function BrandMediaSurface({
@@ -24,13 +26,25 @@ export default function BrandMediaSurface({
   variant = 'country-card',
   className = '',
   priority = false,
+  imageOverlay,
 }: BrandMediaSurfaceProps) {
-  const [failed, setFailed] = useState(false);
-  const cleanUrl = normalizeDriveImageUrl(src, 'image');
-  const showImage = Boolean(cleanUrl) && !failed;
+  const candidates = useMemo(() => getDriveImageCandidates(src), [src]);
+  const [attemptIdx, setAttemptIdx] = useState(0);
+
+  // Reset retry chain whenever src changes (fixes sticky failure state after uploading a new cover photo)
+  useEffect(() => {
+    setAttemptIdx(0);
+  }, [src]);
+
+  const activeUrl = candidates[attemptIdx] || '';
+  const showImage = Boolean(activeUrl);
+
+  const handleImageError = () => {
+    setAttemptIdx((prev) => prev + 1);
+  };
 
   if (variant === 'avatar') {
-    const initials = (title || alt || 'VA')
+    const initials = (title || alt || 'WW')
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -44,11 +58,12 @@ export default function BrandMediaSurface({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={cleanUrl}
+            src={activeUrl}
             alt={alt}
             referrerPolicy="no-referrer"
             loading="lazy"
-            onError={() => setFailed(true)}
+            decoding="async"
+            onError={handleImageError}
             className="h-full w-full object-cover"
           />
         </div>
@@ -60,7 +75,7 @@ export default function BrandMediaSurface({
         className={`flex items-center justify-center rounded-full bg-gradient-to-br from-[#091324] to-[#0F1E36] font-serif text-sm font-semibold text-[#F3E5C2] ring-1 ring-[#D49B2A]/45 ${className}`}
         aria-label={alt}
       >
-        {initials || 'VA'}
+        {initials || 'WW'}
       </div>
     );
   }
@@ -70,14 +85,16 @@ export default function BrandMediaSurface({
       <div className={`relative overflow-hidden bg-[#091324] ${className}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={cleanUrl}
+          src={activeUrl}
           alt={alt}
           referrerPolicy="no-referrer"
           loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
-          onError={() => setFailed(true)}
+          onError={handleImageError}
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
+        {imageOverlay}
       </div>
     );
   }
@@ -111,7 +128,7 @@ export default function BrandMediaSurface({
       >
         <div className="flex items-center justify-between gap-3">
           <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F3E5C2]">
-            {eyebrow || 'Official Visa Desk'}
+            {eyebrow || BRAND_NAME_EN}
           </span>
           <div
             className={`flex shrink-0 items-center justify-center rounded-xl border border-[#D49B2A]/50 bg-[#F8FAFC] shadow-sm ${

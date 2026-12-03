@@ -6,7 +6,7 @@ import { Mail, MapPin, Phone, Clock, ExternalLink } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { sanitizeExternalUrl } from '@/lib/security';
 import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
-import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
+import { BRAND_NAME_BN, BRAND_NAME_EN, DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import type { SiteSettings } from '@/lib/types';
 
 export function SiteFooter({ settings }: { settings: SiteSettings }) {
@@ -15,7 +15,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
 
   const companyName =
     (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
-    t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
+    t(BRAND_NAME_EN, BRAND_NAME_BN);
   const tagline = lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
   const address = lang === 'bn' && settings.address_bn ? settings.address_bn : settings.address;
   const hours =

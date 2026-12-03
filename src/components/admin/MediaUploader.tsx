@@ -1,17 +1,19 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   FileText,
   ImagePlus,
   Link2,
   Loader2,
+  RefreshCw,
   Trash2,
   Upload,
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
-import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
+import { getDriveImageCandidates, normalizeDriveImageUrl } from '@/lib/visaPrograms';
 
 export type MediaBucket = 'logos' | 'countries' | 'blogs' | 'stories' | 'notices' | 'marketing';
 
@@ -121,11 +123,21 @@ export default function MediaUploader({
   const [error, setError] = useState('');
   const [statusNote, setStatusNote] = useState('');
   const [showUrlInput, setShowUrlInput] = useState(false);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
 
   const isPdfUrl =
     pdfOnly ||
     (value && (/\.pdf($|\?)/i.test(value) || (acceptPdf && value.includes('drive.google.com/file/'))));
-  const previewImageUrl = !isPdfUrl ? normalizeDriveImageUrl(value, 'image') : '';
+  const previewCandidates = useMemo(
+    () => (!isPdfUrl ? getDriveImageCandidates(value) : []),
+    [isPdfUrl, value]
+  );
+  const previewImageUrl = previewCandidates[previewAttempt] || '';
+  const previewExhausted = !isPdfUrl && previewCandidates.length > 0 && !previewImageUrl;
+
+  useEffect(() => {
+    setPreviewAttempt(0);
+  }, [value]);
 
   const aspectBoxClass =
     aspect === 'logo'
@@ -272,18 +284,39 @@ export default function MediaUploader({
       </div>
 
       <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3.5 transition-colors hover:border-[#94A3B8]">
-        {previewImageUrl ? (
+        {previewImageUrl || previewExhausted ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div
               className={`relative overflow-hidden rounded-lg border border-[#E2E8F0] bg-white ${aspectBoxClass}`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={previewImageUrl}
-                alt={label}
-                referrerPolicy="no-referrer"
-                className={`h-full w-full ${aspect === 'logo' ? 'object-contain p-2' : 'object-cover'}`}
-              />
+              {previewImageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={previewImageUrl}
+                  alt={label}
+                  referrerPolicy="no-referrer"
+                  decoding="async"
+                  onError={() => setPreviewAttempt((n) => n + 1)}
+                  className={`h-full w-full ${aspect === 'logo' ? 'object-contain p-2' : 'object-cover'}`}
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#091324] p-3 text-center text-[#F3E5C2]">
+                  <AlertTriangle className="h-4 w-4 text-[#D49B2A]" />
+                  <p className="text-[11px] font-medium leading-snug">
+                    {lang === 'bn'
+                      ? 'প্রিভিউ লোড হয়নি — Drive পারমিশন যাচাই করুন'
+                      : 'Preview failed — check Drive sharing'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewAttempt(0)}
+                    className="inline-flex items-center gap-1 rounded bg-[#D49B2A] px-2.5 py-1 text-[10px] font-semibold text-[#091324] hover:bg-[#BC8720] cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry'}</span>
+                  </button>
+                </div>
+              )}
             </div>
             <div className="flex flex-col gap-2">
               <button

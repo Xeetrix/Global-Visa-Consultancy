@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  compress: true,
   images: {
     unoptimized: true,
   },
@@ -8,7 +9,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/((?!_next/static|_next/image|icons|images|favicon\\.ico).*)',
+        source: '/(admin|api/admin|api/auth|api/track|api/push|api/v1)/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-store, must-revalidate',
+          },
+        ],
+      },
+      {
+        source: '/admin',
         headers: [
           {
             key: 'Cache-Control',

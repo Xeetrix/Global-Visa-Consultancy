@@ -4,10 +4,11 @@ import { CountryDetailClient } from '@/components/CountryDetailClient';
 import { getPublicBundle } from '@/lib/dataStore';
 import {
   getAllCountryFaqs,
-  normalizeDriveImageUrl,
+  resolveAbsoluteMediaUrl,
   resolveCountryVisaPrograms,
   summarizeCountryVisaTypes,
 } from '@/lib/visaPrograms';
+import { BRAND_NAME_EN } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,8 +28,8 @@ export async function generateMetadata({
   const visaSummary = summarizeCountryVisaTypes(visas);
   const totalFaqs = getAllCountryFaqs(match).length;
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
-  const coverUrl = normalizeDriveImageUrl(match.cover_image_url);
-  const brandName = settings.company_name || 'Visa Advisory Portal';
+  const coverUrl = resolveAbsoluteMediaUrl(match.cover_image_url, siteUrl);
+  const brandName = settings.company_name || BRAND_NAME_EN;
   const title = `${match.name_en} Visa Guide (${visaSummary})`;
   const description = `${match.short_summary_en || `Requirements, processing time, and ${totalFaqs} FAQs for ${match.name_en} (${visaSummary}).`} Guided by ${brandName}.`;
 
@@ -71,7 +72,7 @@ export default async function CountryPage({
   }
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
-  const brandName = settings.company_name || 'Visa Advisory Portal';
+  const brandName = settings.company_name || BRAND_NAME_EN;
   const visas = resolveCountryVisaPrograms(match);
   const allFaqs = getAllCountryFaqs(match);
 

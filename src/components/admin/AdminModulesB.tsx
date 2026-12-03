@@ -24,6 +24,8 @@ import {
   summarizeCountryVisaTypes,
 } from '@/lib/visaPrograms';
 import type { ConfirmDialogOptions } from '../ConfirmDialog';
+import { ResilientImage } from '../ResilientImage';
+import BackendHealthPanel from './BackendHealthPanel';
 import CountryBuilderModal from './CountryBuilderModal';
 import MediaUploader from './MediaUploader';
 import type {
@@ -541,11 +543,10 @@ export function CmsTab({
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-16 h-12 rounded-md overflow-hidden shrink-0 border border-[#D49B2A]/40 bg-gradient-to-br from-[#091324] to-[#0F1E36] flex items-center justify-center text-[#F3E5C2] font-serif text-sm font-semibold">
                         {thumb ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={thumb}
+                          <ResilientImage
+                            src={c.cover_image_url}
                             alt={c.name_en}
-                            referrerPolicy="no-referrer"
+                            fallbackTitle={(c.name_en || 'C').slice(0, 2).toUpperCase()}
                             className="w-full h-full object-cover"
                           />
                         ) : (
@@ -2106,6 +2107,15 @@ export function SettingsTab({
             </button>
           </div>
         </form>
+      )}
+
+      {/* Live Database, Schema & Google Drive Storage Health Check */}
+      {canEditSettings && (
+        <BackendHealthPanel
+          token={token}
+          lang={lang}
+          onRequestConfirm={onRequestConfirm}
+        />
       )}
 
       {/* System Audit Logs */}

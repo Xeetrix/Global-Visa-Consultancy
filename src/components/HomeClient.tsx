@@ -18,6 +18,7 @@ import {
 import { useLanguage } from './LanguageProvider';
 import BrandMediaSurface from './BrandMediaSurface';
 import EligibilityScorer from './EligibilityScorer';
+import { BRAND_NAME_BN, BRAND_NAME_EN } from '@/lib/brand';
 import {
   VISA_TYPE_PRESETS,
   countrySupportsVisaCategory,
@@ -56,7 +57,7 @@ export function HomeClient({
 
   const companyName =
     (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
-    t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
+    t(BRAND_NAME_EN, BRAND_NAME_BN);
   const taglineText =
     lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
   const heroTitle =
@@ -264,7 +265,7 @@ export function HomeClient({
                   alt={companyName}
                   variant="hero"
                   priority
-                  eyebrow={taglineText || t('Official Visa Desk', 'অফিশিয়াল ভিসা ডেস্ক')}
+                  eyebrow={taglineText || t(BRAND_NAME_EN, BRAND_NAME_BN)}
                   title={companyName}
                   subtitle={
                     addressText ||
@@ -274,22 +275,24 @@ export function HomeClient({
                     )
                   }
                   className="h-full w-full"
+                  imageOverlay={
+                    addressText || hoursText ? (
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#091324]/92 via-[#091324]/50 to-transparent p-6 text-white">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          {addressText && (
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              <MapPin className="w-3.5 h-3.5 text-[#D49B2A] shrink-0" aria-hidden="true" />
+                              <span className="line-clamp-1">{addressText}</span>
+                            </span>
+                          )}
+                          {hoursText && (
+                            <span className="text-[#F3E5C2] font-mono text-[11px]">{hoursText}</span>
+                          )}
+                        </div>
+                      </div>
+                    ) : undefined
+                  }
                 />
-                {settings.hero_image_url && (addressText || hoursText) && (
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#091324]/92 via-[#091324]/50 to-transparent p-6 text-white">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      {addressText && (
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <MapPin className="w-3.5 h-3.5 text-[#D49B2A] shrink-0" aria-hidden="true" />
-                          <span className="line-clamp-1">{addressText}</span>
-                        </span>
-                      )}
-                      {hoursText && (
-                        <span className="text-[#F3E5C2] font-mono text-[11px]">{hoursText}</span>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
             </motion.div>
           </div>
@@ -496,27 +499,27 @@ export function HomeClient({
                           }
                           subtitle={visaSummary}
                           className="h-full w-full"
-                        />
-                        {country.cover_image_url && (
-                          <>
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#091324]/85 via-[#091324]/20 to-transparent pointer-events-none" />
-                            <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2 text-white">
-                              <div>
-                                <p className="text-[11px] uppercase tracking-wider text-[#F3E5C2]">
-                                  {country.region}
-                                </p>
-                                <h3 className="font-serif text-xl font-semibold leading-tight">
-                                  {lang === 'bn' && country.name_bn
-                                    ? country.name_bn
-                                    : country.name_en}
-                                </h3>
+                          imageOverlay={
+                            <>
+                              <div className="absolute inset-0 bg-gradient-to-t from-[#091324]/85 via-[#091324]/20 to-transparent pointer-events-none" />
+                              <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2 text-white">
+                                <div>
+                                  <p className="text-[11px] uppercase tracking-wider text-[#F3E5C2]">
+                                    {country.region}
+                                  </p>
+                                  <h3 className="font-serif text-xl font-semibold leading-tight">
+                                    {lang === 'bn' && country.name_bn
+                                      ? country.name_bn
+                                      : country.name_en}
+                                  </h3>
+                                </div>
+                                <span className="font-mono text-[11px] text-[#F3E5C2]/90 shrink-0">
+                                  {visas.length} {t('Visas', 'ভিসা')} · {totalFaqs} FAQs
+                                </span>
                               </div>
-                              <span className="font-mono text-[11px] text-[#F3E5C2]/90 shrink-0">
-                                {visas.length} {t('Visas', 'ভিসা')} · {totalFaqs} FAQs
-                              </span>
-                            </div>
-                          </>
-                        )}
+                            </>
+                          }
+                        />
                       </div>
 
                       <div className="p-6 flex-1 flex flex-col justify-between space-y-5">

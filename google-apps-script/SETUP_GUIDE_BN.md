@@ -1,66 +1,63 @@
-# গাইড: বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড (v2.2), Web Push, Meta API ও Vercel চূড়ান্ত চেকলিস্ট (বাংলায়)
+# Wasia World — নতুন Google অ্যাকাউন্টে সম্পূর্ণ ফ্রেশ ব্যাকএন্ড সেটআপ গাইড (v2.4)
 
-আপনার `VisaConsultancy_MasterDB` Google Sheet এবং Vercel যেহেতু ইতিমধ্যেই যুক্ত আছে, তাই কোনো ডেটা না মুছেই সিস্টেমটি **v2.2**-এ আপগ্রেড ও কানেকশন ১০০% সচল করার সহজ ধাপ নিচে দেওয়া হলো।
-
----
-
-## ধাপ ১: আপনার বিদ্যমান `VisaConsultancy_MasterDB` আপগ্রেড ও কানেকশন ফিক্স (২ মিনিট — কোনো ডেটা হারাবে না!)
-
-1. আপনার বিদ্যমান **`VisaConsultancy_MasterDB`** Google Sheet-এ যান → **Extensions → Apps Script** খুলুন।
-2. এই প্রজেক্টের নতুন **`google-apps-script/Code.gs` (v2.2)** ফাইলটির পুরো কোড কপি করে Apps Script এডিটরে রিপ্লেস করে **Save (Ctrl+S)** করুন।
-3. **সবচেয়ে গুরুত্বপূর্ণ — Secret ম্যাচিং চেক করুন (Unauthorized সমস্যার স্থায়ী সমাধান!):**
-   - Apps Script-এর বামদিকের **Project Settings (⚙️ গিয়ার আইকন)** → নিচে **Script Properties** → **Edit script properties** ক্লিক করুন।
-   - Property Name: **`API_SECRET`** *(অথবা `APPS_SCRIPT_SECRET` — v2.2 দুটোই সাপোর্ট করে!)*
-   - Value: আপনার Vercel-এর `APPS_SCRIPT_SECRET`-এর **হুবহু একই মান** (কোনো বাড়তি স্পেস ছাড়া) বসিয়ে **Save script properties** দিন।
-4. উপরের ফাংশন ড্রপডাউন থেকে **`upgradeDatabaseSchema`** সিলেক্ট করে **Run** করুন, তারপর **`checkBackendSetup`** Run করে Execution Log-এ `Secret Configured: true` দেখাচ্ছে কিনা নিশ্চিত হোন।
-5. **New Version ডিপ্লয় করুন (URL বদলাবেন না!):**
-   - ডানদিকে উপরে **Deploy → Manage deployments** ক্লিক করুন।
-   - বর্তমান Web App-এর পাশে **Edit (পেন্সিল আইকন)** ক্লিক করুন।
-   - নিশ্চিত করুন: **Execute as: `Me`**, **Who has access: `Anyone`**।
-   - **Version** ড্রপডাউন থেকে **`New version`** সিলেক্ট করে **Deploy** বাটনে ক্লিক করুন।
-   - *(নিশ্চিত করুন Vercel-এর `APPS_SCRIPT_URL`-টি `/exec` দিয়ে শেষ হয়েছে, `/dev` দিয়ে নয়!)*
+এই গাইডটি অনুসরণ করে আপনি মাত্র **৫ মিনিটে** আপনার নতুন Google অ্যাকাউন্টে সম্পূর্ণ নতুন **Google Sheet ডাটাবেজ (`WasiaWorld_MasterDB`)**, **Google Drive স্টোরেজ (`WasiaWorld_Drive`)** এবং **সুপারফাস্ট Apps Script (v2.4)** চালু করতে পারবেন।
 
 ---
 
-## ধাপ ২: ভিজিটর ও অ্যাপ ইউজারদের জন্য Push Notification (VAPID Keys — ফ্রি)
-
-নতুন কোনো নোটিশ বা ব্লগ পাবলিশ করলেই যেন সবার মোবাইল ও ব্রাউজারে সাথে সাথে নোটিফিকেশন যায়:
-
-1. আপনার কম্পিউটারের টার্মিনালে (অথবা যেকোনো Node.js পরিবেশে) নিচের কমান্ডটি রান করুন:
-   ```bash
-   npx web-push generate-vapid-keys
-   ```
-2. এটি আপনাকে একটি **Public Key** এবং একটি **Private Key** দেবে।
-3. Vercel → **Project Settings → Environment Variables**-এ নিচের ৩টি ভেরিয়েবল যোগ করুন:
-   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = *(আপনার পাওয়া Public Key)*
-   - `VAPID_PRIVATE_KEY` = *(আপনার পাওয়া Private Key — গোপন রাখবেন)*
-   - `VAPID_SUBJECT` = `mailto:info@yourdomain.com` *(আপনার অফিশিয়াল ইমেইল)*
+## ধাপ ১: নতুন Google অ্যাকাউন্টে মাস্টার শিট তৈরি করুন
+1. আপনার নতুন Google অ্যাকাউন্টে লগইন করে [sheets.new](https://sheets.new) খুলুন।
+2. উপরের বাম কোনায় শিরোনাম পরিবর্তন করে নাম দিন: **`WasiaWorld_MasterDB`**।
 
 ---
 
-## ধাপ ৩: সরাসরি Facebook Page ও Instagram-এ পোস্ট পাবলিশ (Meta Graph API)
-
-1. আপনার Instagram অ্যাকাউন্টটিকে **Business Account**-এ সুইচ করে আপনার অফিশিয়াল **Facebook Page**-এর সাথে লিংক করুন।
-2. [developers.facebook.com](https://developers.facebook.com)-এ একটি **Business** অ্যাপ তৈরি করুন।
-3. **Meta Business Settings → Users → System Users**-এ একটি Admin System User বানিয়ে আপনার Facebook Page, Instagram Account এবং অ্যাপ অ্যাসাইন করুন।
-4. **Generate New Token**-এ নিচের পারমিশনগুলো টিক দিয়ে স্থায়ী টোকেন তৈরি করুন:
-   - `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish`
-5. Vercel Environment Variables-এ যোগ করুন:
-   - `META_PAGE_ID`
-   - `META_IG_BUSINESS_ACCOUNT_ID`
-   - `META_PAGE_ACCESS_TOKEN`
+## ধাপ ২: Apps Script (v2.4) কোড বসান
+1. ওই Google Sheet-এর মেনু থেকে **Extensions → Apps Script** ক্লিক করুন।
+2. এডিটরে আগে থেকে থাকা `function myFunction() {}` মুছে ফেলুন।
+3. এই প্রজেক্টের `google-apps-script/Code.gs` ফাইলের **সম্পূর্ণ কোড** কপি করে পেস্ট করুন।
+4. উপরের প্রজেক্টের নাম দিন **`WasiaWorld Backend`** এবং **Ctrl + S (Save)** চাপুন।
 
 ---
 
-## ধাপ ৪: LinkedIn / YouTube / WhatsApp ওয়েবহুক (ঐচ্ছিক)
-
-- Make.com বা n8n-এ ফ্রি Webhook তৈরি করে Vercel-এ `SOCIAL_WEBHOOK_URL` ও `AUTOMATION_WEBHOOK_URL` হিসেবে বসাতে পারবেন।
+## ধাপ ৩: সিক্রেট কী (Secret Key) সেট করুন
+1. বাম পাশের মেনু থেকে **Project Settings** (গিয়ার আইকন ⚙️)-এ ক্লিক করুন।
+2. নিচে স্ক্রল করে **Script Properties** সেকশনে **Add script property** ক্লিক করুন:
+   - **Property:** `APPS_SCRIPT_SECRET`
+   - **Value:** আপনার পছন্দমতো একটি শক্তিশালী সিক্রেট কী দিন (যেমন: `WasiaWorld_Live_2026_Secret99` — কোনো বাড়তি স্পেস দেবেন না)।
+3. **Save script properties** ক্লিক করুন।
 
 ---
 
-## ধাপ ৫: Vercel রি-ডিপ্লয় ও লাইভ চেক
+## ধাপ ৪: ১ ক্লিকে ১৫টি ডাটাবেজ ট্যাব ও ৯টি Drive ফোল্ডার তৈরি করুন
+1. বাম পাশের **Editor (`<>`)** আইকনে ফিরে আসুন।
+2. উপরের টুলবারের ফাংশন ড্রপডাউন থেকে **`setupWasiaWorldFreshBackend`** সিলেক্ট করুন।
+3. **Run (▶)** বাটনে ক্লিক করুন।
+4. প্রথমবার Google অনুমতি চাইলে: **Review Permissions → আপনার নতুন Gmail অ্যাকাউন্ট → Advanced → Go to WasiaWorld Backend (unsafe) → Allow** ক্লিক করুন।
+5. নিচে Execution Log-এ দেখতে পাবেন:
+   - সব **১৫টি ডাটাবেজ ট্যাব** তৈরি হয়ে গেছে (`Settings`, `Countries`, `Leads`, `Students`, `Partners`, `PartnerLedger`, `Payments`, `Notices`, `Blogs`, `SuccessStories`, `Employees`, `Attendance`, `Marketing`, `PushSubscribers`, `AuditLogs`)।
+   - আপনার নতুন Google Drive-এ **`WasiaWorld_Drive`** ফোল্ডারের ভেতরে সব **৯টি সাব-ফোল্ডার** তৈরি হয়ে গেছে এবং ওয়েবসাইটের ৬টি মিডিয়া ফোল্ডার অটোমেটিক পাবলিক শেয়ার হয়ে গেছে!
 
-1. Vercel-এ নতুন এনভায়রনমেন্ট ভেরিয়েবলগুলো যোগ করে **Redeploy** দিন।
-2. এডমিন প্যানেলে লগইন করে **`Settings & Branding`** থেকে আপনার আসল ফোন নম্বর (EN ও বাংলা), হোয়াটসঅ্যাপ ও ঠিকানা সেভ করে সাথে সাথে মূল ওয়েবসাইট রিফ্রেশ করে লাইভ আপডেট দেখুন।
-3. লাইভ বিজনেস শুরু করার সময় **`Settings → Clear Demo Data`** দিয়ে সব টেস্ট ডেটা এক ক্লিকে মুছে ফেলুন।
-4. **`Team & Access`** থেকে স্টাফদের যোগ করে ৪৯+ ক্ষুদ্র অ্যাকশন-ভিত্তিক পারমিশন চেকবক্স সেট করুন।
+---
+
+## ধাপ ৫: Web App ডিপ্লয় করুন এবং Vercel-এ যুক্ত করুন
+1. Apps Script-এর ডান কোনায় **Deploy → New deployment** ক্লিক করুন।
+2. গিয়ার আইকন থেকে **Web app** সিলেক্ট করুন:
+   - **Description:** `Wasia World v2.4 Production`
+   - **Execute as:** `Me`
+   - **Who has access:** `Anyone`
+3. **Deploy** ক্লিক করুন এবং পাওয়া **`https://script.google.com/macros/s/.../exec`** URL-টি কপি করুন।
+4. এবার আপনার **Vercel Project → Settings → Environment Variables**-এ যান এবং নিচের ৩টি ভ্যারিয়েবল আপডেট করুন:
+   - `APPS_SCRIPT_URL` = নতুন কপি করা `/exec` URL
+   - `APPS_SCRIPT_SECRET` = ধাপ ৩-এ দেওয়া হুবহু একই সিক্রেট কী
+   - `API_SECRET` = ধাপ ৩-এ দেওয়া হুবহু একই সিক্রেট কী
+5. Vercel → **Deployments** ট্যাবে গিয়ে সর্বশেষ ডিপ্লয়মেন্টের ৩-ডট মেনু থেকে **Redeploy** ক্লিক করুন।
+
+---
+
+## ধাপ ৬: ড্যাশবোর্ড থেকে লাইভ ভেরিফিকেশন
+1. আপনার লাইভ ওয়েবসাইটের `/admin` প্যানেলে লগইন করুন।
+2. **Settings** ট্যাবে গিয়ে উপরের **"হেলথ চেক চালান (Run Health Check)"** বাটনে ক্লিক করুন।
+3. সবুজ স্ট্যাটাসে দেখতে পাবেন:
+   - সংযোগ: **Connected (`WasiaWorld_MasterDB` · v2.4)**
+   - স্কিমা: **১৫/১৫ ট্যাব সিঙ্কড**
+   - স্টোরেজ: **৯/৯ Google Drive ফোল্ডার সচল**
+4. এরপর **Website CMS → Countries**-এ গিয়ে যেকোনো দেশের কভার ফটো আপলোড করে Save করলেই অ্যাডমিন ও পাবলিক ওয়েবসাইট উভয় জায়গায় সুপারফাস্ট লোড হতে দেখবেন!

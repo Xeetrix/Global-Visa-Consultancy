@@ -7,8 +7,12 @@ import {
   createCustomVisaProgram,
   createVisaProgramFromPreset,
   evaluateEligibilityScore,
+  extractDriveFileId,
   getAllCountryFaqs,
+  getDriveImageCandidates,
+  isValidDriveFileId,
   normalizeDriveImageUrl,
+  resolveAbsoluteMediaUrl,
   resolveCountryVisaPrograms,
   summarizeCountryVisaTypes,
 } from './visaPrograms';
@@ -116,19 +120,56 @@ test('getAllCountryFaqs merges per-visa and default country FAQs without duplica
   assert.equal(allFaqs[1].question_en, 'When does Winter Intake open?');
 });
 
-test('normalizeDriveImageUrl converts Google Drive share links and strips legacy /images/ paths', () => {
+test('normalizeDriveImageUrl converts Google Drive links to same-origin proxy and strips legacy /images/ paths', () => {
   assert.equal(
     normalizeDriveImageUrl('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing'),
-    'https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz=w1600'
+    '/api/media/drive?id=1AbCdEfGhIjKlMnOpQrStUvWxYz'
   );
   assert.equal(
-    normalizeDriveImageUrl('https://drive.google.com/open?id=XYZ987654321'),
-    'https://lh3.googleusercontent.com/d/XYZ987654321=w1600'
+    normalizeDriveImageUrl('https://drive.google.com/open?id=XYZ98765432100'),
+    '/api/media/drive?id=XYZ98765432100'
+  );
+  assert.equal(
+    normalizeDriveImageUrl('https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz=w1600'),
+    '/api/media/drive?id=1AbCdEfGhIjKlMnOpQrStUvWxYz'
   );
   assert.equal(normalizeDriveImageUrl('/images/hero-consultancy.jpg'), '');
   assert.equal(
-    normalizeDriveImageUrl('https://drive.google.com/file/d/PDF123/view', 'pdf'),
-    'https://drive.google.com/file/d/PDF123/view'
+    normalizeDriveImageUrl('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view', 'pdf'),
+    'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view'
+  );
+});
+
+test('extractDriveFileId, isValidDriveFileId, getDriveImageCandidates, and resolveAbsoluteMediaUrl work safely', () => {
+  assert.equal(isValidDriveFileId('1AbCdEfGhIjKlMnOpQrStUvWxYz'), true);
+  assert.equal(isValidDriveFileId('../../etc/passwd'), false);
+  assert.equal(isValidDriveFileId('short'), false);
+
+  assert.equal(
+    extractDriveFileId('/api/media/drive?id=1AbCdEfGhIjKlMnOpQrStUvWxYz'),
+    '1AbCdEfGhIjKlMnOpQrStUvWxYz'
+  );
+  assert.equal(
+    extractDriveFileId('https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz&export=view'),
+    '1AbCdEfGhIjKlMnOpQrStUvWxYz'
+  );
+
+  const candidates = getDriveImageCandidates(
+    'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view'
+  );
+  assert.deepEqual(candidates, [
+    '/api/media/drive?id=1AbCdEfGhIjKlMnOpQrStUvWxYz',
+    'https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUvWxYz&sz=w1600',
+    'https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz=w1600',
+  ]);
+
+  assert.equal(
+    resolveAbsoluteMediaUrl('/api/media/drive?id=1AbCdEfGhIjKlMnOpQrStUvWxYz', 'https://wasiaworld.com/'),
+    'https://wasiaworld.com/api/media/drive?id=1AbCdEfGhIjKlMnOpQrStUvWxYz'
+  );
+  assert.equal(
+    resolveAbsoluteMediaUrl('https://example.com/photo.jpg', 'https://wasiaworld.com'),
+    'https://example.com/photo.jpg'
   );
 });
 

@@ -28,6 +28,7 @@ import {
 } from '@/lib/metaHub';
 import { hasPermission, resolvePermissionsForEmployee } from '@/lib/permissions';
 import { sanitizeExternalUrl, sanitizeUserFacingError } from '@/lib/security';
+import { resolveAbsoluteMediaUrl } from '@/lib/visaPrograms';
 import type { PermissionKey } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -244,7 +245,9 @@ export async function POST(request: Request) {
         const mode = payload.mode === 'schedule' ? 'schedule' : 'publish_now';
         const facebookCaption = String(payload.facebookCaption || '').trim();
         const instagramCaption = String(payload.instagramCaption || facebookCaption).trim();
-        const imageUrl = sanitizeExternalUrl(String(payload.imageUrl || ''));
+        const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+        const rawImage = sanitizeExternalUrl(String(payload.imageUrl || ''));
+        const imageUrl = rawImage ? resolveAbsoluteMediaUrl(rawImage, siteUrl) || rawImage : '';
         const linkUrl = sanitizeExternalUrl(String(payload.linkUrl || ''));
         const scheduledAt = payload.scheduledAt ? String(payload.scheduledAt) : undefined;
         const title = String(payload.title || facebookCaption.slice(0, 72) || 'Meta Social Post');

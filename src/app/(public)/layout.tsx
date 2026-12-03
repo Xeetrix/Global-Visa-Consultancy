@@ -2,6 +2,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { WhatsAppWidget } from '@/components/WhatsAppWidget';
 import { getPublicBundle } from '@/lib/dataStore';
+import { BRAND_NAME_EN } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,7 @@ export default async function PublicLayout({ children }: { children: React.React
   const localBusinessSchema = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
-    name: settings.company_name || 'Visa Advisory Portal',
+    name: settings.company_name || BRAND_NAME_EN,
     alternateName: settings.company_name_bn || undefined,
     description: settings.tagline || undefined,
     url: siteUrl,

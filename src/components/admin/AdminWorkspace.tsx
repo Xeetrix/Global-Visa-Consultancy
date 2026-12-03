@@ -356,7 +356,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
     }
   };
 
-  const displayInitialName = initialCompanyName || 'Visa Advisory Portal';
+  const displayInitialName = initialCompanyName || 'Wasia World';
 
   if (!token || !user) {
     return (

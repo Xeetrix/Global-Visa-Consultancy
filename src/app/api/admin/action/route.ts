@@ -21,9 +21,11 @@ import {
   dispatchAutomationEvent,
   getAdminBundle,
   getAllEmployeesForAuth,
+  invalidatePublicBundleCache,
   isAppsScriptConnected,
   recordAttendanceLog,
   recordAuditLog,
+  repairBackendSchemaAndStorage,
   runMorningAttendanceCheck,
   saveSiteSettings,
   testSheetsConnection,
@@ -50,7 +52,7 @@ import {
   resolvePermissionsForEmployee,
 } from '@/lib/permissions';
 import { sanitizeExternalUrl, sanitizeUserFacingError } from '@/lib/security';
-import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
+import { normalizeDriveImageUrl, resolveAbsoluteMediaUrl } from '@/lib/visaPrograms';
 import type {
   AttendanceLog,
   BlogPost,
@@ -72,6 +74,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 function revalidatePublicSite(extraPaths: string[] = []) {
+  invalidatePublicBundleCache();
   try {
     revalidateTag('cms-data');
     revalidateTag('public_bundle');
@@ -488,7 +491,7 @@ export async function POST(request: Request) {
             const pub = await publishOrScheduleMetaPost({
               platforms: ['Facebook'],
               facebookCaption: caption,
-              imageUrl: saved.cover_image_url,
+              imageUrl: resolveAbsoluteMediaUrl(saved.cover_image_url, siteUrl),
               linkUrl: `${siteUrl}/countries/${saved.slug}`,
               mode: 'publish_now',
             });
@@ -614,7 +617,7 @@ export async function POST(request: Request) {
             const pub = await publishOrScheduleMetaPost({
               platforms: ['Facebook'],
               facebookCaption: caption,
-              imageUrl: blog.cover_image_url,
+              imageUrl: resolveAbsoluteMediaUrl(blog.cover_image_url, siteUrl),
               linkUrl: `${siteUrl}/blog/${blog.slug}`,
               mode: 'publish_now',
             });
@@ -847,6 +850,19 @@ export async function POST(request: Request) {
           return NextResponse.json({ ok: false, error: diag.message, data: diag }, { status: 400 });
         }
         return NextResponse.json({ ok: true, data: diag });
+      }
+
+      case 'repair_backend_schema': {
+        const repaired = await repairBackendSchemaAndStorage();
+        revalidatePublicSite();
+        queueAuditLog({
+          actor_email: session.email,
+          actor_name: session.fullName,
+          action,
+          target: 'Database & Drive Storage',
+          summary: `Verified & repaired Google Sheets schema and Drive folders (${repaired.details?.spreadsheetName || 'MasterDB'}).`,
+        });
+        return NextResponse.json({ ok: true, data: repaired });
       }
 
       case 'clear_demo_data': {

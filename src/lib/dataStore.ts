@@ -1,12 +1,15 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { cache } from 'react';
+import { BRAND_SHEET_NAME } from './brand';
 import { EMPTY_SETTINGS } from './seedData';
 import { normalizeRole, resolvePermissionsForEmployee } from './permissions';
 import { validatePartnerSettlementPayment } from './finance';
 import { isVapidConfigured, sendPushBroadcast, type PushBroadcastResult } from './push';
 import { isAllowedPaymentMethod, isSafeWebhookUrl, maskApplicantName, normalizeDigits } from './security';
 import {
+  extractDriveFileId,
   normalizeDriveImageUrl,
   normalizeVisaProgram,
   summarizeCountryVisaTypes,
@@ -176,10 +179,35 @@ export function assertPersistentBackendForWrite(env: NodeJS.ProcessEnv = process
   }
 }
 
+export interface SchemaTabAudit {
+  tab: string;
+  exists: boolean;
+  rowCount: number;
+  expectedCount: number;
+  missingColumns: string[];
+}
+
+export interface DriveBucketAudit {
+  key: string;
+  label: string;
+  isPublic: boolean;
+  configured: boolean;
+  accessible: boolean;
+  publicAccessOk: boolean;
+}
+
+export interface StorageAuditReport {
+  rootConfigured: boolean;
+  rootAccessible: boolean;
+  rootName: string;
+  buckets: DriveBucketAudit[];
+}
+
 export interface SyncDiagnostics {
   status: 'connected' | 'unauthorized' | 'error' | 'local';
   message: string;
   checkedAt: string;
+  latencyMs?: number;
   details?: {
     urlKind?: 'exec' | 'dev' | 'other';
     scriptVersion?: string;
@@ -187,6 +215,9 @@ export interface SyncDiagnostics {
     secretConfiguredInScript?: boolean;
     secretPropertyName?: string | null;
     tabCounts?: Record<string, number>;
+    schemaAudit?: SchemaTabAudit[];
+    storageAudit?: StorageAuditReport;
+    metaConfigured?: boolean;
   };
 }
 
@@ -309,15 +340,15 @@ async function callAppsScriptGetWithDiag<T>(
         },
       };
     }
-    return {
-      data: json.data ?? null,
-      diagnostics: {
-        status: 'connected',
-        message: 'Live Google Sheets (VisaConsultancy_MasterDB) & Drive connected.',
-        checkedAt,
-        details: { urlKind },
-      },
-    };
+      return {
+        data: json.data ?? null,
+        diagnostics: {
+          status: 'connected',
+          message: `Live Google Sheets (${BRAND_SHEET_NAME}) & Drive connected.`,
+          checkedAt,
+          details: { urlKind },
+        },
+      };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Network error connecting to Apps Script.';
     console.warn('[AppsScript GET fallback]', resource, msg);
@@ -335,32 +366,38 @@ async function callAppsScriptGet<T>(
 }
 
 export async function testSheetsConnection(): Promise<SyncDiagnostics> {
+  const startedAt = Date.now();
   const checkedAt = new Date().toISOString();
+  const metaConfigured = Boolean(
+    process.env.META_PAGE_ID?.trim() && process.env.META_PAGE_ACCESS_TOKEN?.trim()
+  );
+
   if (!isAppsScriptConnected()) {
     return {
       status: 'local',
       message: 'APPS_SCRIPT_URL or APPS_SCRIPT_SECRET is not set in environment variables.',
       checkedAt,
+      latencyMs: Date.now() - startedAt,
+      details: { metaConfigured },
     };
   }
 
-  // Step 1: Safe health probe (works even before secret matches on Code.gs v2.2+)
-  const healthProbe = await callAppsScriptGetWithDiag<{
-    version?: string;
-    spreadsheetName?: string;
-    secretConfigured?: boolean;
-    secretPropertyName?: string | null;
-    secretAuthorized?: boolean;
-    tabCounts?: Record<string, number>;
-  }>('health', undefined, { noStore: true });
+  // Run health + auth probe in parallel for minimal diagnostic latency
+  const [healthProbe, authProbe] = await Promise.all([
+    callAppsScriptGetWithDiag<{
+      version?: string;
+      spreadsheetName?: string;
+      secretConfigured?: boolean;
+      secretPropertyName?: string | null;
+      secretAuthorized?: boolean;
+      tabCounts?: Record<string, number>;
+      schemaAudit?: SchemaTabAudit[];
+      storageAudit?: StorageAuditReport;
+    }>('health', undefined, { noStore: true }),
+    callAppsScriptGetWithDiag<Record<string, unknown>>('public_bundle', undefined, { noStore: true }),
+  ]);
 
-  // Step 2: Authenticated public_bundle verification
-  const authProbe = await callAppsScriptGetWithDiag<Record<string, unknown>>(
-    'public_bundle',
-    undefined,
-    { noStore: true }
-  );
-
+  const latencyMs = Date.now() - startedAt;
   const healthData = healthProbe.data;
   const details: SyncDiagnostics['details'] = {
     urlKind: classifyAppsScriptUrl(process.env.APPS_SCRIPT_URL!.trim()),
@@ -369,14 +406,18 @@ export async function testSheetsConnection(): Promise<SyncDiagnostics> {
     secretConfiguredInScript: healthData?.secretConfigured,
     secretPropertyName: healthData?.secretPropertyName,
     tabCounts: healthData?.tabCounts,
+    schemaAudit: healthData?.schemaAudit,
+    storageAudit: healthData?.storageAudit,
+    metaConfigured,
   };
 
   if (authProbe.diagnostics.status === 'connected') {
-    const sheetLabel = details.spreadsheetName || 'VisaConsultancy_MasterDB';
+    const sheetLabel = details.spreadsheetName || BRAND_SHEET_NAME;
     return {
       status: 'connected',
       message: `Connected live to "${sheetLabel}" (Code.gs v${details.scriptVersion}).`,
       checkedAt,
+      latencyMs,
       details,
     };
   }
@@ -385,8 +426,9 @@ export async function testSheetsConnection(): Promise<SyncDiagnostics> {
     return {
       status: 'unauthorized',
       message:
-        'Connected to Apps Script, but NO secret is saved in Apps Script -> Project Settings -> Script Properties! Add property "API_SECRET" (or "APPS_SCRIPT_SECRET") with the exact same value as Vercel APPS_SCRIPT_SECRET.',
+        'Connected to Apps Script, but NO secret is saved in Apps Script -> Project Settings -> Script Properties! Add property "APPS_SCRIPT_SECRET" with the exact same value as Vercel.',
       checkedAt,
+      latencyMs,
       details,
     };
   }
@@ -396,13 +438,35 @@ export async function testSheetsConnection(): Promise<SyncDiagnostics> {
       status: 'unauthorized',
       message: `Secret mismatch: Apps Script has "${healthData.secretPropertyName}" configured, but it does not match this server's APPS_SCRIPT_SECRET. Make both identical (no extra spaces).`,
       checkedAt,
+      latencyMs,
       details,
     };
   }
 
   return {
     ...authProbe.diagnostics,
+    latencyMs,
     details,
+  };
+}
+
+export async function repairBackendSchemaAndStorage(): Promise<SyncDiagnostics> {
+  const startedAt = Date.now();
+  assertPersistentBackendForWrite();
+  if (!isAppsScriptConnected()) {
+    throw new Error('Google Sheets backend is not connected on this server.');
+  }
+  await callAppsScriptPost<{
+    version?: string;
+    spreadsheetName?: string;
+    schemaAudit?: SchemaTabAudit[];
+    storageAudit?: StorageAuditReport;
+  }>('repair_schema_and_storage', {});
+  invalidatePublicBundleCache();
+  const fresh = await testSheetsConnection();
+  return {
+    ...fresh,
+    latencyMs: Date.now() - startedAt,
   };
 }
 
@@ -693,60 +757,119 @@ export async function dispatchAutomationEvent(
   return log;
 }
 
-export async function getPublicBundle(): Promise<{
+export interface PublicBundleData {
   settings: SiteSettings;
   countries: CountryProgram[];
   notices: NoticeItem[];
   blogs: BlogPost[];
   successStories: SuccessStory[];
   connected: boolean;
-}> {
-  const db = loadLocalDb();
+}
 
-  if (isAppsScriptConnected()) {
-    // Always fetch live (noStore: true) so Google Sheet or Admin edits reflect INSTANTLY!
-    const remote = await callAppsScriptGet<{
-      settings?: Array<Record<string, unknown>>;
-      countries?: Array<Record<string, unknown>>;
-      notices?: Array<Record<string, unknown>>;
-      blogs?: Array<Record<string, unknown>>;
-      successStories?: Array<Record<string, unknown>>;
-    }>('public_bundle', undefined, { noStore: true });
+const PUBLIC_CACHE_FRESH_MS = 60_000; // 60s fresh window
+const PUBLIC_CACHE_STALE_MS = 300_000; // 5m SWR window
 
-    if (remote) {
-      const settings = Array.isArray(remote.settings)
-        ? parseSettingsRows(remote.settings)
-        : db.settings;
+let publicBundleCache: {
+  data: PublicBundleData;
+  freshUntil: number;
+  staleUntil: number;
+} | null = null;
+let publicBundleInFlight: Promise<PublicBundleData> | null = null;
 
-      const countries = mergeRemoteCollection(remote.countries, db.countries, normalizeCountry);
-      const notices = mergeRemoteCollection(remote.notices, db.notices, normalizeNotice);
-      const blogs = mergeRemoteCollection(remote.blogs, db.blogs, normalizeBlog);
-      const successStories = mergeRemoteCollection(
-        remote.successStories,
-        db.successStories,
-        normalizeSuccessStory
-      );
+/**
+ * Immediately clears the server SWR public bundle cache so Admin edits
+ * (Settings, Countries, Notices, Blogs, Success Stories) appear live right away.
+ */
+export function invalidatePublicBundleCache(): void {
+  publicBundleCache = null;
+  publicBundleInFlight = null;
+}
 
-      return {
-        settings,
-        countries: countries.filter((c) => c.status === 'Active'),
-        notices: notices.filter((n) => n.status === 'Published'),
-        blogs: blogs.filter((b) => b.status === 'Published'),
-        successStories: successStories.filter((s) => s.status !== 'Draft'),
-        connected: true,
-      };
-    }
+async function fetchPublicBundleFresh(): Promise<PublicBundleData> {
+  if (publicBundleInFlight) {
+    return publicBundleInFlight;
   }
 
-  return {
-    settings: db.settings,
-    countries: db.countries.filter((c) => c.status === 'Active'),
-    notices: db.notices.filter((n) => n.status === 'Published'),
-    blogs: db.blogs.filter((b) => b.status === 'Published'),
-    successStories: db.successStories.filter((s) => s.status !== 'Draft'),
-    connected: false,
-  };
+  publicBundleInFlight = (async () => {
+    const db = loadLocalDb();
+
+    if (isAppsScriptConnected()) {
+      const remote = await callAppsScriptGet<{
+        settings?: Array<Record<string, unknown>>;
+        countries?: Array<Record<string, unknown>>;
+        notices?: Array<Record<string, unknown>>;
+        blogs?: Array<Record<string, unknown>>;
+        successStories?: Array<Record<string, unknown>>;
+      }>('public_bundle', undefined, { noStore: true });
+
+      if (remote) {
+        const settings = Array.isArray(remote.settings)
+          ? parseSettingsRows(remote.settings)
+          : db.settings;
+
+        const countries = mergeRemoteCollection(remote.countries, db.countries, normalizeCountry);
+        const notices = mergeRemoteCollection(remote.notices, db.notices, normalizeNotice);
+        const blogs = mergeRemoteCollection(remote.blogs, db.blogs, normalizeBlog);
+        const successStories = mergeRemoteCollection(
+          remote.successStories,
+          db.successStories,
+          normalizeSuccessStory
+        );
+
+        const result: PublicBundleData = {
+          settings,
+          countries: countries.filter((c) => c.status === 'Active'),
+          notices: notices.filter((n) => n.status === 'Published'),
+          blogs: blogs.filter((b) => b.status === 'Published'),
+          successStories: successStories.filter((s) => s.status !== 'Draft'),
+          connected: true,
+        };
+        const now = Date.now();
+        publicBundleCache = {
+          data: result,
+          freshUntil: now + PUBLIC_CACHE_FRESH_MS,
+          staleUntil: now + PUBLIC_CACHE_STALE_MS,
+        };
+        return result;
+      }
+    }
+
+    return {
+      settings: db.settings,
+      countries: db.countries.filter((c) => c.status === 'Active'),
+      notices: db.notices.filter((n) => n.status === 'Published'),
+      blogs: db.blogs.filter((b) => b.status === 'Published'),
+      successStories: db.successStories.filter((s) => s.status !== 'Draft'),
+      connected: false,
+    };
+  })().finally(() => {
+    publicBundleInFlight = null;
+  });
+
+  return publicBundleInFlight;
 }
+
+/**
+ * Superfast public bundle loader:
+ * - React.cache() deduplicates calls across root layout, public layout, generateMetadata, and page
+ * - 60s fresh in-memory cache + 5m stale-while-revalidate background refresh
+ * - Instantly invalidated on every Admin CMS/Settings write
+ */
+export const getPublicBundle = cache(async (): Promise<PublicBundleData> => {
+  if (!isAppsScriptConnected()) {
+    return fetchPublicBundleFresh();
+  }
+  const now = Date.now();
+  if (publicBundleCache && now < publicBundleCache.freshUntil) {
+    return publicBundleCache.data;
+  }
+  if (publicBundleCache && now < publicBundleCache.staleUntil) {
+    // Serve instant cached response while refreshing silently in background
+    void fetchPublicBundleFresh().catch(() => {});
+    return publicBundleCache.data;
+  }
+  return fetchPublicBundleFresh();
+});
 
 export async function getAdminBundle() {
   const db = loadLocalDb();
@@ -1413,6 +1536,7 @@ export async function saveSiteSettings(partial: Partial<SiteSettings>): Promise<
   }
   db.settings = nextSettings;
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return nextSettings;
 }
 
@@ -1454,6 +1578,7 @@ export async function upsertCountryProgram(country: CountryProgram): Promise<Cou
   if (idx >= 0) db.countries[idx] = normalized;
   else db.countries.push(normalized);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return normalized;
 }
 
@@ -1472,6 +1597,7 @@ export async function uploadMediaAsset(input: {
       fileName: string;
       url: string;
       directImageUrl?: string;
+      thumbnailUrl?: string;
     }>('upload_file', {
       bucket: input.bucket,
       subfolder: input.subfolder || '',
@@ -1480,18 +1606,24 @@ export async function uploadMediaAsset(input: {
       base64Content: input.base64Content,
       publicAccess: true,
     });
-    if (!uploaded?.url && !uploaded?.directImageUrl) {
-      throw new Error('Drive upload did not return a file link. Ensure Code.gs v2.3 is deployed.');
+    if (!uploaded?.url && !uploaded?.directImageUrl && !uploaded?.fileId) {
+      throw new Error('Drive upload did not return a file link. Ensure Code.gs v2.4 is deployed.');
     }
     const isImg = input.mimeType.startsWith('image/');
+    const fileId =
+      uploaded.fileId ||
+      extractDriveFileId(uploaded.directImageUrl || uploaded.thumbnailUrl || uploaded.url) ||
+      '';
     const resolvedUrl = isImg
-      ? uploaded.directImageUrl || normalizeDriveImageUrl(uploaded.url, 'image')
+      ? fileId
+        ? `/api/media/drive?id=${encodeURIComponent(fileId)}`
+        : normalizeDriveImageUrl(uploaded.directImageUrl || uploaded.url, 'image')
       : uploaded.url;
     return {
-      fileId: uploaded.fileId || '',
+      fileId,
       fileName: uploaded.fileName || input.fileName,
       url: resolvedUrl,
-      directImageUrl: uploaded.directImageUrl,
+      directImageUrl: isImg && fileId ? `/api/media/drive?id=${encodeURIComponent(fileId)}` : uploaded.directImageUrl,
     };
   }
 
@@ -1510,6 +1642,7 @@ export async function deleteCountryProgram(slug: string): Promise<boolean> {
   await callAppsScriptPost('delete_row', { tab: 'Countries', id_key: 'slug', id_value: slug });
   db.countries = db.countries.filter((c) => c.slug !== slug);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return true;
 }
 
@@ -1528,6 +1661,7 @@ export async function upsertNoticeItem(
   if (idx >= 0) db.notices[idx] = entry;
   else db.notices.unshift(entry);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
 
   let pushResult: PushBroadcastResult | null = null;
   if (sendPush && entry.status === 'Published') {
@@ -1546,6 +1680,7 @@ export async function deleteNoticeItem(noticeId: string): Promise<boolean> {
   await callAppsScriptPost('delete_row', { tab: 'Notices', id_key: 'notice_id', id_value: noticeId });
   db.notices = db.notices.filter((n) => n.notice_id !== noticeId);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return true;
 }
 
@@ -1564,6 +1699,7 @@ export async function upsertBlogPost(
   if (idx >= 0) db.blogs[idx] = entry;
   else db.blogs.unshift(entry);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
 
   let pushResult: PushBroadcastResult | null = null;
   if (sendPush && entry.status === 'Published') {
@@ -1582,6 +1718,7 @@ export async function deleteBlogPost(slug: string): Promise<boolean> {
   await callAppsScriptPost('delete_row', { tab: 'Blogs', id_key: 'slug', id_value: slug });
   db.blogs = db.blogs.filter((b) => b.slug !== slug);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return true;
 }
 
@@ -1597,6 +1734,7 @@ export async function upsertSuccessStory(story: SuccessStory): Promise<SuccessSt
   if (idx >= 0) db.successStories[idx] = entry;
   else db.successStories.unshift(entry);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return entry;
 }
 
@@ -1605,6 +1743,7 @@ export async function deleteSuccessStory(storyId: string): Promise<boolean> {
   await callAppsScriptPost('delete_row', { tab: 'SuccessStories', id_key: 'id', id_value: storyId });
   db.successStories = db.successStories.filter((s) => s.id !== storyId);
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   return true;
 }
 
@@ -1843,6 +1982,7 @@ export async function clearDemoData(options?: {
   }
   // Keep settings and configured admin/staff accounts safe!
   persistLocalDb(db);
+  invalidatePublicBundleCache();
   const cleared = [
     'Leads',
     'Students',
@@ -1861,23 +2001,34 @@ export async function clearDemoData(options?: {
 }
 
 let employeesCache: { rows: Employee[]; expiresAt: number } | null = null;
+let employeesInFlight: Promise<Employee[]> | null = null;
 
 export async function getAllEmployeesForAuth(): Promise<Employee[]> {
   if (employeesCache && Date.now() < employeesCache.expiresAt) {
     return employeesCache.rows;
   }
+  if (employeesInFlight) {
+    return employeesInFlight;
+  }
   const db = loadLocalDb();
   if (isAppsScriptConnected()) {
-    const remoteEmps = await callAppsScriptGet<Array<Record<string, unknown>>>(
+    employeesInFlight = callAppsScriptGet<Array<Record<string, unknown>>>(
       'Employees',
       undefined,
       { noStore: true }
-    );
-    if (Array.isArray(remoteEmps)) {
-      const normalized = remoteEmps.map(normalizeEmployee);
-      employeesCache = { rows: normalized, expiresAt: Date.now() + 20_000 };
-      return normalized;
-    }
+    )
+      .then((remoteEmps) => {
+        if (Array.isArray(remoteEmps)) {
+          const normalized = remoteEmps.map(normalizeEmployee);
+          employeesCache = { rows: normalized, expiresAt: Date.now() + 30_000 };
+          return normalized;
+        }
+        return db.employees;
+      })
+      .finally(() => {
+        employeesInFlight = null;
+      });
+    return employeesInFlight;
   }
   return db.employees;
 }

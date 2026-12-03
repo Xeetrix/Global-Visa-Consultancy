@@ -430,6 +430,7 @@ export function getRequiredPermissionsForAction(
 
     case 'save_settings':
     case 'test_webhook':
+    case 'repair_backend_schema':
       return { required: ['settings.view_edit'], mode: 'all' };
     case 'test_sheets_connection':
       return { required: ['settings.view_edit', 'dashboard.view'], mode: 'any' };

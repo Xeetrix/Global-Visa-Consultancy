@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { normalizeDriveImageUrl } from '@/lib/visaPrograms';
-import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
+import { BRAND_NAME_BN, BRAND_NAME_EN, DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import type { SiteSettings } from '@/lib/types';
 
 export function SiteHeader({ settings }: { settings: SiteSettings }) {
@@ -18,7 +18,7 @@ export function SiteHeader({ settings }: { settings: SiteSettings }) {
 
   const companyName =
     (lang === 'bn' && settings.company_name_bn ? settings.company_name_bn : settings.company_name) ||
-    t('Visa Advisory Portal', 'ভিসা কনসালটেন্সি পোর্টাল');
+    t(BRAND_NAME_EN, BRAND_NAME_BN);
   const tagline = lang === 'bn' && settings.tagline_bn ? settings.tagline_bn : settings.tagline;
   const uploadedLogoSrc = normalizeDriveImageUrl(settings.logo_url);
   const resolvedLogoSrc = uploadedLogoSrc && !logoFailed ? uploadedLogoSrc : DEFAULT_BRAND_LOGO;

@@ -1,3 +1,9 @@
+export const BRAND_NAME_EN = 'Wasia World';
+export const BRAND_NAME_BN = 'ওয়াসিয়া ওয়ার্ল্ড';
+export const BRAND_SHORT_NAME = 'Wasia World';
+export const BRAND_SHEET_NAME = 'WasiaWorld_MasterDB';
+export const BRAND_DRIVE_ROOT = 'WasiaWorld_Drive';
+
 export const DEFAULT_BRAND_LOGO = '/assets/aistudio/logo_8229d477.png';
 
 export const BRAND_COLORS = {

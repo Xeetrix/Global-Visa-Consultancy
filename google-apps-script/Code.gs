@@ -1,19 +1,27 @@
 /**
  * ============================================================================
- * Visa Consultancy Master Backend — Google Apps Script (v2.3)
+ * Wasia World Master Backend — Google Apps Script (v2.4 — Superfast & Drive Fix)
  * ============================================================================
- * বিদ্যমান VisaConsultancy_MasterDB আপগ্রেড করার নিয়ম (কোনো ডেটা হারাবে না!):
- * ধাপ ১: আপনার Google Sheet -> Extensions -> Apps Script -> এই ফাইলটি পেস্ট করে Save করুন।
- * ধাপ ২: Project Settings (গিয়ার আইকন) -> Script Properties-এ চেক করুন:
- *        Property: API_SECRET (অথবা APPS_SCRIPT_SECRET)
- *        Value: আপনার Vercel-এর APPS_SCRIPT_SECRET-এর হুবহু একই মান।
- * ধাপ ৩: ফাংশন ড্রপডাউন থেকে `upgradeDatabaseSchema` সিলেক্ট করে Run করুন।
- *        (এটি পুরোনো কোনো রো না মুছেই শুধু অনুপস্থিত ট্যাব, নতুন কলাম ও Plain Text ফরম্যাট ঠিক করবে।)
- * ধাপ ৪: Deploy -> Manage deployments -> Edit (পেন্সিল) -> Version: "New version" -> Deploy দিন।
- *        (Execute as: Me | Who has access: Anyone — এতে আপনার আগের /exec URL একই থাকবে!)
+ * নতুন Google অ্যাকাউন্টে সম্পূর্ণ ফ্রেশ সেটআপ (১ ক্লিকেই সব রেডি!):
+ * ধাপ ১: নতুন Google অ্যাকাউন্টে একটি নতুন Google Sheet তৈরি করুন -> নাম দিন: WasiaWorld_MasterDB
+ * ধাপ ২: Extensions -> Apps Script -> পুরোনো কোড মুছে এই পুরো ফাইলটি পেস্ট করে Save করুন।
+ * ধাপ ৩: Project Settings (গিয়ার আইকন) -> Script Properties -> Add script property:
+ *        Property: APPS_SCRIPT_SECRET
+ *        Value: আপনার পছন্দমতো একটি শক্তিশালী গোপন কী (যেমন: WasiaWorld#2026!Secret99)
+ * ধাপ ৪: উপরের ফাংশন ড্রপডাউন থেকে `setupWasiaWorldFreshBackend` সিলেক্ট করে Run করুন।
+ *        (প্রথমবার Permission চাইলে Allow দিন — এটি সব ১৫টি ট্যাব ও ৯টি Drive ফোল্ডার তৈরি করবে!)
+ * ধাপ ৫: Deploy -> New deployment -> Web app -> Execute as: Me | Who has access: Anyone -> Deploy
+ *        পাওয়া /exec URL এবং APPS_SCRIPT_SECRET আপনার Vercel Environment Variables-এ বসিয়ে Redeploy দিন।
+ *
+ * বিদ্যমান শিট আপগ্রেড করার নিয়ম (কোনো ডেটা হারাবে না!):
+ * এই কোড পেস্ট করে Save -> `upgradeDatabaseSchema` Run -> Deploy -> Manage deployments -> Edit -> New version -> Deploy।
  */
 
-var SCRIPT_VERSION = '2.3';
+var SCRIPT_VERSION = '2.4';
+var DEFAULT_BRAND_NAME = 'Wasia World';
+var DEFAULT_DRIVE_ROOT_NAME = 'WasiaWorld_Drive';
+var PUBLIC_BUNDLE_CACHE_KEY = 'ww_public_bundle_v24';
+var PUBLIC_BUNDLE_CACHE_TTL_SEC = 60;
 
 var TAB_SCHEMAS = {
   Settings: ['key', 'value', 'value_bn', 'category', 'updated_at'],
@@ -236,10 +244,59 @@ var TAB_SCHEMAS = {
   ],
 };
 
+var DRIVE_BUCKET_CONFIG = {
+  logos: { prop: 'DRIVE_FOLDER_LOGOS', label: 'Logos & Branding', isPublic: true },
+  countries: { prop: 'DRIVE_FOLDER_COUNTRIES', label: 'Countries & Visas', isPublic: true },
+  blogs: { prop: 'DRIVE_FOLDER_BLOGS', label: 'Blog Covers', isPublic: true },
+  stories: { prop: 'DRIVE_FOLDER_STORIES', label: 'Success Stories', isPublic: true },
+  notices: { prop: 'DRIVE_FOLDER_NOTICES', label: 'Notices & Circulars', isPublic: true },
+  marketing: { prop: 'DRIVE_FOLDER_MARKETING', label: 'Marketing', isPublic: true },
+  students: { prop: 'DRIVE_FOLDER_STUDENTS', label: 'Students', isPublic: false },
+  employees: { prop: 'DRIVE_FOLDER_EMPLOYEES', label: 'Employee Docs', isPublic: false },
+  partners: { prop: 'DRIVE_FOLDER_PARTNERS', label: 'Partners & B2B Agreements', isPublic: false },
+};
+
 var ALLOWED_PAYMENT_METHODS = ['bKash', 'Bank Transfer'];
+var ALLOWED_PUBLIC_IMAGE_MIMES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+];
+
+function clearPublicBundleCache_() {
+  try {
+    CacheService.getScriptCache().remove(PUBLIC_BUNDLE_CACHE_KEY);
+  } catch (err) {
+    Logger.log('Cache clear skipped: ' + err);
+  }
+}
+
+function trySetPublicViewSharing_(driveItem) {
+  try {
+    driveItem.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return true;
+  } catch (err) {
+    Logger.log('Sharing update warning: ' + err);
+    return false;
+  }
+}
 
 /**
- * নিরাপদ নন-ডেস্ট্রাকটিভ আপগ্রেড: বিদ্যমান VisaConsultancy_MasterDB-এর কোনো রো না মুছেই
+ * ১-ক্লিক ফ্রেশ সেটআপ (নতুন Google অ্যাকাউন্টের জন্য):
+ * সব ১৫টি ডাটাবেজ ট্যাব + ৯টি WasiaWorld_Drive ফোল্ডার (পাবলিক শেয়ারিংসহ) একসাথে তৈরি করে।
+ */
+function setupWasiaWorldFreshBackend() {
+  upgradeDatabaseSchema();
+  setupDriveFolders();
+  clearPublicBundleCache_();
+  checkBackendSetup();
+  Logger.log('Wasia World Fresh Backend (v' + SCRIPT_VERSION + ') setup completed successfully!');
+}
+
+/**
+ * নিরাপদ নন-ডেস্ট্রাকটিভ আপগ্রেড: বিদ্যমান শিটের কোনো রো না মুছেই
  * শুধু অনুপস্থিত ট্যাব ও নতুন কলাম শেষে যোগ করে এবং ফোন/সেটিংস সেল Plain Text (@) ফরম্যাট করে।
  */
 function upgradeDatabaseSchema() {
@@ -289,90 +346,217 @@ function upgradeDatabaseSchema() {
     }
   });
 
+  // Remove empty default Sheet1 if all 15 Wasia World tabs exist
+  var defaultSheet = ss.getSheetByName('Sheet1');
+  if (defaultSheet && ss.getSheets().length > 1 && defaultSheet.getLastRow() === 0) {
+    try {
+      ss.deleteSheet(defaultSheet);
+    } catch (e) {
+      // Ignore if sheet cannot be deleted
+    }
+  }
+
   SpreadsheetApp.flush();
+  clearPublicBundleCache_();
   Logger.log('upgradeDatabaseSchema (v' + SCRIPT_VERSION + ') completed safely.');
 }
 
-/**
- * প্রথমবার ফ্রেশ শীটের জন্য — কোনো ড্যামি ডেটা ছাড়াই শুধু পরিষ্কার ট্যাব ও হেডার তৈরি করে।
- */
 function setupDatabaseTabs() {
   upgradeDatabaseSchema();
 }
 
-/**
- * সেটআপ যাচাই করার হেল্পার (Apps Script এডিটর থেকে Run করে Logs দেখুন)।
- */
+function getOrCreateDriveRootFolder_() {
+  var props = PropertiesService.getScriptProperties();
+  var rootId = props.getProperty('DRIVE_ROOT_FOLDER_ID');
+  if (rootId) {
+    try {
+      return DriveApp.getFolderById(rootId);
+    } catch (err) {
+      // Fall through and resolve by name
+    }
+  }
+  var preferred = DriveApp.getFoldersByName(DEFAULT_DRIVE_ROOT_NAME);
+  if (preferred.hasNext()) {
+    var existingNew = preferred.next();
+    props.setProperty('DRIVE_ROOT_FOLDER_ID', existingNew.getId());
+    return existingNew;
+  }
+  var legacy = DriveApp.getFoldersByName('VisaConsultancy_Drive');
+  if (legacy.hasNext()) {
+    var existingLegacy = legacy.next();
+    props.setProperty('DRIVE_ROOT_FOLDER_ID', existingLegacy.getId());
+    return existingLegacy;
+  }
+  var created = DriveApp.createFolder(DEFAULT_DRIVE_ROOT_NAME);
+  props.setProperty('DRIVE_ROOT_FOLDER_ID', created.getId());
+  return created;
+}
+
+function setupDriveFolders() {
+  var props = PropertiesService.getScriptProperties();
+  var root = getOrCreateDriveRootFolder_();
+
+  Object.keys(DRIVE_BUCKET_CONFIG).forEach(function (bucketKey) {
+    var cfg = DRIVE_BUCKET_CONFIG[bucketKey];
+    var folder = null;
+    var existingId = props.getProperty(cfg.prop);
+    if (existingId) {
+      try {
+        folder = DriveApp.getFolderById(existingId);
+      } catch (e) {
+        folder = null;
+      }
+    }
+    if (!folder) {
+      var iter = root.getFoldersByName(cfg.label);
+      folder = iter.hasNext() ? iter.next() : root.createFolder(cfg.label);
+    }
+    if (cfg.isPublic) {
+      trySetPublicViewSharing_(folder);
+    }
+    props.setProperty(cfg.prop, folder.getId());
+    Logger.log(cfg.prop + ' (' + cfg.label + '): ' + folder.getId());
+  });
+}
+
+function buildSchemaAudit_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var report = [];
+  Object.keys(TAB_SCHEMAS).forEach(function (tabName) {
+    var expected = TAB_SCHEMAS[tabName];
+    var sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      report.push({
+        tab: tabName,
+        exists: false,
+        rowCount: 0,
+        expectedCount: expected.length,
+        missingColumns: expected.slice(),
+      });
+      return;
+    }
+    var lastCol = Math.max(sheet.getLastColumn(), 1);
+    var headers =
+      sheet.getLastRow() >= 1
+        ? sheet
+            .getRange(1, 1, 1, lastCol)
+            .getValues()[0]
+            .map(function (h) {
+              return String(h || '').trim();
+            })
+        : [];
+    var missing = expected.filter(function (col) {
+      return headers.indexOf(col) === -1;
+    });
+    report.push({
+      tab: tabName,
+      exists: true,
+      rowCount: Math.max(0, sheet.getLastRow() - 1),
+      expectedCount: expected.length,
+      missingColumns: missing,
+    });
+  });
+  return report;
+}
+
+function buildStorageAudit_() {
+  var props = PropertiesService.getScriptProperties();
+  var rootId = props.getProperty('DRIVE_ROOT_FOLDER_ID') || '';
+  var rootAccessible = false;
+  var rootName = '';
+  if (rootId) {
+    try {
+      var rf = DriveApp.getFolderById(rootId);
+      rootAccessible = true;
+      rootName = rf.getName();
+    } catch (e) {
+      rootAccessible = false;
+    }
+  }
+
+  var buckets = [];
+  Object.keys(DRIVE_BUCKET_CONFIG).forEach(function (bucketKey) {
+    var cfg = DRIVE_BUCKET_CONFIG[bucketKey];
+    var fid = props.getProperty(cfg.prop) || '';
+    var accessible = false;
+    var publicAccessOk = !cfg.isPublic;
+    if (fid) {
+      try {
+        var folder = DriveApp.getFolderById(fid);
+        accessible = true;
+        if (cfg.isPublic) {
+          var access = folder.getSharingAccess();
+          publicAccessOk =
+            access === DriveApp.Access.ANYONE_WITH_LINK || access === DriveApp.Access.ANYONE;
+        }
+      } catch (e) {
+        accessible = false;
+        publicAccessOk = false;
+      }
+    }
+    buckets.push({
+      key: bucketKey,
+      label: cfg.label,
+      isPublic: cfg.isPublic,
+      configured: Boolean(fid),
+      accessible: accessible,
+      publicAccessOk: publicAccessOk,
+    });
+  });
+
+  return {
+    rootConfigured: Boolean(rootId),
+    rootAccessible: rootAccessible,
+    rootName: rootName || DEFAULT_DRIVE_ROOT_NAME,
+    buckets: buckets,
+  };
+}
+
 function checkBackendSetup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var secretInfo = getConfiguredSecretInfo_();
+  Logger.log('Brand: ' + DEFAULT_BRAND_NAME);
   Logger.log('Spreadsheet: ' + ss.getName());
   Logger.log('Script Version: ' + SCRIPT_VERSION);
   Logger.log(
     'Secret Configured: ' +
       secretInfo.configured +
-      (secretInfo.propertyName ? ' (via ' + secretInfo.propertyName + ')' : ' (MISSING — set API_SECRET or APPS_SCRIPT_SECRET in Script Properties!)')
+      (secretInfo.propertyName
+        ? ' (via ' + secretInfo.propertyName + ')'
+        : ' (MISSING — set APPS_SCRIPT_SECRET in Script Properties!)')
   );
-  Object.keys(TAB_SCHEMAS).forEach(function (tabName) {
-    var sheet = ss.getSheetByName(tabName);
-    Logger.log('Tab ' + tabName + ': ' + (sheet ? Math.max(0, sheet.getLastRow() - 1) + ' rows' : 'MISSING'));
+  var schema = buildSchemaAudit_();
+  schema.forEach(function (t) {
+    Logger.log(
+      'Tab ' +
+        t.tab +
+        ': ' +
+        (t.exists ? t.rowCount + ' rows' : 'MISSING') +
+        (t.missingColumns.length ? ' | Missing cols: ' + t.missingColumns.join(', ') : ' | Schema OK')
+    );
+  });
+  var storage = buildStorageAudit_();
+  Logger.log('Drive Root (' + storage.rootName + '): ' + (storage.rootAccessible ? 'OK' : 'NOT SET'));
+  storage.buckets.forEach(function (b) {
+    Logger.log(
+      'Drive [' +
+        b.label +
+        ']: ' +
+        (b.accessible ? 'OK' : 'MISSING') +
+        (b.isPublic ? (b.publicAccessOk ? ' (Public View OK)' : ' (NEEDS PUBLIC SHARING)') : ' (Private)')
+    );
   });
 }
 
-function setupDriveFolders() {
-  var props = PropertiesService.getScriptProperties();
-  var rootName = 'VisaConsultancy_Drive';
-  var roots = DriveApp.getFoldersByName(rootName);
-  var root = roots.hasNext() ? roots.next() : DriveApp.createFolder(rootName);
-
-  var mapping = {
-    DRIVE_FOLDER_LOGOS: 'Logos & Branding',
-    DRIVE_FOLDER_COUNTRIES: 'Countries & Visas',
-    DRIVE_FOLDER_BLOGS: 'Blog Covers',
-    DRIVE_FOLDER_STORIES: 'Success Stories',
-    DRIVE_FOLDER_STUDENTS: 'Students',
-    DRIVE_FOLDER_MARKETING: 'Marketing',
-    DRIVE_FOLDER_NOTICES: 'Notices & Circulars',
-    DRIVE_FOLDER_EMPLOYEES: 'Employee Docs',
-    DRIVE_FOLDER_PARTNERS: 'Partners & B2B Agreements',
-  };
-
-  props.setProperty('DRIVE_ROOT_FOLDER_ID', root.getId());
-
-  var publicKeys = [
-    'DRIVE_FOLDER_LOGOS',
-    'DRIVE_FOLDER_COUNTRIES',
-    'DRIVE_FOLDER_BLOGS',
-    'DRIVE_FOLDER_STORIES',
-    'DRIVE_FOLDER_NOTICES',
-    'DRIVE_FOLDER_MARKETING',
-  ];
-
-  Object.keys(mapping).forEach(function (propKey) {
-    var folderName = mapping[propKey];
-    var iter = root.getFoldersByName(folderName);
-    var folder = iter.hasNext() ? iter.next() : root.createFolder(folderName);
-    if (publicKeys.indexOf(propKey) !== -1) {
-      folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    }
-    props.setProperty(propKey, folder.getId());
-    Logger.log(propKey + ' (' + folderName + '): ' + folder.getId());
-  });
-}
-
-/**
- * Accepts BOTH API_SECRET and APPS_SCRIPT_SECRET in Script Properties (trimmed)
- * so Vercel & Apps Script never mismatch on property naming or trailing whitespace.
- */
 function getConfiguredSecretInfo_() {
   var props = PropertiesService.getScriptProperties();
-  var apiSecret = String(props.getProperty('API_SECRET') || '').trim();
-  if (apiSecret) {
-    return { configured: true, propertyName: 'API_SECRET', value: apiSecret };
-  }
   var appsSecret = String(props.getProperty('APPS_SCRIPT_SECRET') || '').trim();
   if (appsSecret) {
     return { configured: true, propertyName: 'APPS_SCRIPT_SECRET', value: appsSecret };
+  }
+  var apiSecret = String(props.getProperty('API_SECRET') || '').trim();
+  if (apiSecret) {
+    return { configured: true, propertyName: 'API_SECRET', value: apiSecret };
   }
   return { configured: false, propertyName: '', value: '' };
 }
@@ -438,9 +622,6 @@ function safeCellValue_(v, forceText) {
   return v;
 }
 
-/**
- * Atomic single-write batch saver for Settings tab (25x faster & prevents partial saves/timeouts).
- */
 function saveSettingsBatch_(entries, now) {
   var sheet = getOrCreateSheet_('Settings');
   var headers = ['key', 'value', 'value_bn', 'category', 'updated_at'];
@@ -513,6 +694,7 @@ function saveSettingsBatch_(entries, now) {
     targetRange.setValues(outputMatrix);
   }
   SpreadsheetApp.flush();
+  clearPublicBundleCache_();
   return outputMatrix.length;
 }
 
@@ -565,6 +747,15 @@ function upsertRow_(tabName, idKey, record) {
   }
   range.setValues([rowValues]);
   SpreadsheetApp.flush();
+  if (
+    tabName === 'Settings' ||
+    tabName === 'Countries' ||
+    tabName === 'Notices' ||
+    tabName === 'Blogs' ||
+    tabName === 'SuccessStories'
+  ) {
+    clearPublicBundleCache_();
+  }
   return record;
 }
 
@@ -583,7 +774,44 @@ function deleteRow_(tabName, idKey, idValue) {
     if (String(values[i][idCol]).trim() === String(idValue).trim()) {
       sheet.deleteRow(i + 1);
       SpreadsheetApp.flush();
+      clearPublicBundleCache_();
       return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Verifies that a Drive file lives inside one of the 6 PUBLIC website media folders
+ * (checks up to 3 parent levels to support per-country subfolders like Countries/<slug>/).
+ * Strictly blocks private Student, Employee, and Partner folders.
+ */
+function isFileInsidePublicMediaBucket_(file) {
+  var props = PropertiesService.getScriptProperties();
+  var allowedPublicFolderIds = {};
+  Object.keys(DRIVE_BUCKET_CONFIG).forEach(function (k) {
+    var cfg = DRIVE_BUCKET_CONFIG[k];
+    if (cfg.isPublic) {
+      var fid = props.getProperty(cfg.prop);
+      if (fid) allowedPublicFolderIds[fid] = true;
+    }
+  });
+
+  var queue = [];
+  var parents = file.getParents();
+  while (parents.hasNext()) {
+    queue.push({ folder: parents.next(), depth: 1 });
+  }
+
+  while (queue.length > 0) {
+    var node = queue.shift();
+    var id = node.folder.getId();
+    if (allowedPublicFolderIds[id]) return true;
+    if (node.depth < 3) {
+      var gp = node.folder.getParents();
+      while (gp.hasNext()) {
+        queue.push({ folder: gp.next(), depth: node.depth + 1 });
+      }
     }
   }
   return false;
@@ -596,7 +824,7 @@ function dispatchAutomation_(eventName, payload) {
 
   if (adminEmail) {
     try {
-      var subject = '[Visa CRM] ' + eventName;
+      var subject = '[' + DEFAULT_BRAND_NAME + ' CRM] ' + eventName;
       var body = 'Event: ' + eventName + '\n\n' + JSON.stringify(payload, null, 2);
       MailApp.sendEmail(adminEmail, subject, body);
     } catch (err) {
@@ -608,12 +836,14 @@ function dispatchAutomation_(eventName, payload) {
     try {
       MailApp.sendEmail(
         payload.email,
-        'Congratulations! Your Visa Has Been Approved',
+        'Congratulations! Your Visa Has Been Approved — ' + DEFAULT_BRAND_NAME,
         'Dear ' +
           (payload.full_name || 'Applicant') +
           ',\n\nCongratulations! Your visa application for ' +
           (payload.target_country || '') +
-          ' has been marked as Visa Approved. Our team will contact you shortly for pre-departure briefing.\n\nWarm regards,\nAdmissions & Visa Team'
+          ' has been marked as Visa Approved. Our team will contact you shortly for pre-departure briefing.\n\nWarm regards,\n' +
+          DEFAULT_BRAND_NAME +
+          ' — Admissions & Visa Team'
       );
     } catch (err) {
       Logger.log('MailApp applicant error: ' + err);
@@ -642,27 +872,30 @@ function doGet(e) {
   var params = (e && e.parameter) || {};
   var resource = params.resource || 'public_bundle';
 
-  // Safe non-sensitive diagnostics endpoint (never exposes secrets or row data)
+  // Health probe: safe summary for unauthenticated probes; full schema + storage audit when authorized
   if (resource === 'health') {
     try {
       var ss = SpreadsheetApp.getActiveSpreadsheet();
       var secretInfo = getConfiguredSecretInfo_();
+      var isAuth = verifySecret_(params.secret);
       var tabCounts = {};
       Object.keys(TAB_SCHEMAS).forEach(function (tabName) {
         var sh = ss.getSheetByName(tabName);
         tabCounts[tabName] = sh ? Math.max(0, sh.getLastRow() - 1) : -1;
       });
-      return jsonResponse_({
-        ok: true,
-        data: {
-          version: SCRIPT_VERSION,
-          spreadsheetName: ss.getName(),
-          secretConfigured: secretInfo.configured,
-          secretPropertyName: secretInfo.propertyName || null,
-          secretAuthorized: verifySecret_(params.secret),
-          tabCounts: tabCounts,
-        },
-      });
+      var payload = {
+        version: SCRIPT_VERSION,
+        spreadsheetName: ss.getName(),
+        secretConfigured: secretInfo.configured,
+        secretPropertyName: secretInfo.propertyName || null,
+        secretAuthorized: isAuth,
+        tabCounts: tabCounts,
+      };
+      if (isAuth) {
+        payload.schemaAudit = buildSchemaAudit_();
+        payload.storageAudit = buildStorageAudit_();
+      }
+      return jsonResponse_({ ok: true, data: payload });
     } catch (err) {
       return jsonResponse_({ ok: false, error: String(err) });
     }
@@ -674,13 +907,23 @@ function doGet(e) {
       ok: false,
       error: info.configured
         ? 'Unauthorized: secret mismatch (Script Properties has ' + info.propertyName + ').'
-        : 'Unauthorized: API_SECRET / APPS_SCRIPT_SECRET is not set in Apps Script -> Project Settings -> Script Properties.',
+        : 'Unauthorized: APPS_SCRIPT_SECRET is not set in Apps Script -> Project Settings -> Script Properties.',
     });
   }
 
   try {
     if (resource === 'public_bundle') {
-      return jsonResponse_({
+      var cache = CacheService.getScriptCache();
+      var bypassCache = params.fresh === '1';
+      if (!bypassCache) {
+        var cachedJson = cache.get(PUBLIC_BUNDLE_CACHE_KEY);
+        if (cachedJson) {
+          return ContentService.createTextOutput(cachedJson).setMimeType(
+            ContentService.MimeType.JSON
+          );
+        }
+      }
+      var bundleResponse = JSON.stringify({
         ok: true,
         data: {
           settings: readSheetObjects_('Settings'),
@@ -688,6 +931,44 @@ function doGet(e) {
           notices: readSheetObjects_('Notices'),
           blogs: readSheetObjects_('Blogs'),
           successStories: readSheetObjects_('SuccessStories'),
+        },
+      });
+      if (bundleResponse.length < 95000) {
+        try {
+          cache.put(PUBLIC_BUNDLE_CACHE_KEY, bundleResponse, PUBLIC_BUNDLE_CACHE_TTL_SEC);
+        } catch (cacheErr) {
+          // Ignore cache write limits
+        }
+      }
+      return ContentService.createTextOutput(bundleResponse).setMimeType(
+        ContentService.MimeType.JSON
+      );
+    }
+
+    if (resource === 'media_file') {
+      var fileId = String(params.id || '').trim();
+      if (!/^[a-zA-Z0-9_-]{10,100}$/.test(fileId)) {
+        return jsonResponse_({ ok: false, error: 'Invalid file ID.' });
+      }
+      var file = DriveApp.getFileById(fileId);
+      if (!isFileInsidePublicMediaBucket_(file)) {
+        return jsonResponse_({ ok: false, error: 'Access denied: file is not in a public media folder.' });
+      }
+      var mimeType = String(file.getMimeType() || '').toLowerCase();
+      if (ALLOWED_PUBLIC_IMAGE_MIMES.indexOf(mimeType) === -1) {
+        return jsonResponse_({ ok: false, error: 'Unsupported media type.' });
+      }
+      if (file.getSize() > 5.5 * 1024 * 1024) {
+        return jsonResponse_({ ok: false, error: 'Image exceeds proxy size limit.' });
+      }
+      var base64 = Utilities.base64Encode(file.getBlob().getBytes());
+      return jsonResponse_({
+        ok: true,
+        data: {
+          fileId: fileId,
+          fileName: file.getName(),
+          mimeType: mimeType,
+          base64Content: base64,
         },
       });
     }
@@ -762,13 +1043,28 @@ function doPost(e) {
         ok: false,
         error: info.configured
           ? 'Unauthorized: secret mismatch (Script Properties has ' + info.propertyName + ').'
-          : 'Unauthorized: API_SECRET / APPS_SCRIPT_SECRET is not set in Apps Script -> Project Settings -> Script Properties.',
+          : 'Unauthorized: APPS_SCRIPT_SECRET is not set in Apps Script -> Project Settings -> Script Properties.',
       });
     }
 
     var action = body.action;
     var data = body.data || {};
     var now = new Date().toISOString();
+
+    if (action === 'repair_schema_and_storage') {
+      upgradeDatabaseSchema();
+      setupDriveFolders();
+      clearPublicBundleCache_();
+      return jsonResponse_({
+        ok: true,
+        data: {
+          version: SCRIPT_VERSION,
+          spreadsheetName: SpreadsheetApp.getActiveSpreadsheet().getName(),
+          schemaAudit: buildSchemaAudit_(),
+          storageAudit: buildStorageAudit_(),
+        },
+      });
+    }
 
     if (action === 'create_lead') {
       data.lead_id = data.lead_id || 'LD-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
@@ -921,23 +1217,13 @@ function doPost(e) {
         }
       });
       SpreadsheetApp.flush();
+      clearPublicBundleCache_();
       return jsonResponse_({ ok: true, cleared: clearTabs });
     }
 
     if (action === 'upload_file') {
       var props = PropertiesService.getScriptProperties();
-      var bucketConfig = {
-        logos: { prop: 'DRIVE_FOLDER_LOGOS', label: 'Logos & Branding', isPublic: true },
-        countries: { prop: 'DRIVE_FOLDER_COUNTRIES', label: 'Countries & Visas', isPublic: true },
-        blogs: { prop: 'DRIVE_FOLDER_BLOGS', label: 'Blog Covers', isPublic: true },
-        stories: { prop: 'DRIVE_FOLDER_STORIES', label: 'Success Stories', isPublic: true },
-        marketing: { prop: 'DRIVE_FOLDER_MARKETING', label: 'Marketing', isPublic: true },
-        notices: { prop: 'DRIVE_FOLDER_NOTICES', label: 'Notices & Circulars', isPublic: true },
-        students: { prop: 'DRIVE_FOLDER_STUDENTS', label: 'Students', isPublic: false },
-        employees: { prop: 'DRIVE_FOLDER_EMPLOYEES', label: 'Employee Docs', isPublic: false },
-        partners: { prop: 'DRIVE_FOLDER_PARTNERS', label: 'Partners & B2B Agreements', isPublic: false },
-      };
-      var cfg = bucketConfig[data.bucket] || bucketConfig.students;
+      var cfg = DRIVE_BUCKET_CONFIG[data.bucket] || DRIVE_BUCKET_CONFIG.students;
       var folderId = props.getProperty(cfg.prop);
       var parent;
       if (folderId) {
@@ -948,51 +1234,48 @@ function doPost(e) {
         }
       }
       if (!parent) {
-        var rootId = props.getProperty('DRIVE_ROOT_FOLDER_ID');
-        var root;
-        if (rootId) {
-          try {
-            root = DriveApp.getFolderById(rootId);
-          } catch (rootErr) {
-            root = null;
-          }
-        }
-        if (!root) {
-          var existingRoots = DriveApp.getFoldersByName('VisaConsultancy_Drive');
-          root = existingRoots.hasNext()
-            ? existingRoots.next()
-            : DriveApp.createFolder('VisaConsultancy_Drive');
-          props.setProperty('DRIVE_ROOT_FOLDER_ID', root.getId());
-        }
+        var root = getOrCreateDriveRootFolder_();
         var iter = root.getFoldersByName(cfg.label);
         parent = iter.hasNext() ? iter.next() : root.createFolder(cfg.label);
         if (cfg.isPublic) {
-          parent.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          trySetPublicViewSharing_(parent);
         }
         props.setProperty(cfg.prop, parent.getId());
+      } else if (cfg.isPublic) {
+        trySetPublicViewSharing_(parent);
       }
+
       if (data.subfolder) {
-        var subIter = parent.getFoldersByName(data.subfolder);
-        parent = subIter.hasNext() ? subIter.next() : parent.createFolder(data.subfolder);
+        var safeSub = String(data.subfolder).replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 64);
+        if (safeSub) {
+          var subIter = parent.getFoldersByName(safeSub);
+          parent = subIter.hasNext() ? subIter.next() : parent.createFolder(safeSub);
+          if (cfg.isPublic) {
+            trySetPublicViewSharing_(parent);
+          }
+        }
       }
+
       var bytes = Utilities.base64Decode(data.base64Content);
       var mimeType = data.mimeType || 'application/octet-stream';
       var blob = Utilities.newBlob(bytes, mimeType, data.fileName);
       var file = parent.createFile(blob);
       var shouldBePublic = cfg.isPublic || data.publicAccess === true;
       if (shouldBePublic) {
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        trySetPublicViewSharing_(file);
       }
       var isImage = String(mimeType).indexOf('image/') === 0;
       var fileId = file.getId();
+      var thumbnailUrl = isImage ? 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w1600' : '';
       var directImageUrl = isImage ? 'https://lh3.googleusercontent.com/d/' + fileId + '=w1600' : '';
       return jsonResponse_({
         ok: true,
         data: {
           fileId: fileId,
           fileName: file.getName(),
-          url: isImage ? directImageUrl : file.getUrl(),
+          url: isImage ? thumbnailUrl : file.getUrl(),
           driveUrl: file.getUrl(),
+          thumbnailUrl: thumbnailUrl,
           directImageUrl: directImageUrl,
         },
       });
@@ -1018,14 +1301,18 @@ function doPost(e) {
         });
       }
       var menuText = countries.length
-        ? 'Reply with a number: ' +
+        ? 'Welcome to ' +
+          DEFAULT_BRAND_NAME +
+          '. Reply with a number: ' +
           countries
             .slice(0, 8)
             .map(function (c, i) {
               return i + 1 + '. ' + c.name_en;
             })
             .join('  ')
-        : 'Thank you for contacting us. Visit /apply for a free visa eligibility assessment.';
+        : 'Thank you for contacting ' +
+          DEFAULT_BRAND_NAME +
+          '. Visit /apply for a free visa eligibility assessment.';
       return jsonResponse_({ ok: true, reply: menuText });
     }
 

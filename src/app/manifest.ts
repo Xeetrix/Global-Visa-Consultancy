@@ -1,15 +1,15 @@
 import type { MetadataRoute } from 'next';
 import { getPublicBundle } from '@/lib/dataStore';
-import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
+import { BRAND_NAME_EN, BRAND_SHORT_NAME, DEFAULT_BRAND_LOGO } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const { settings } = await getPublicBundle();
   return {
-    name: settings.company_name || 'Visa Advisory Portal',
-    short_name: (settings.company_name || 'Visa Portal').slice(0, 18),
-    description: settings.tagline || 'Study, work & residency visa advisory portal',
+    name: settings.company_name || BRAND_NAME_EN,
+    short_name: (settings.company_name || BRAND_SHORT_NAME).slice(0, 18),
+    description: settings.tagline || 'Wasia World — Study, work & residency visa advisory portal',
     start_url: '/',
     display: 'standalone',
     background_color: '#F8FAFC',

@@ -272,11 +272,58 @@ export function getAllCountryFaqs(country: CountryProgram): CountryFaq[] {
   return combined;
 }
 
+const DRIVE_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{10,100}$/;
+
 /**
- * Converts standard Google Drive share links into direct high-speed image URLs
- * (`https://lh3.googleusercontent.com/d/<fileId>=w1600`) so images render cleanly
- * inside `<img>` / Next.js `<Image>` without CORS/preview HTML errors.
- * Leaves non-Drive URLs and PDF document links untouched.
+ * Validates that a string is strictly a safe Google Drive file identifier.
+ */
+export function isValidDriveFileId(id: string | undefined | null): boolean {
+  return Boolean(id && DRIVE_FILE_ID_REGEX.test(id.trim()));
+}
+
+/**
+ * Extracts a Google Drive file ID from any supported Drive URL format:
+ * - https://drive.google.com/file/d/<ID>/view
+ * - https://drive.google.com/open?id=<ID>
+ * - https://drive.google.com/uc?id=<ID>&export=view
+ * - https://drive.google.com/thumbnail?id=<ID>&sz=w1600
+ * - https://drive.usercontent.google.com/download?id=<ID>
+ * - https://lh3.googleusercontent.com/d/<ID>=w1600
+ * - /api/media/drive?id=<ID>
+ */
+export function extractDriveFileId(rawUrl: string | undefined | null): string | null {
+  const url = String(rawUrl || '').trim();
+  if (!url) return null;
+
+  const proxyMatch = url.match(/\/api\/media\/drive\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+  if (proxyMatch?.[1] && isValidDriveFileId(proxyMatch[1])) {
+    return proxyMatch[1];
+  }
+
+  const lh3Match = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+  if (lh3Match?.[1] && isValidDriveFileId(lh3Match[1])) {
+    return lh3Match[1];
+  }
+
+  const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if (fileMatch?.[1] && isValidDriveFileId(fileMatch[1])) {
+    return fileMatch[1];
+  }
+
+  const queryMatch = url.match(
+    /(?:drive\.google\.com|drive\.usercontent\.google\.com)\/(?:open|uc|thumbnail|download)\?[^#]*[?&]?id=([a-zA-Z0-9_-]+)/i
+  );
+  if (queryMatch?.[1] && isValidDriveFileId(queryMatch[1])) {
+    return queryMatch[1];
+  }
+
+  return null;
+}
+
+/**
+ * Converts Google Drive image links into our fast, edge-cached same-origin proxy
+ * (`/api/media/drive?id=<fileId>`) so images never break from Drive 403 hotlink
+ * or third-party cookie restrictions. Leaves non-Drive URLs and PDFs untouched.
  */
 export function normalizeDriveImageUrl(rawUrl: string | undefined | null, kind: 'image' | 'pdf' = 'image'): string {
   const url = String(rawUrl || '').trim();
@@ -285,17 +332,50 @@ export function normalizeDriveImageUrl(rawUrl: string | undefined | null, kind: 
   if (url.startsWith('/images/')) return '';
   if (kind === 'pdf') return url;
 
-  // Match https://drive.google.com/file/d/<ID>/view...
-  const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-  if (fileMatch?.[1]) {
-    return `https://lh3.googleusercontent.com/d/${fileMatch[1]}=w1600`;
-  }
-  // Match https://drive.google.com/open?id=<ID> or uc?id=<ID>
-  const queryMatch = url.match(/drive\.google\.com\/(?:open|uc)\?[^#]*[?&]?id=([a-zA-Z0-9_-]+)/i);
-  if (queryMatch?.[1]) {
-    return `https://lh3.googleusercontent.com/d/${queryMatch[1]}=w1600`;
+  const fileId = extractDriveFileId(url);
+  if (fileId) {
+    return `/api/media/drive?id=${encodeURIComponent(fileId)}`;
   }
   return url;
+}
+
+/**
+ * Returns an ordered fallback chain of image URLs for client `<img>` elements:
+ * 1) Same-origin edge-cached proxy (`/api/media/drive?id=<ID>`)
+ * 2) Direct Google Drive thumbnail CDN (`drive.google.com/thumbnail?id=<ID>&sz=w1600`)
+ * 3) Direct Google UserContent CDN (`lh3.googleusercontent.com/d/<ID>=w1600`)
+ */
+export function getDriveImageCandidates(rawUrl: string | undefined | null): string[] {
+  const url = String(rawUrl || '').trim();
+  if (!url || url.startsWith('/images/')) return [];
+
+  const fileId = extractDriveFileId(url);
+  if (fileId) {
+    const encoded = encodeURIComponent(fileId);
+    return [
+      `/api/media/drive?id=${encoded}`,
+      `https://drive.google.com/thumbnail?id=${encoded}&sz=w1600`,
+      `https://lh3.googleusercontent.com/d/${encoded}=w1600`,
+    ];
+  }
+  return [url];
+}
+
+/**
+ * Resolves a relative `/api/media/drive?...` or `/assets/...` path to an absolute
+ * HTTPS URL for OpenGraph tags, Twitter cards, and Meta Graph API publishing.
+ */
+export function resolveAbsoluteMediaUrl(
+  rawUrl: string | undefined | null,
+  siteUrl: string
+): string {
+  const normalized = normalizeDriveImageUrl(rawUrl, 'image');
+  if (!normalized) return '';
+  if (/^https?:\/\//i.test(normalized)) return normalized;
+  if (normalized.startsWith('/')) {
+    return `${siteUrl.replace(/\/$/, '')}${normalized}`;
+  }
+  return '';
 }
 
 export interface EligibilityInput {
@@ -455,7 +535,7 @@ export function buildWhatsAppStatusShareUrl(
   settings?: Pick<SiteSettings, 'company_name'>
 ): string {
   const phone = normalizeWhatsAppPhone(student.phone);
-  const brand = settings?.company_name?.trim() || 'Visa Consultancy Desk';
+  const brand = settings?.company_name?.trim() || 'Wasia World';
   const lines = [
     `*${brand} — File Status Update*`,
     `Applicant: ${student.full_name}`,
@@ -477,7 +557,7 @@ export function buildWhatsAppReceiptShareUrl(
   settings?: Pick<SiteSettings, 'company_name'>
 ): string {
   const phone = normalizeWhatsAppPhone(payment.phone);
-  const brand = settings?.company_name?.trim() || 'Visa Consultancy Accounts';
+  const brand = settings?.company_name?.trim() || 'Wasia World Accounts';
   const lines = [
     `*${brand} — Official Payment Receipt*`,
     `Receipt No: ${payment.receipt_no}`,
