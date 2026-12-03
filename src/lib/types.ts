@@ -159,6 +159,11 @@ export interface CountryVisaProgram {
   processing_time: string;
   fee_or_tuition: string;
   intake_or_validity: string;
+  /** Work Visa specialized fields (optional, stored inside visa_programs JSON) */
+  salary_range?: string;
+  contract_duration?: string;
+  age_and_job_roles?: string;
+  accommodation_and_food?: string;
   eligibility_en: string;
   eligibility_bn: string;
   summary_en: string;

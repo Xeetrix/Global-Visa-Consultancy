@@ -65,21 +65,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="bg-[#F8FAFC] text-[#1E293B] antialiased selection:bg-[#F3E5C2] selection:text-[#091324]">
-        <LanguageProvider>
-          <PwaAndPushExperience />
-          {children}
-        </LanguageProvider>
-      </body>
-    </html>
+    <div lang="en" className="scroll-smooth min-h-screen bg-[#F8FAFC] text-[#1E293B] antialiased selection:bg-[#F3E5C2] selection:text-[#091324]">
+      <LanguageProvider>
+        <PwaAndPushExperience />
+        {children}
+      </LanguageProvider>
+    </div>
   );
 }

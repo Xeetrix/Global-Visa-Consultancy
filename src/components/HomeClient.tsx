@@ -26,6 +26,7 @@ import {
   resolveCountryVisaPrograms,
   summarizeCountryVisaTypes,
 } from '@/lib/visaPrograms';
+import { resolveCountryCardSecondMetric } from '@/lib/visaDomain';
 import type {
   BlogPost,
   CountryProgram,
@@ -553,10 +554,24 @@ export function HomeClient({
                             <div>
                               <dt className="text-slate-500 flex items-center gap-1">
                                 <Calendar className="w-3 h-3 text-[#D49B2A]" aria-hidden="true" />
-                                {t('Intakes', 'ইনটেক')}
+                                {(() => {
+                                  const secondMetric = resolveCountryCardSecondMetric(
+                                    matchingVisa,
+                                    country.intake_months,
+                                    lang
+                                  );
+                                  return secondMetric.label;
+                                })()}
                               </dt>
                               <dd className="font-medium text-[#0F1E36] mt-0.5 truncate">
-                                {matchingVisa?.intake_or_validity || country.intake_months || '—'}
+                                {(() => {
+                                  const secondMetric = resolveCountryCardSecondMetric(
+                                    matchingVisa,
+                                    country.intake_months,
+                                    lang
+                                  );
+                                  return secondMetric.value;
+                                })()}
                               </dd>
                             </div>
                           </dl>

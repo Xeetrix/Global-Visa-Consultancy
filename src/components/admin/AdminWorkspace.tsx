@@ -846,6 +846,7 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
         <ReceiptModal
           payment={activeReceipt}
           settings={bundle.settings}
+          students={bundle.students}
           onClose={() => setActiveReceipt(null)}
         />
       )}

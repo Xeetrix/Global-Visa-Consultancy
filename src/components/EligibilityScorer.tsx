@@ -41,6 +41,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
   const availableVisasForCountry = useMemo(() => {
     if (!selectedCountry) return VISA_TYPE_PRESETS;
     const programs = resolveCountryVisaPrograms(selectedCountry);
+    if (programs.length === 0) return VISA_TYPE_PRESETS;
     return programs.map((p) => ({
       category: p.category,
       label_en: p.label_en,
@@ -116,7 +117,15 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                     id="elig-country"
                     value={selectedCountrySlug}
                     onChange={(e) => {
-                      setSelectedCountrySlug(e.target.value);
+                      const nextSlug = e.target.value;
+                      setSelectedCountrySlug(nextSlug);
+                      const nextC = countries.find((c) => c.slug === nextSlug);
+                      if (nextC) {
+                        const nextVisas = resolveCountryVisaPrograms(nextC);
+                        if (nextVisas.length > 0) {
+                          setVisaCategory(nextVisas[0].category);
+                        }
+                      }
                       setCalculated(true);
                     }}
                     className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
@@ -149,7 +158,7 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
                   }}
                   className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
                 >
-                  {VISA_TYPE_PRESETS.map((v) => (
+                  {availableVisasForCountry.map((v) => (
                     <option key={v.category} value={v.category}>
                       {lang === 'bn' ? v.label_bn : v.label_en}
                     </option>

@@ -3,16 +3,20 @@
 import { Printer, X } from 'lucide-react';
 import { DEFAULT_BRAND_LOGO } from '@/lib/brand';
 import { sanitizeExternalUrl } from '@/lib/security';
-import type { PaymentRecord, SiteSettings } from '@/lib/types';
+import { resolveApplicantRole } from '@/lib/visaDomain';
+import type { PaymentRecord, SiteSettings, StudentFile } from '@/lib/types';
 
 interface ReceiptModalProps {
   payment: PaymentRecord;
   settings: SiteSettings;
+  students?: StudentFile[];
   onClose: () => void;
 }
 
-export function ReceiptModal({ payment, settings, onClose }: ReceiptModalProps) {
+export function ReceiptModal({ payment, settings, students = [], onClose }: ReceiptModalProps) {
   const logoSrc = sanitizeExternalUrl(settings.logo_url) || DEFAULT_BRAND_LOGO;
+  const matchedStudent = students.find((s) => s.student_id === payment.student_id);
+  const applicantRole = resolveApplicantRole(matchedStudent?.visa_type);
 
   return (
     <div
@@ -73,13 +77,14 @@ export function ReceiptModal({ payment, settings, onClose }: ReceiptModalProps) 
             </div>
           </div>
 
-          {/* Student & Payment Metadata */}
+          {/* Applicant & Payment Metadata */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div>
-              <p className="text-xs text-slate-500">Received From</p>
+              <p className="text-xs text-slate-500">Received From ({applicantRole.roleEn} / {applicantRole.fileTitleEn})</p>
               <p className="font-semibold text-[#0F1E36]">{payment.student_name}</p>
               <p className="font-mono text-xs text-slate-600 mt-0.5">
                 File ID: {payment.student_id || 'N/A'} · {payment.phone}
+                {matchedStudent?.target_country ? ` · ${matchedStudent.target_country}` : ''}
               </p>
             </div>
             <div className="sm:text-right">

@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Circle,
@@ -12,7 +12,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
-import { CRM_STAGES, type PublicTrackingResult, type SiteSettings } from '@/lib/types';
+import { resolveTrackerPipeline, getStageDisplayLabel } from '@/lib/visaDomain';
+import type { PublicTrackingResult, SiteSettings } from '@/lib/types';
 
 export function FileTrackerClient({
   initialQuery = '',
@@ -91,10 +92,12 @@ export function FileTrackerClient({
     }
   };
 
+  const { lang } = useLanguage();
   const waDigits = (settings?.whatsapp_number || settings?.phone || '').replace(/\D+/g, '');
-  const currentIndex = result ? CRM_STAGES.indexOf(result.current_stage) : -1;
-  const progressPercent =
-    currentIndex >= 0 ? Math.round(((currentIndex + 1) / CRM_STAGES.length) * 100) : 0;
+  const pipeline = useMemo(
+    () => (result ? resolveTrackerPipeline(result.current_stage, result.visa_type, lang) : null),
+    [result, lang]
+  );
 
   return (
     <div className="space-y-8">
@@ -216,22 +219,24 @@ export function FileTrackerClient({
           </div>
 
           {/* Progress Bar */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#0F1E36]">
-                {t('Overall Pipeline Completion', 'সামগ্রিক প্রক্রিয়ার অগ্রগতি')}
-              </span>
-              <span className="font-mono tabular-nums font-semibold text-[#9A6D14]">
-                {progressPercent}% ({currentIndex + 1}/{CRM_STAGES.length})
-              </span>
+          {pipeline && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#0F1E36]">
+                  {t('Overall Pipeline Completion', 'সামগ্রিক প্রক্রিয়ার অগ্রগতি')}
+                </span>
+                <span className="font-mono tabular-nums font-semibold text-[#9A6D14]">
+                  {pipeline.progressPercent}% ({pipeline.completedCount}/{pipeline.totalSteps})
+                </span>
+              </div>
+              <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#D49B2A] rounded-full transition-all duration-300"
+                  style={{ width: `${pipeline.progressPercent}%` }}
+                />
+              </div>
             </div>
-            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-[#D49B2A] rounded-full transition-all duration-300"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
+          )}
 
           {/* Public Officer Note */}
           <div className="bg-[#F8FAFC] border border-[#F3E5C2] rounded-lg p-5 space-y-1.5">
@@ -245,45 +250,62 @@ export function FileTrackerClient({
             </p>
           </div>
 
-          {/* 10-Stage Horizontal/Grid Timeline */}
-          <div className="space-y-4">
-            <h3 className="text-sm font-medium text-[#0F1E36]">
-              {t('10-Stage Application Progress', '১০-ধাপের আবেদন অগ্রগতি')}
-            </h3>
-            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {CRM_STAGES.map((stage, idx) => {
-                const isDone = idx <= currentIndex;
-                const isCurrent = idx === currentIndex;
-                return (
-                  <li
-                    key={stage}
-                    className={`p-3.5 rounded-lg border text-xs transition-colors ${
-                      isCurrent
-                        ? 'bg-[#F3E5C2]/30 border-[#D49B2A] text-[#0F1E36]'
-                        : isDone
-                        ? 'bg-white border-[#16A34A]/40 text-[#0F1E36]'
-                        : 'bg-[#F8FAFC] border-slate-200 text-slate-400'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-mono text-[11px]">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      {isDone ? (
-                        <CheckCircle2
-                          className={`w-4 h-4 ${isCurrent ? 'text-[#9A6D14]' : 'text-[#16A34A]'}`}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Circle className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
-                      )}
-                    </div>
-                    <p className="font-medium leading-snug">{stage}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+          {pipeline?.isRejected && (
+            <div className="rounded-xl border border-red-300 bg-red-50 p-5 space-y-2">
+              <p className="text-xs font-semibold text-red-800 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="inline-block w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                {lang === 'bn' ? 'ভিসা রিফিউজাল / রিজেক্টেড নোটিশ' : 'Visa Refused / Rejected Notice'}
+              </p>
+              <p className="text-sm text-red-900 leading-relaxed">
+                {lang === 'bn'
+                  ? 'দূতাবাস থেকে এবারের আবেদনটি অনুমোদিত হয়নি। রিফিউজালের কারণ পর্যালোচনা ও আপিল বা পুনঃআবেদনের করণীয় জানতে আপনার কাউন্সেলরের সাথে যোগাযোগ করুন।'
+                  : 'The embassy did not approve this application. Please consult your counsellor to review the refusal reason and next options.'}
+              </p>
+            </div>
+          )}
+
+          {/* 9-Stage Horizontal/Grid Timeline */}
+          {pipeline && (
+            <div className="space-y-4">
+              <h3 className="text-sm font-medium text-[#0F1E36]">
+                {t('Application Pipeline Progress', 'আবেদন প্রসেসিং ধাপসমূহ')}
+              </h3>
+              <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {pipeline.steps.map((st) => {
+                  const isDone = st.status === 'completed';
+                  const isCurrent = st.status === 'current';
+                  return (
+                    <li
+                      key={st.stage}
+                      className={`p-3.5 rounded-xl border text-xs transition-colors ${
+                        isCurrent
+                          ? 'bg-[#F3E5C2]/30 border-[#D49B2A] text-[#0F1E36]'
+                          : isDone
+                          ? 'bg-white border-[#16A34A]/40 text-[#0F1E36]'
+                          : 'bg-[#F8FAFC] border-slate-200 text-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-mono text-[11px]">
+                          {String(st.stepNumber).padStart(2, '0')}
+                        </span>
+                        {isDone ? (
+                          <CheckCircle2
+                            className={`w-4 h-4 ${isCurrent ? 'text-[#9A6D14]' : 'text-[#16A34A]'}`}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
+                        )}
+                      </div>
+                      <p className="font-semibold text-xs leading-snug text-[#0F1E36]">{st.label}</p>
+                      <p className="mt-1 text-[11px] text-slate-500 line-clamp-2">{st.description}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
         </div>
       )}
     </div>

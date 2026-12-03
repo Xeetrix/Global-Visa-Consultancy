@@ -21,6 +21,7 @@ import {
   resolveCountryVisaPrograms,
   summarizeCountryVisaTypes,
 } from '@/lib/visaPrograms';
+import { getVisaFieldConfig, mergeChecklistTemplate } from '@/lib/visaDomain';
 import type { CountryFaq, CountryProgram, CountryVisaProgram, VisaCategoryKey } from '@/lib/types';
 
 interface CountryBuilderModalProps {
@@ -826,14 +827,37 @@ export default function CountryBuilderModal({
 
               {/* Per-Visa Requirements Checklist */}
               <div className="space-y-2.5 border-t border-[#E2E8F0] pt-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0F1E36]">
-                  <FileCheck2 className="h-4 w-4 text-[#D49B2A]" />
-                  <span>
-                    {lang === 'bn'
-                      ? `${activeVisa.label_bn || activeVisa.label_en} — রিকোয়ারমেন্টস ও ডকুমেন্ট চেকলিস্ট (${activeVisa.requirements.length})`
-                      : `${activeVisa.label_en} — Requirements & Document Checklist (${activeVisa.requirements.length})`}
-                  </span>
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0F1E36]">
+                    <FileCheck2 className="h-4 w-4 text-[#D49B2A]" />
+                    <span>
+                      {lang === 'bn'
+                        ? `${activeVisa.label_bn || activeVisa.label_en} — রিকোয়ারমেন্টস ও ডকুমেন্ট চেকলিস্ট (${activeVisa.requirements.length})`
+                        : `${activeVisa.label_en} — Requirements & Document Checklist (${activeVisa.requirements.length})`}
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const { merged, addedCount } = mergeChecklistTemplate(
+                        activeVisa.requirements,
+                        activeVisa.category
+                      );
+                      patchActiveVisa({ requirements: merged });
+                      window.alert(
+                        lang === 'bn'
+                          ? `সফলভাবে ${addedCount}টি প্রস্তাবিত চেকলিস্ট আইটেম যুক্ত হয়েছে!`
+                          : `Successfully merged ${addedCount} suggested checklist items!`
+                      );
+                    }}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D49B2A]/60 bg-[#F3E5C2]/30 px-3 text-xs font-semibold text-[#0F1E36] hover:bg-[#F3E5C2]/60 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#9A6D14]" />
+                    <span>
+                      {lang === 'bn' ? 'প্রস্তাবিত চেকলিস্ট যোগ করুন' : 'Load Suggested Checklist'}
+                    </span>
+                  </button>
+                </div>
                 <div className="space-y-2">
                   {activeVisa.requirements.map((req, idx) => (
                     <div key={idx} className="flex items-center gap-2">

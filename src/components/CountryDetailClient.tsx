@@ -25,6 +25,7 @@ import {
   resolveCountryVisaPrograms,
   summarizeCountryVisaTypes,
 } from '@/lib/visaPrograms';
+import { getVisaFieldConfig, getWorkVisaHighlights } from '@/lib/visaDomain';
 import type { CountryFaq, CountryProgram } from '@/lib/types';
 
 export function CountryDetailClient({
@@ -313,56 +314,79 @@ export function CountryDetailClient({
                 <p className="text-sm text-[#1E293B]/85 leading-relaxed">{activeVisaSummary}</p>
               )}
 
-              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-3 border-t border-slate-200/80">
-                <div className="flex items-start gap-3">
-                  <Clock className="w-5 h-5 text-[#D49B2A] shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <dt className="text-xs text-slate-500">
-                      {t('Processing Time', 'প্রসেসিং সময়')}
-                    </dt>
-                    <dd className="font-mono text-sm font-semibold text-[#0F1E36] mt-0.5">
-                      {activeVisa?.processing_time || country.processing_time || '—'}
-                    </dd>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Wallet className="w-5 h-5 text-[#D49B2A] shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <dt className="text-xs text-slate-500">
-                      {t('Estimated Fee / Financial Req.', 'সম্ভাব্য খরচ / টিউশন')}
-                    </dt>
-                    <dd className="text-sm font-semibold text-[#0F1E36] mt-0.5">
-                      {activeVisa?.fee_or_tuition || country.tuition_or_fee_range || '—'}
-                    </dd>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Calendar className="w-5 h-5 text-[#D49B2A] shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <dt className="text-xs text-slate-500">
-                      {t('Intakes / Validity', 'ইনটেক / মেয়াদ')}
-                    </dt>
-                    <dd className="text-sm font-semibold text-[#0F1E36] mt-0.5">
-                      {activeVisa?.intake_or_validity || country.intake_months || '—'}
-                    </dd>
-                  </div>
-                </div>
-              </dl>
+              {(() => {
+                const fieldCfg = getVisaFieldConfig(activeVisa?.category || 'student');
+                const workHighlights = getWorkVisaHighlights(activeVisa, lang);
+                return (
+                  <div className="space-y-4">
+                    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-3 border-t border-slate-200/80">
+                      <div className="flex items-start gap-3">
+                        <Clock className="w-5 h-5 text-[#D49B2A] shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <dt className="text-xs text-slate-500">
+                            {lang === 'bn' ? fieldCfg.processingLabelBn : fieldCfg.processingLabelEn}
+                          </dt>
+                          <dd className="font-mono text-sm font-semibold text-[#0F1E36] mt-0.5">
+                            {activeVisa?.processing_time || country.processing_time || '—'}
+                          </dd>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <Wallet className="w-5 h-5 text-[#D49B2A] shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <dt className="text-xs text-slate-500">
+                            {lang === 'bn' ? fieldCfg.feeLabelBn : fieldCfg.feeLabelEn}
+                          </dt>
+                          <dd className="text-sm font-semibold text-[#0F1E36] mt-0.5">
+                            {activeVisa?.fee_or_tuition || country.tuition_or_fee_range || '—'}
+                          </dd>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <Calendar className="w-5 h-5 text-[#D49B2A] shrink-0 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <dt className="text-xs text-slate-500">
+                            {lang === 'bn' ? fieldCfg.scheduleLabelBn : fieldCfg.scheduleLabelEn}
+                          </dt>
+                          <dd className="text-sm font-semibold text-[#0F1E36] mt-0.5">
+                            {activeVisa?.intake_or_validity || country.intake_months || '—'}
+                          </dd>
+                        </div>
+                      </div>
+                    </dl>
 
-              {activeVisaEligibility && (
-                <div className="pt-3 border-t border-slate-200/80 flex items-start gap-2.5 text-sm text-[#1E293B]">
-                  <GraduationCap
-                    className="w-5 h-5 text-[#0F1E36] shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#9A6D14]">
-                      {t('Core Eligibility Criteria', 'মূল যোগ্যতার শর্তাবলি')}
-                    </p>
-                    <p className="mt-1 leading-relaxed">{activeVisaEligibility}</p>
+                    {workHighlights.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200/80">
+                        {workHighlights.map((item) => (
+                          <div key={item.key} className="rounded-xl border border-[#D49B2A]/40 bg-[#F3E5C2]/20 p-3.5">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A6D14]">
+                              {item.label}
+                            </p>
+                            <p className="text-sm font-semibold text-[#0F1E36] mt-1">
+                              {item.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {activeVisaEligibility && (
+                      <div className="pt-3 border-t border-slate-200/80 flex items-start gap-2.5 text-sm text-[#1E293B]">
+                        <GraduationCap
+                          className="w-5 h-5 text-[#0F1E36] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[#9A6D14]">
+                            {lang === 'bn' ? fieldCfg.eligibilityLabelBn : fieldCfg.eligibilityLabelEn}
+                          </p>
+                          <p className="mt-1 leading-relaxed">{activeVisaEligibility}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </motion.div>
           </AnimatePresence>
         </div>

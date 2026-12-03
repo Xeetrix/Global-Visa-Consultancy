@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, CheckCircle2, Copy, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { VISA_TYPE_PRESETS, resolveCountryVisaPrograms } from '@/lib/visaPrograms';
+import { getVisaFieldConfigByLabel } from '@/lib/visaDomain';
 import type { CountryProgram, SiteSettings } from '@/lib/types';
 
 export function AssessmentForm({
@@ -314,42 +315,40 @@ export function AssessmentForm({
         </div>
       </div>
 
-      <div>
-        <label htmlFor="lead-profile" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
-          {t(
-            'Academic Qualification / Work Experience & Language Score *',
-            'শিক্ষাগত যোগ্যতা / কাজের অভিজ্ঞতা ও ভাষা স্কোর *'
-          )}
-        </label>
-        <input
-          id="lead-profile"
-          required
-          value={educationProfile}
-          onChange={(e) => setEducationProfile(e.target.value)}
-          placeholder={t(
-            'Highest degree, GPA/CGPA, passing year, IELTS/TOPIK or work experience',
-            'সর্বোচ্চ ডিগ্রি, জিপিএ/সিজিপিএ, পাসের বছর, IELTS/TOPIK বা কাজের অভিজ্ঞতা'
-          )}
-          className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
-        />
-      </div>
+      {(() => {
+        const fieldCfg = getVisaFieldConfigByLabel(visaCategory);
+        return (
+          <>
+            <div>
+              <label htmlFor="lead-profile" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
+                {lang === 'bn' ? fieldCfg.applyProfileLabelBn : fieldCfg.applyProfileLabelEn}
+              </label>
+              <input
+                id="lead-profile"
+                required
+                value={educationProfile}
+                onChange={(e) => setEducationProfile(e.target.value)}
+                placeholder={lang === 'bn' ? fieldCfg.applyProfilePlaceholderBn : fieldCfg.applyProfilePlaceholderEn}
+                className="w-full h-11 px-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
+              />
+            </div>
 
-      <div>
-        <label htmlFor="lead-notes" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
-          {t('Preferred Intake or Questions (optional)', 'পছন্দের ইনটেক বা প্রশ্ন (ঐচ্ছিক)')}
-        </label>
-        <textarea
-          id="lead-notes"
-          rows={3}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder={t(
-            'Share target intake, budget preference, or any specific question...',
-            'আপনার পছন্দের ইনটেক, বাজেট বা বিশেষ কোনো প্রশ্ন লিখুন...'
-          )}
-          className="w-full p-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
-        />
-      </div>
+            <div>
+              <label htmlFor="lead-notes" className="block text-xs font-medium text-[#0F1E36] mb-1.5">
+                {lang === 'bn' ? fieldCfg.applyNotesLabelBn : fieldCfg.applyNotesLabelEn}
+              </label>
+              <textarea
+                id="lead-notes"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={lang === 'bn' ? fieldCfg.applyNotesPlaceholderBn : fieldCfg.applyNotesPlaceholderEn}
+                className="w-full p-3.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white focus:border-[#D49B2A] focus:outline-none"
+              />
+            </div>
+          </>
+        );
+      })()}
 
       {error && (
         <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md px-3.5 py-2.5">
