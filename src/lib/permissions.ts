@@ -87,6 +87,13 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { key: 'team.manage_permissions', group: '8. Team, Attendance & Settings', label_en: 'Configure Staff Permission Matrix', label_bn: 'স্টাফদের মাইক্রো-পারমিশন ঠিক করা' },
   { key: 'settings.view_edit', group: '8. Team, Attendance & Settings', label_en: 'Edit Site Settings & Branding', label_bn: 'সেটিংস ও ব্র্যান্ডিং বদলানো' },
   { key: 'settings.clear_demo', group: '8. Team, Attendance & Settings', label_en: 'Clear Demo Data (Fresh Start)', label_bn: 'সব ডেমো ডেটা ক্লিয়ার করা' },
+
+  // 9. AI + Human Hybrid Team HQ
+  { key: 'ai_team.view', group: '9. AI Team HQ', label_en: 'View AI Team HQ, Organogram & Logs', label_bn: 'AI Team HQ, অর্গানোগ্রাম ও টাস্ক লগ দেখা' },
+  { key: 'ai_team.run_tasks', group: '9. AI Team HQ', label_en: 'Run AI Agent Tasks & Generate Reports', label_bn: 'AI এজেন্ট টাস্ক চালানো ও রিপোর্ট তৈরি' },
+  { key: 'ai_team.approve_tasks', group: '9. AI Team HQ', label_en: 'Approve / Reject High-Risk AI Outputs', label_bn: 'ফিন্যান্স, কমপ্লায়েন্স ও কনটেন্ট অ্যাপ্রুভাল দেওয়া' },
+  { key: 'ai_team.calling_queue', group: '9. AI Team HQ', label_en: 'Manage Human Calling Queue & AI Scripts', label_bn: 'হিউম্যান কলিং কিউ ও AI কল স্ক্রিপ্ট পরিচালনা' },
+  { key: 'ai_team.manage_kb', group: '9. AI Team HQ', label_en: 'Manage AI Knowledge Base Rules', label_bn: 'AI নলেজ বেস ও ভিসা রুল পরিচালনা' },
 ];
 
 export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
@@ -111,6 +118,9 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'finance.student_payments_view',
     'attendance.self_checkin',
     'team.view',
+    'ai_team.view',
+    'ai_team.run_tasks',
+    'ai_team.calling_queue',
   ],
   'Junior Counsellor': [
     'dashboard.view',
@@ -121,6 +131,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'students.view_own',
     'students.docs_view',
     'attendance.self_checkin',
+    'ai_team.view',
+    'ai_team.calling_queue',
   ],
   'Document & File Officer': [
     'dashboard.view',
@@ -135,6 +147,9 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'students.docs_edit_delete',
     'partners.view',
     'attendance.self_checkin',
+    'ai_team.view',
+    'ai_team.run_tasks',
+    'ai_team.manage_kb',
   ],
   'Partner Manager': [
     'dashboard.view',
@@ -148,6 +163,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'partners.edit_rates',
     'finance.partner_ledger_view',
     'attendance.self_checkin',
+    'ai_team.view',
   ],
   'Accounts Officer': [
     'dashboard.view',
@@ -162,6 +178,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'finance.partner_ledger_view',
     'finance.partner_ledger_settle',
     'attendance.self_checkin',
+    'ai_team.view',
+    'ai_team.run_tasks',
   ],
   'Marketing & Social': [
     'dashboard.view',
@@ -179,6 +197,8 @@ export const ROLE_PRESET_PERMISSIONS: Record<EmployeeRole, PermissionKey[]> = {
     'meta.leads_sync',
     'meta.ads_view',
     'attendance.self_checkin',
+    'ai_team.view',
+    'ai_team.run_tasks',
   ],
 };
 
@@ -227,6 +247,7 @@ export function hasAllPermissions(
 
 export type AdminTabId =
   | 'dashboard'
+  | 'ai_team'
   | 'crm'
   | 'students'
   | 'partners'
@@ -241,6 +262,14 @@ export function canAccessTab(permissions: readonly PermissionKey[], tab: AdminTa
   switch (tab) {
     case 'dashboard':
       return hasPermission(permissions, 'dashboard.view');
+    case 'ai_team':
+      return hasPermission(permissions, [
+        'ai_team.view',
+        'ai_team.run_tasks',
+        'ai_team.approve_tasks',
+        'ai_team.calling_queue',
+        'ai_team.manage_kb',
+      ]);
     case 'crm':
       return hasPermission(permissions, ['crm.view_own', 'crm.view_all', 'crm.create']);
     case 'students':

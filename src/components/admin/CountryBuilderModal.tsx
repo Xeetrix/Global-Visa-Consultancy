@@ -99,6 +99,14 @@ export default function CountryBuilderModal({
   const [pendingDraft, setPendingDraft] = useState<CountryProgram | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string>('');
   const [autoPostFacebook, setAutoPostFacebook] = useState(false);
+  const [inlineNotice, setInlineNotice] = useState<string>('');
+
+  const showInlineNotice = (message: string) => {
+    setInlineNotice(message);
+    window.setTimeout(() => {
+      setInlineNotice((prev) => (prev === message ? '' : prev));
+    }, 3800);
+  };
 
   // Check for saved auto-draft on mount
   useEffect(() => {
@@ -138,6 +146,11 @@ export default function CountryBuilderModal({
   const activeVisa = useMemo(
     () => visaPrograms.find((v) => v.visa_id === activeVisaId) || visaPrograms[0] || null,
     [visaPrograms, activeVisaId]
+  );
+
+  const activeFieldConfig = useMemo(
+    () => getVisaFieldConfig(activeVisa?.category || 'student'),
+    [activeVisa?.category]
   );
 
   const updateVisaPrograms = (nextPrograms: CountryVisaProgram[]) => {
@@ -727,81 +740,183 @@ export default function CountryBuilderModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                    {lang === 'bn' ? 'প্রসেসিং সময়' : 'Processing Time'}
+                    {lang === 'bn' ? activeFieldConfig.processingLabelBn : activeFieldConfig.processingLabelEn}
                   </label>
                   <input
                     value={activeVisa.processing_time}
                     onChange={(e) => patchActiveVisa({ processing_time: e.target.value })}
-                    placeholder="e.g., 4–8 Weeks"
+                    placeholder={
+                      lang === 'bn'
+                        ? activeFieldConfig.processingPlaceholderBn
+                        : activeFieldConfig.processingPlaceholderEn
+                    }
                     className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                    {lang === 'bn' ? 'সম্ভাব্য খরচ / টিউশন রেঞ্জ' : 'Fee / Tuition Range'}
+                    {lang === 'bn' ? activeFieldConfig.feeLabelBn : activeFieldConfig.feeLabelEn}
                   </label>
                   <input
                     value={activeVisa.fee_or_tuition}
                     onChange={(e) => patchActiveVisa({ fee_or_tuition: e.target.value })}
-                    placeholder="e.g., EUR 0–3,000 / year"
+                    placeholder={
+                      lang === 'bn' ? activeFieldConfig.feePlaceholderBn : activeFieldConfig.feePlaceholderEn
+                    }
                     className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                    {lang === 'bn' ? 'ইনটেক / ভিসা মেয়াদ' : 'Intakes / Validity'}
+                    {lang === 'bn' ? activeFieldConfig.scheduleLabelBn : activeFieldConfig.scheduleLabelEn}
                   </label>
                   <input
                     value={activeVisa.intake_or_validity}
                     onChange={(e) => patchActiveVisa({ intake_or_validity: e.target.value })}
-                    placeholder="e.g., Sep & Feb / 2-Year Permit"
+                    placeholder={
+                      lang === 'bn'
+                        ? activeFieldConfig.schedulePlaceholderBn
+                        : activeFieldConfig.schedulePlaceholderEn
+                    }
                     className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                    {lang === 'bn' ? 'যোগ্যতার শর্ত (EN)' : 'Eligibility Criteria (EN)'}
+                    {lang === 'bn'
+                      ? `${activeFieldConfig.eligibilityLabelBn} (EN)`
+                      : `${activeFieldConfig.eligibilityLabelEn} (EN)`}
                   </label>
                   <input
                     value={activeVisa.eligibility_en}
                     onChange={(e) => patchActiveVisa({ eligibility_en: e.target.value })}
-                    placeholder="e.g., IELTS 6.0+, Min GPA 3.5"
+                    placeholder={activeFieldConfig.eligibilityPlaceholderEn}
                     className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                    {lang === 'bn' ? 'যোগ্যতার শর্ত (বাংলা)' : 'Eligibility Criteria (Bangla)'}
+                    {lang === 'bn'
+                      ? `${activeFieldConfig.eligibilityLabelBn} (বাংলা)`
+                      : `${activeFieldConfig.eligibilityLabelEn} (Bangla)`}
                   </label>
                   <input
                     value={activeVisa.eligibility_bn}
                     onChange={(e) => patchActiveVisa({ eligibility_bn: e.target.value })}
-                    placeholder="যেমন: ন্যূনতম এইচএসসি/অনার্স ও IELTS ৬.০+"
+                    placeholder={activeFieldConfig.eligibilityPlaceholderBn}
                     className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                   />
                 </div>
+
+                {activeVisa.category === 'work' ? (
+                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-xl border border-[#F3E5C2] bg-white p-4">
+                    <div className="sm:col-span-2">
+                      <p className="text-xs font-semibold text-[#0F1E36]">
+                        {lang === 'bn'
+                          ? 'ওয়ার্ক ভিসার বিশেষ প্যাকেজ ও চাকরির শর্তাবলি'
+                          : 'Work Visa Package & Employment Terms'}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                        {lang === 'bn'
+                          ? 'এই ৪টি তথ্য পাবলিক ওয়েবসাইটের ওয়ার্ক ভিসা কার্ড ও বিস্তারিত পেজে স্বয়ংক্রিয়ভাবে প্রদর্শিত হবে।'
+                          : 'These 4 work-permit fields appear automatically on public country cards and detail pages.'}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                        {lang === 'bn' ? 'মাসিক বেতন রেঞ্জ (Salary Range)' : 'Monthly Salary Range'}
+                      </label>
+                      <input
+                        value={activeVisa.salary_range || ''}
+                        onChange={(e) => patchActiveVisa({ salary_range: e.target.value })}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'যেমন: EUR 1,100–1,450 / মাস + ওভারটাইম'
+                            : 'e.g., EUR 1,100–1,450 / month + overtime'
+                        }
+                        className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                        {lang === 'bn'
+                          ? 'কন্ট্রাক্ট মেয়াদ ও নবায়ন (Contract Duration)'
+                          : 'Contract Duration & Renewal'}
+                      </label>
+                      <input
+                        value={activeVisa.contract_duration || ''}
+                        onChange={(e) => patchActiveVisa({ contract_duration: e.target.value })}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'যেমন: ২ বছর (নবায়নযোগ্য / TRC সুযোগ)'
+                            : 'e.g., 2 Years Renewable + TRC Pathway'
+                        }
+                        className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                        {lang === 'bn'
+                          ? 'বয়সসীমা ও কাজের ধরন (Age & Job Roles)'
+                          : 'Age Limit & Job Roles'}
+                      </label>
+                      <input
+                        value={activeVisa.age_and_job_roles || ''}
+                        onChange={(e) => patchActiveVisa({ age_and_job_roles: e.target.value })}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'যেমন: বয়স ২১–৪২ · ওয়্যারহাউস, কনস্ট্রাকশন, হোটেল স্টাফ'
+                            : 'e.g., Age 21–42 · Warehouse, Construction, Hospitality'
+                        }
+                        className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#334155]">
+                        {lang === 'bn'
+                          ? 'থাকা ও খাওয়ার সুবিধা (Accommodation & Food)'
+                          : 'Accommodation & Food'}
+                      </label>
+                      <input
+                        value={activeVisa.accommodation_and_food || ''}
+                        onChange={(e) => patchActiveVisa({ accommodation_and_food: e.target.value })}
+                        placeholder={
+                          lang === 'bn'
+                            ? 'যেমন: কোম্পানি ফ্রি আবাসন + ডিউটি মিল / ফুড অ্যালাউন্স'
+                            : 'e.g., Company-provided housing + duty meals / allowance'
+                        }
+                        className="min-h-[40px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="sm:col-span-1 lg:col-span-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                      {lang === 'bn' ? 'ভিসার সংক্ষিপ্ত বিবরণ ও নোট (EN)' : 'Visa Summary & Notes (EN)'}
+                      {lang === 'bn'
+                        ? `${activeFieldConfig.summaryLabelBn} (EN)`
+                        : `${activeFieldConfig.summaryLabelEn} (EN)`}
                     </label>
                     <textarea
                       rows={2}
                       value={activeVisa.summary_en}
                       onChange={(e) => patchActiveVisa({ summary_en: e.target.value })}
-                      placeholder="Specific overview, work rights, or filing notes for this visa..."
+                      placeholder={activeFieldConfig.summaryPlaceholderEn}
                       className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[#334155]">
-                      {lang === 'bn' ? 'ভিসার সংক্ষিপ্ত বিবরণ ও নোট (বাংলা)' : 'Visa Summary & Notes (Bangla)'}
+                      {lang === 'bn'
+                        ? `${activeFieldConfig.summaryLabelBn} (বাংলা)`
+                        : `${activeFieldConfig.summaryLabelEn} (Bangla)`}
                     </label>
                     <textarea
                       rows={2}
                       value={activeVisa.summary_bn}
                       onChange={(e) => patchActiveVisa({ summary_bn: e.target.value })}
-                      placeholder="এই ভিসার বিশেষ সুবিধা, কাজের অনুমতি বা গুরুত্বপূর্ণ নোট..."
+                      placeholder={activeFieldConfig.summaryPlaceholderBn}
                       className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3 text-xs text-[#0F1E36] focus:border-[#D49B2A] focus:outline-none"
                     />
                   </div>
@@ -844,10 +959,14 @@ export default function CountryBuilderModal({
                         activeVisa.category
                       );
                       patchActiveVisa({ requirements: merged });
-                      window.alert(
-                        lang === 'bn'
-                          ? `সফলভাবে ${addedCount}টি প্রস্তাবিত চেকলিস্ট আইটেম যুক্ত হয়েছে!`
-                          : `Successfully merged ${addedCount} suggested checklist items!`
+                      showInlineNotice(
+                        addedCount > 0
+                          ? lang === 'bn'
+                            ? `সফলভাবে ${addedCount}টি প্রস্তাবিত চেকলিস্ট আইটেম যুক্ত হয়েছে।`
+                            : `Added ${addedCount} suggested checklist items.`
+                          : lang === 'bn'
+                          ? 'এই ভিসার সব প্রস্তাবিত চেকলিস্ট আইটেম ইতিমধ্যে যুক্ত আছে।'
+                          : 'All suggested checklist items for this visa are already included.'
                       );
                     }}
                     className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D49B2A]/60 bg-[#F3E5C2]/30 px-3 text-xs font-semibold text-[#0F1E36] hover:bg-[#F3E5C2]/60 cursor-pointer"
@@ -858,6 +977,23 @@ export default function CountryBuilderModal({
                     </span>
                   </button>
                 </div>
+                {inlineNotice ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#16A34A]/30 bg-[#F0FDF4] px-3.5 py-2 text-xs font-medium text-[#166534]"
+                  >
+                    <span>{inlineNotice}</span>
+                    <button
+                      type="button"
+                      onClick={() => setInlineNotice('')}
+                      aria-label="Dismiss notification"
+                      className="text-[#166534] hover:text-[#0F1E36] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : null}
                 <div className="space-y-2">
                   {activeVisa.requirements.map((req, idx) => (
                     <div key={idx} className="flex items-center gap-2">

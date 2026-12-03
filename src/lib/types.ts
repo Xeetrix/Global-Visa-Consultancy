@@ -91,6 +91,12 @@ export const PERMISSION_KEYS = [
   'team.manage_permissions',
   'settings.view_edit',
   'settings.clear_demo',
+  // 9. AI + Human Hybrid Team HQ
+  'ai_team.view',
+  'ai_team.run_tasks',
+  'ai_team.approve_tasks',
+  'ai_team.calling_queue',
+  'ai_team.manage_kb',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -465,4 +471,65 @@ export interface PublicTrackingResult {
   current_stage: CrmStage;
   status_note_public: string;
   updated_at: string;
+}
+
+export type AiTaskStatus = 'pending' | 'running' | 'completed' | 'needs_approval' | 'failed';
+export type AiApprovalStatus = 'auto' | 'pending' | 'approved' | 'rejected';
+
+export interface AiTaskRecord {
+  id: string;
+  created_at: string;
+  assigned_agent: string;
+  department: string;
+  triggered_by: string;
+  input_summary: string;
+  output_json: string;
+  status: AiTaskStatus;
+  approval_status: AiApprovalStatus;
+  tokens_or_cost_note: string;
+}
+
+export type CallingQueueStatus =
+  | 'pending'
+  | 'called'
+  | 'interested'
+  | 'not_interested'
+  | 'follow_up'
+  | 'handed_to_closer';
+
+export type HumanCallingAgentSlot =
+  | 'Human Calling Agent 1'
+  | 'Human Calling Agent 2'
+  | 'Human Calling Agent 3';
+
+export interface CallingQueueItem {
+  id: string;
+  date: string;
+  lead_id: string;
+  client_name: string;
+  phone: string;
+  visa_type: string;
+  country: string;
+  assigned_human_agent: string;
+  ai_call_script: string;
+  call_status: CallingQueueStatus;
+  call_notes: string;
+  updated_at: string;
+}
+
+export type AiKnowledgeCategory =
+  | 'visa_rule'
+  | 'country_expert'
+  | 'compliance_policy'
+  | 'brand_guideline';
+
+export interface AiKnowledgeEntry {
+  id: string;
+  category: AiKnowledgeCategory;
+  country_or_region: string;
+  visa_type: string;
+  title: string;
+  content: string;
+  last_verified_at: string;
+  is_active: boolean;
 }

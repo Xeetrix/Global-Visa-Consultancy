@@ -22,7 +22,7 @@ export function FileTrackerClient({
   initialQuery?: string;
   settings?: SiteSettings;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [query, setQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -92,7 +92,6 @@ export function FileTrackerClient({
     }
   };
 
-  const { lang } = useLanguage();
   const waDigits = (settings?.whatsapp_number || settings?.phone || '').replace(/\D+/g, '');
   const pipeline = useMemo(
     () => (result ? resolveTrackerPipeline(result.current_stage, result.visa_type, lang) : null),
@@ -192,7 +191,9 @@ export function FileTrackerClient({
 
             <div className="flex flex-col sm:items-end gap-2">
               <p className="text-xs text-slate-500">{t('Current Stage', 'বর্তমান ধাপ')}</p>
-              <p className="text-lg font-semibold text-[#9A6D14]">{result.current_stage}</p>
+              <p className="text-lg font-semibold text-[#9A6D14]">
+                {getStageDisplayLabel(result.current_stage, result.visa_type, lang)}
+              </p>
               <div className="no-print flex items-center gap-2 pt-1">
                 <button
                   type="button"
@@ -252,8 +253,7 @@ export function FileTrackerClient({
 
           {pipeline?.isRejected && (
             <div className="rounded-xl border border-red-300 bg-red-50 p-5 space-y-2">
-              <p className="text-xs font-semibold text-red-800 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="inline-block w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+              <p className="text-xs font-semibold text-red-800 tracking-wide">
                 {lang === 'bn' ? 'ভিসা রিফিউজাল / রিজেক্টেড নোটিশ' : 'Visa Refused / Rejected Notice'}
               </p>
               <p className="text-sm text-red-900 leading-relaxed">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  Bot,
   CalendarDays,
   CreditCard,
   ExternalLink,
@@ -36,6 +37,7 @@ import {
   type AdminMetaInfo,
 } from './AdminModulesB';
 import { Client360Drawer } from './Client360Drawer';
+import { AiTeamHqTab } from './AiTeamHqTab';
 import { MetaSocialHubTab } from './MetaSocialHubTab';
 import { PartnersTab } from './PartnersTab';
 import { PartnerVoucherModal } from './PartnerVoucherModal';
@@ -89,6 +91,7 @@ const NAV_ITEMS: {
   icon: typeof LayoutDashboard;
 }[] = [
   { id: 'dashboard', label: 'Dashboard', labelBn: 'ড্যাশবোর্ড', shortEn: 'Home', shortBn: 'হোম', icon: LayoutDashboard },
+  { id: 'ai_team', label: 'AI Team HQ', labelBn: 'AI টিম HQ', shortEn: 'AI HQ', shortBn: 'AI HQ', icon: Bot },
   { id: 'crm', label: 'CRM Pipeline', labelBn: 'সিআরএম লিডস', shortEn: 'CRM', shortBn: 'লিডস', icon: Kanban },
   { id: 'students', label: 'Students & Files', labelBn: 'ফাইল ও ডকুমেন্ট', shortEn: 'Files', shortBn: 'ফাইল', icon: FolderOpen },
   { id: 'partners', label: 'Partners Hub', labelBn: 'পার্টনার হাব', shortEn: 'Partners', shortBn: 'পার্টনার', icon: Handshake },
@@ -643,6 +646,17 @@ export function AdminWorkspace({ initialCompanyName }: { initialCompanyName: str
                   onNavigate={(tab) => setActiveTab(tab as AdminTabId)}
                   onExportCsv={handleExportCsv}
                   onOpenLead360={(l) => setClient360Target({ mode: 'lead', id: l.lead_id })}
+                />
+              )}
+              {activeTab === 'ai_team' && token && (
+                <AiTeamHqTab
+                  token={token}
+                  lang={lang}
+                  permissions={permissions}
+                  countries={bundle.countries}
+                  leads={bundle.leads}
+                  onRequestConfirm={requestConfirm}
+                  onToast={showToast}
                 />
               )}
               {activeTab === 'crm' && (

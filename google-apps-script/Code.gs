@@ -17,10 +17,10 @@
  * এই কোড পেস্ট করে Save -> `upgradeDatabaseSchema` Run -> Deploy -> Manage deployments -> Edit -> New version -> Deploy।
  */
 
-var SCRIPT_VERSION = '2.4';
+var SCRIPT_VERSION = '2.5';
 var DEFAULT_BRAND_NAME = 'Wasia World';
 var DEFAULT_DRIVE_ROOT_NAME = 'WasiaWorld_Drive';
-var PUBLIC_BUNDLE_CACHE_KEY = 'ww_public_bundle_v24';
+var PUBLIC_BUNDLE_CACHE_KEY = 'ww_public_bundle_v25';
 var PUBLIC_BUNDLE_CACHE_TTL_SEC = 60;
 
 var TAB_SCHEMAS = {
@@ -241,6 +241,42 @@ var TAB_SCHEMAS = {
     'target',
     'summary',
     'created_at',
+  ],
+  AiTasks: [
+    'id',
+    'created_at',
+    'assigned_agent',
+    'department',
+    'triggered_by',
+    'input_summary',
+    'output_json',
+    'status',
+    'approval_status',
+    'tokens_or_cost_note',
+  ],
+  CallingQueue: [
+    'id',
+    'date',
+    'lead_id',
+    'client_name',
+    'phone',
+    'visa_type',
+    'country',
+    'assigned_human_agent',
+    'ai_call_script',
+    'call_status',
+    'call_notes',
+    'updated_at',
+  ],
+  AiKnowledgeBase: [
+    'id',
+    'category',
+    'country_or_region',
+    'visa_type',
+    'title',
+    'content',
+    'last_verified_at',
+    'is_active',
   ],
 };
 
@@ -992,6 +1028,9 @@ function doGet(e) {
           marketing: readSheetObjects_('Marketing'),
           pushSubscribers: readSheetObjects_('PushSubscribers'),
           auditLogs: readSheetObjects_('AuditLogs'),
+          aiTasks: readSheetObjects_('AiTasks'),
+          callingQueue: readSheetObjects_('CallingQueue'),
+          aiKnowledgeBase: readSheetObjects_('AiKnowledgeBase'),
         },
       });
     }
@@ -1180,6 +1219,27 @@ function doPost(e) {
 
     if (action === 'log_audit') {
       upsertRow_('AuditLogs', 'audit_id', data);
+      return jsonResponse_({ ok: true, data: data });
+    }
+
+    if (action === 'upsert_ai_task') {
+      data.id = data.id || 'AIT-' + Date.now();
+      data.created_at = data.created_at || now;
+      upsertRow_('AiTasks', 'id', data);
+      return jsonResponse_({ ok: true, data: data });
+    }
+
+    if (action === 'upsert_calling_queue') {
+      data.id = data.id || 'CALL-' + Date.now();
+      data.updated_at = now;
+      upsertRow_('CallingQueue', 'id', data);
+      return jsonResponse_({ ok: true, data: data });
+    }
+
+    if (action === 'upsert_ai_knowledge') {
+      data.id = data.id || 'KB-' + Date.now();
+      data.last_verified_at = data.last_verified_at || now;
+      upsertRow_('AiKnowledgeBase', 'id', data);
       return jsonResponse_({ ok: true, data: data });
     }
 

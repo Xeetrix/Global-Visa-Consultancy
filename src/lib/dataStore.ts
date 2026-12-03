@@ -15,10 +15,17 @@ import {
   summarizeCountryVisaTypes,
 } from './visaPrograms';
 import type {
+  AiApprovalStatus,
+  AiKnowledgeCategory,
+  AiKnowledgeEntry,
+  AiTaskRecord,
+  AiTaskStatus,
   AttendanceLog,
   AuditLogEntry,
   AutomationLog,
   BlogPost,
+  CallingQueueItem,
+  CallingQueueStatus,
   ChecklistItem,
   ClientNoteEntry,
   CountryProgram,
@@ -60,6 +67,9 @@ export interface LocalDatabase {
   pushSubscribers: PushSubscriptionRecord[];
   auditLogs: AuditLogEntry[];
   automationLogs: AutomationLog[];
+  aiTasks: AiTaskRecord[];
+  callingQueue: CallingQueueItem[];
+  aiKnowledgeBase: AiKnowledgeEntry[];
 }
 
 const DATA_DIR = path.resolve(os.tmpdir(), 'visa-consultancy-store');
@@ -92,6 +102,9 @@ export function buildEmptyDb(): LocalDatabase {
     pushSubscribers: [],
     auditLogs: [],
     automationLogs: [],
+    aiTasks: [],
+    callingQueue: [],
+    aiKnowledgeBase: [],
   };
 }
 
@@ -122,6 +135,9 @@ function loadLocalDb(): LocalDatabase {
           pushSubscribers: Array.isArray(parsed.pushSubscribers) ? parsed.pushSubscribers : [],
           auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
           automationLogs: Array.isArray(parsed.automationLogs) ? parsed.automationLogs : [],
+          aiTasks: Array.isArray(parsed.aiTasks) ? parsed.aiTasks : [],
+          callingQueue: Array.isArray(parsed.callingQueue) ? parsed.callingQueue : [],
+          aiKnowledgeBase: Array.isArray(parsed.aiKnowledgeBase) ? parsed.aiKnowledgeBase : [],
         };
       }
     }
@@ -680,6 +696,88 @@ function normalizeEmployee(raw: Record<string, unknown>): Employee {
   };
 }
 
+function normalizeAiTask(raw: Record<string, unknown>): AiTaskRecord {
+  const validStatuses: AiTaskStatus[] = [
+    'pending',
+    'running',
+    'completed',
+    'needs_approval',
+    'failed',
+  ];
+  const validApprovals: AiApprovalStatus[] = ['auto', 'pending', 'approved', 'rejected'];
+  const statusRaw = String(raw.status || 'completed').trim().toLowerCase() as AiTaskStatus;
+  const approvalRaw = String(raw.approval_status || 'auto').trim().toLowerCase() as AiApprovalStatus;
+  const outputVal =
+    typeof raw.output_json === 'string'
+      ? raw.output_json
+      : raw.output_json !== undefined && raw.output_json !== null
+      ? JSON.stringify(raw.output_json)
+      : '{}';
+  return {
+    id: String(raw.id || ''),
+    created_at: String(raw.created_at || new Date().toISOString()),
+    assigned_agent: String(raw.assigned_agent || ''),
+    department: String(raw.department || ''),
+    triggered_by: String(raw.triggered_by || ''),
+    input_summary: String(raw.input_summary || ''),
+    output_json: outputVal,
+    status: validStatuses.includes(statusRaw) ? statusRaw : 'completed',
+    approval_status: validApprovals.includes(approvalRaw) ? approvalRaw : 'auto',
+    tokens_or_cost_note: String(raw.tokens_or_cost_note || ''),
+  };
+}
+
+function normalizeCallingQueueItem(raw: Record<string, unknown>): CallingQueueItem {
+  const validStatuses: CallingQueueStatus[] = [
+    'pending',
+    'called',
+    'interested',
+    'not_interested',
+    'follow_up',
+    'handed_to_closer',
+  ];
+  const statusRaw = String(raw.call_status || 'pending').trim().toLowerCase() as CallingQueueStatus;
+  return {
+    id: String(raw.id || ''),
+    date: String(raw.date || new Date().toISOString().slice(0, 10)),
+    lead_id: String(raw.lead_id || ''),
+    client_name: String(raw.client_name || ''),
+    phone: String(raw.phone || ''),
+    visa_type: String(raw.visa_type || ''),
+    country: String(raw.country || ''),
+    assigned_human_agent: String(raw.assigned_human_agent || 'Human Calling Agent 1'),
+    ai_call_script: String(raw.ai_call_script || ''),
+    call_status: validStatuses.includes(statusRaw) ? statusRaw : 'pending',
+    call_notes: String(raw.call_notes || ''),
+    updated_at: String(raw.updated_at || new Date().toISOString()),
+  };
+}
+
+function normalizeAiKnowledgeEntry(raw: Record<string, unknown>): AiKnowledgeEntry {
+  const validCategories: AiKnowledgeCategory[] = [
+    'visa_rule',
+    'country_expert',
+    'compliance_policy',
+    'brand_guideline',
+  ];
+  const catRaw = String(raw.category || 'visa_rule').trim().toLowerCase() as AiKnowledgeCategory;
+  const activeRaw = raw.is_active;
+  const isActive =
+    typeof activeRaw === 'boolean'
+      ? activeRaw
+      : String(activeRaw ?? 'true').trim().toLowerCase() !== 'false';
+  return {
+    id: String(raw.id || ''),
+    category: validCategories.includes(catRaw) ? catRaw : 'visa_rule',
+    country_or_region: String(raw.country_or_region || 'Global'),
+    visa_type: String(raw.visa_type || 'All'),
+    title: String(raw.title || ''),
+    content: String(raw.content || ''),
+    last_verified_at: String(raw.last_verified_at || new Date().toISOString().slice(0, 10)),
+    is_active: isActive,
+  };
+}
+
 export async function recordAuditLog(entry: {
   actor_email: string;
   actor_name: string;
@@ -917,6 +1015,17 @@ export async function getAdminBundle() {
         ),
         auditLogs: mergeRemoteCollection<AuditLogEntry>(remote.auditLogs, db.auditLogs),
         automationLogs: db.automationLogs,
+        aiTasks: mergeRemoteCollection(remote.aiTasks, db.aiTasks, normalizeAiTask),
+        callingQueue: mergeRemoteCollection(
+          remote.callingQueue,
+          db.callingQueue,
+          normalizeCallingQueueItem
+        ),
+        aiKnowledgeBase: mergeRemoteCollection(
+          remote.aiKnowledgeBase,
+          db.aiKnowledgeBase,
+          normalizeAiKnowledgeEntry
+        ),
       };
     }
   }
@@ -2031,4 +2140,192 @@ export async function getAllEmployeesForAuth(): Promise<Employee[]> {
     return employeesInFlight;
   }
   return db.employees;
+}
+
+// ============================================================================
+// AI + HUMAN HYBRID TEAM PERSISTENCE (AiTasks, CallingQueue, AiKnowledgeBase)
+// ============================================================================
+
+export async function getAiTeamWorkspaceData(): Promise<{
+  aiTasks: AiTaskRecord[];
+  callingQueue: CallingQueueItem[];
+  aiKnowledgeBase: AiKnowledgeEntry[];
+  connected: boolean;
+}> {
+  const db = loadLocalDb();
+  if (isAppsScriptConnected()) {
+    const [remoteTasks, remoteQueue, remoteKb] = await Promise.all([
+      callAppsScriptGet<Array<Record<string, unknown>>>('AiTasks', undefined, { noStore: true }),
+      callAppsScriptGet<Array<Record<string, unknown>>>('CallingQueue', undefined, { noStore: true }),
+      callAppsScriptGet<Array<Record<string, unknown>>>('AiKnowledgeBase', undefined, {
+        noStore: true,
+      }),
+    ]);
+
+    const aiTasks = mergeRemoteCollection(remoteTasks, db.aiTasks, normalizeAiTask).sort((a, b) =>
+      b.created_at.localeCompare(a.created_at)
+    );
+    const callingQueue = mergeRemoteCollection(
+      remoteQueue,
+      db.callingQueue,
+      normalizeCallingQueueItem
+    ).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    const aiKnowledgeBase = mergeRemoteCollection(
+      remoteKb,
+      db.aiKnowledgeBase,
+      normalizeAiKnowledgeEntry
+    ).sort((a, b) => b.last_verified_at.localeCompare(a.last_verified_at));
+
+    return { aiTasks, callingQueue, aiKnowledgeBase, connected: true };
+  }
+
+  return {
+    aiTasks: [...db.aiTasks].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    callingQueue: [...db.callingQueue].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+    aiKnowledgeBase: [...db.aiKnowledgeBase].sort((a, b) =>
+      b.last_verified_at.localeCompare(a.last_verified_at)
+    ),
+    connected: false,
+  };
+}
+
+export async function upsertAiTaskRecord(
+  input: Partial<AiTaskRecord> & {
+    assigned_agent: string;
+    department: string;
+    triggered_by: string;
+    input_summary: string;
+  }
+): Promise<AiTaskRecord> {
+  const db = loadLocalDb();
+  const now = new Date().toISOString();
+  const existing = input.id ? db.aiTasks.find((t) => t.id === input.id) : undefined;
+
+  const record: AiTaskRecord = {
+    id: input.id?.trim() || existing?.id || `AIT-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    created_at: input.created_at || existing?.created_at || now,
+    assigned_agent: input.assigned_agent,
+    department: input.department,
+    triggered_by: input.triggered_by,
+    input_summary: input.input_summary,
+    output_json: input.output_json ?? existing?.output_json ?? '{}',
+    status: input.status ?? existing?.status ?? 'completed',
+    approval_status: input.approval_status ?? existing?.approval_status ?? 'auto',
+    tokens_or_cost_note: input.tokens_or_cost_note ?? existing?.tokens_or_cost_note ?? '',
+  };
+
+  await callAppsScriptPost('upsert_ai_task', record);
+
+  const idx = db.aiTasks.findIndex((t) => t.id === record.id);
+  if (idx >= 0) db.aiTasks[idx] = record;
+  else db.aiTasks.unshift(record);
+  db.aiTasks = db.aiTasks.slice(0, 300);
+  persistLocalDb(db);
+  return record;
+}
+
+export async function updateAiTaskApproval(
+  taskId: string,
+  decision: 'approved' | 'rejected'
+): Promise<AiTaskRecord | null> {
+  const workspace = await getAiTeamWorkspaceData();
+  const target = workspace.aiTasks.find((t) => t.id === taskId);
+  if (!target) return null;
+
+  const updated: AiTaskRecord = {
+    ...target,
+    approval_status: decision,
+    status: decision === 'approved' ? 'completed' : 'failed',
+  };
+
+  return upsertAiTaskRecord(updated);
+}
+
+export async function deleteAiTaskRecord(taskId: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'AiTasks', id_key: 'id', id_value: taskId });
+  db.aiTasks = db.aiTasks.filter((t) => t.id !== taskId);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function upsertCallingQueueRecord(
+  input: Partial<CallingQueueItem> & {
+    client_name: string;
+    phone: string;
+  }
+): Promise<CallingQueueItem> {
+  const db = loadLocalDb();
+  const now = new Date().toISOString();
+  const existing = input.id ? db.callingQueue.find((c) => c.id === input.id) : undefined;
+
+  const record: CallingQueueItem = {
+    id: input.id?.trim() || existing?.id || `CALL-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    date: input.date?.trim() || existing?.date || now.slice(0, 10),
+    lead_id: (input.lead_id ?? existing?.lead_id ?? '').trim(),
+    client_name: input.client_name.trim(),
+    phone: input.phone.trim(),
+    visa_type: (input.visa_type ?? existing?.visa_type ?? 'Work Visa').trim(),
+    country: (input.country ?? existing?.country ?? '').trim(),
+    assigned_human_agent:
+      (input.assigned_human_agent ?? existing?.assigned_human_agent ?? 'Human Calling Agent 1').trim(),
+    ai_call_script: input.ai_call_script ?? existing?.ai_call_script ?? '',
+    call_status: input.call_status ?? existing?.call_status ?? 'pending',
+    call_notes: input.call_notes ?? existing?.call_notes ?? '',
+    updated_at: now,
+  };
+
+  await callAppsScriptPost('upsert_calling_queue', record);
+
+  const idx = db.callingQueue.findIndex((c) => c.id === record.id);
+  if (idx >= 0) db.callingQueue[idx] = record;
+  else db.callingQueue.unshift(record);
+  persistLocalDb(db);
+  return record;
+}
+
+export async function deleteCallingQueueRecord(id: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'CallingQueue', id_key: 'id', id_value: id });
+  db.callingQueue = db.callingQueue.filter((c) => c.id !== id);
+  persistLocalDb(db);
+  return true;
+}
+
+export async function upsertAiKnowledgeRecord(
+  input: Partial<AiKnowledgeEntry> & {
+    title: string;
+    content: string;
+  }
+): Promise<AiKnowledgeEntry> {
+  const db = loadLocalDb();
+  const now = new Date().toISOString().slice(0, 10);
+  const existing = input.id ? db.aiKnowledgeBase.find((k) => k.id === input.id) : undefined;
+
+  const record: AiKnowledgeEntry = {
+    id: input.id?.trim() || existing?.id || `KB-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    category: input.category ?? existing?.category ?? 'visa_rule',
+    country_or_region: (input.country_or_region ?? existing?.country_or_region ?? 'Global').trim(),
+    visa_type: (input.visa_type ?? existing?.visa_type ?? 'All').trim(),
+    title: input.title.trim(),
+    content: input.content.trim(),
+    last_verified_at: input.last_verified_at?.trim() || now,
+    is_active: input.is_active ?? existing?.is_active ?? true,
+  };
+
+  await callAppsScriptPost('upsert_ai_knowledge', record);
+
+  const idx = db.aiKnowledgeBase.findIndex((k) => k.id === record.id);
+  if (idx >= 0) db.aiKnowledgeBase[idx] = record;
+  else db.aiKnowledgeBase.unshift(record);
+  persistLocalDb(db);
+  return record;
+}
+
+export async function deleteAiKnowledgeRecord(id: string): Promise<boolean> {
+  const db = loadLocalDb();
+  await callAppsScriptPost('delete_row', { tab: 'AiKnowledgeBase', id_key: 'id', id_value: id });
+  db.aiKnowledgeBase = db.aiKnowledgeBase.filter((k) => k.id !== id);
+  persistLocalDb(db);
+  return true;
 }

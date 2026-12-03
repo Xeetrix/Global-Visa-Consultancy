@@ -1,5 +1,8 @@
 {
-  "name": "Global Visa Consultancy",
-  "description": "Cross-border immigration, work permit, and residency advisory practice with interactive visa eligibility and document readiness tools.",
-  "requestFramePermissions": []
+  "name": "Wasia World",
+  "description": "Wasia World — Global Visa Consultancy platform with transparent study, work, tourist, business & family visa processing, live file tracking, CRM, and an AI + Human Hybrid Team.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
