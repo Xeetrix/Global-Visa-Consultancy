@@ -1,10 +1,9 @@
 import { after, NextResponse } from 'next/server';
-import { extractBearerSession } from '@/lib/auth';
+import { authenticateAdminRequest } from '@/lib/adminAuth';
 import {
   assertPersistentBackendForWrite,
   createLeadRecord,
   getAdminBundle,
-  getAllEmployeesForAuth,
   recordAuditLog,
   upsertMarketingPost,
 } from '@/lib/dataStore';
@@ -26,7 +25,7 @@ import {
   setMetaAdCampaignStatus,
   setMetaCommentHidden,
 } from '@/lib/metaHub';
-import { hasPermission, resolvePermissionsForEmployee } from '@/lib/permissions';
+import { hasPermission } from '@/lib/permissions';
 import { sanitizeExternalUrl, sanitizeUserFacingError } from '@/lib/security';
 import { resolveAbsoluteMediaUrl } from '@/lib/visaPrograms';
 import type { PermissionKey } from '@/lib/types';
@@ -43,42 +42,13 @@ async function resolveAuthedMetaSession(request: Request): Promise<
     }
   | { ok: false; response: NextResponse }
 > {
-  const session = extractBearerSession(request);
-  if (!session) {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 }),
-    };
-  }
-
-  if (session.role === 'Super Admin') {
-    return {
-      ok: true,
-      email: session.email,
-      fullName: session.fullName,
-      permissions: resolvePermissionsForEmployee({ role: 'Super Admin' }),
-    };
-  }
-
-  const employees = await getAllEmployeesForAuth();
-  const matched = employees.find(
-    (e) => e.email.toLowerCase() === session.email.toLowerCase()
-  );
-  if (matched && matched.status === 'Inactive') {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { ok: false, error: 'Your staff account is inactive.' },
-        { status: 403 }
-      ),
-    };
-  }
-  const permissions = matched ? resolvePermissionsForEmployee(matched) : session.permissions;
+  const auth = await authenticateAdminRequest(request);
+  if (!auth.ok) return auth;
   return {
     ok: true,
-    email: session.email,
-    fullName: session.fullName,
-    permissions,
+    email: auth.email,
+    fullName: auth.fullName,
+    permissions: auth.permissions,
   };
 }
 

@@ -31,6 +31,12 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
     useState<EligibilityInput['financialReady']>('planning');
   const [experienceYears, setExperienceYears] =
     useState<EligibilityInput['experienceYears']>('1_2');
+  const [workMedicalFit, setWorkMedicalFit] =
+    useState<EligibilityInput['workMedicalFit']>('fit_age_21_40');
+  const [occupationProof, setOccupationProof] =
+    useState<EligibilityInput['occupationProof']>('stable_job_biz');
+  const [travelHistory, setTravelHistory] =
+    useState<EligibilityInput['travelHistory']>('regional');
   const [calculated, setCalculated] = useState(false);
 
   const selectedCountry = useMemo(
@@ -58,8 +64,21 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
         passportStatus,
         financialReady,
         experienceYears,
+        workMedicalFit,
+        occupationProof,
+        travelHistory,
       }),
-    [visaCategory, educationLevel, languageStatus, passportStatus, financialReady, experienceYears]
+    [
+      visaCategory,
+      educationLevel,
+      languageStatus,
+      passportStatus,
+      financialReady,
+      experienceYears,
+      workMedicalFit,
+      occupationProof,
+      travelHistory,
+    ]
   );
 
   const selectedVisaLabel =
@@ -167,82 +186,173 @@ export default function EligibilityScorer({ countries }: EligibilityScorerProps)
               </div>
 
               {visaCategory === 'work' ? (
-                <div>
-                  <label
-                    htmlFor="elig-exp"
-                    className="mb-1.5 block text-xs font-semibold text-[#334155]"
-                  >
-                    {lang === 'bn' ? 'কাজের অভিজ্ঞতা' : 'Work Experience'}
-                  </label>
-                  <select
-                    id="elig-exp"
-                    value={experienceYears}
-                    onChange={(e) => {
-                      setExperienceYears(e.target.value as EligibilityInput['experienceYears']);
-                      setCalculated(true);
-                    }}
-                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
-                  >
-                    <option value="3_plus">{lang === 'bn' ? '৩+ বছর' : '3+ Years'}</option>
-                    <option value="1_2">{lang === 'bn' ? '১–২ বছর' : '1–2 Years'}</option>
-                    <option value="0">{lang === 'bn' ? 'ফ্রেশার / ট্রেনিং' : 'Fresher / Trade Training'}</option>
-                  </select>
-                </div>
+                <>
+                  <div>
+                    <label
+                      htmlFor="elig-exp"
+                      className="mb-1.5 block text-xs font-semibold text-[#334155]"
+                    >
+                      {lang === 'bn' ? 'কাজের অভিজ্ঞতা' : 'Work Experience'}
+                    </label>
+                    <select
+                      id="elig-exp"
+                      value={experienceYears}
+                      onChange={(e) => {
+                        setExperienceYears(e.target.value as EligibilityInput['experienceYears']);
+                        setCalculated(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
+                    >
+                      <option value="3_plus">{lang === 'bn' ? '৩+ বছর' : '3+ Years'}</option>
+                      <option value="1_2">{lang === 'bn' ? '১–২ বছর' : '1–2 Years'}</option>
+                      <option value="0">
+                        {lang === 'bn' ? 'ফ্রেশার / ট্রেনিং' : 'Fresher / Trade Training'}
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="elig-medical"
+                      className="mb-1.5 block text-xs font-semibold text-[#334155]"
+                    >
+                      {lang === 'bn' ? 'বয়স ও মেডিকেল ফিটনেস' : 'Age & Medical Fitness'}
+                    </label>
+                    <select
+                      id="elig-medical"
+                      value={workMedicalFit}
+                      onChange={(e) => {
+                        setWorkMedicalFit(e.target.value as EligibilityInput['workMedicalFit']);
+                        setCalculated(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
+                    >
+                      <option value="fit_age_21_40">
+                        {lang === 'bn' ? 'বয়স ২১–৪০ ও মেডিকেল ফিট' : 'Age 21–40 & Medically Fit'}
+                      </option>
+                      <option value="fit_age_41_50">
+                        {lang === 'bn' ? 'বয়স ৪১–৫০ (অভিজ্ঞ ট্রেড)' : 'Age 41–50 (Experienced Trade)'}
+                      </option>
+                      <option value="needs_check">
+                        {lang === 'bn' ? 'মেডিকেল / PCC যাচাই বাকি' : 'Medical / PCC Check Pending'}
+                      </option>
+                    </select>
+                  </div>
+                </>
+              ) : visaCategory === 'tourist' || visaCategory === 'business' ? (
+                <>
+                  <div>
+                    <label
+                      htmlFor="elig-occupation"
+                      className="mb-1.5 block text-xs font-semibold text-[#334155]"
+                    >
+                      {lang === 'bn' ? 'পেশা / ব্যবসার প্রমাণ' : 'Occupation & Home Ties'}
+                    </label>
+                    <select
+                      id="elig-occupation"
+                      value={occupationProof}
+                      onChange={(e) => {
+                        setOccupationProof(e.target.value as EligibilityInput['occupationProof']);
+                        setCalculated(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
+                    >
+                      <option value="stable_job_biz">
+                        {lang === 'bn'
+                          ? 'নিয়মিত চাকরি / ট্রেড লাইসেন্সধারী ব্যবসা'
+                          : 'Salaried Job / Registered Business'}
+                      </option>
+                      <option value="self_employed">
+                        {lang === 'bn' ? 'ফ্রিল্যান্সার / স্ব-কর্মসংস্থান (TIN আছে)' : 'Self-Employed / Freelancer (TIN)'}
+                      </option>
+                      <option value="student_other">
+                        {lang === 'bn' ? 'শিক্ষার্থী / পারিবারিক স্পন্সর' : 'Student / Family Sponsored'}
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="elig-travel"
+                      className="mb-1.5 block text-xs font-semibold text-[#334155]"
+                    >
+                      {lang === 'bn' ? 'পূর্ববর্তী বিদেশ ভ্রমণের ইতিহাস' : 'International Travel History'}
+                    </label>
+                    <select
+                      id="elig-travel"
+                      value={travelHistory}
+                      onChange={(e) => {
+                        setTravelHistory(e.target.value as EligibilityInput['travelHistory']);
+                        setCalculated(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
+                    >
+                      <option value="frequent">
+                        {lang === 'bn' ? 'একাধিক আন্তর্জাতিক ভ্রমণ (UK/Schengen/USA/ইত্যাদি)' : 'Frequent International Travel'}
+                      </option>
+                      <option value="regional">
+                        {lang === 'bn' ? 'আঞ্চলিক ভ্রমণ (দুবাই/মালয়েশিয়া/থাইল্যান্ড/ইন্ডিয়া)' : 'Regional Travel Stamps'}
+                      </option>
+                      <option value="none">
+                        {lang === 'bn' ? 'নতুন পাসপোর্ট (কোনো ভ্রমণ নেই)' : 'Fresh Passport (No Prior Travel)'}
+                      </option>
+                    </select>
+                  </div>
+                </>
               ) : (
-                <div>
-                  <label
-                    htmlFor="elig-edu"
-                    className="mb-1.5 block text-xs font-semibold text-[#334155]"
-                  >
-                    {lang === 'bn' ? 'সর্বোচ্চ শিক্ষাগত যোগ্যতা' : 'Highest Education'}
-                  </label>
-                  <select
-                    id="elig-edu"
-                    value={educationLevel}
-                    onChange={(e) => {
-                      setEducationLevel(e.target.value as EligibilityInput['educationLevel']);
-                      setCalculated(true);
-                    }}
-                    className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
-                  >
-                    <option value="masters">{lang === 'bn' ? 'মাস্টার্স / সমমান' : "Master's Degree"}</option>
-                    <option value="bachelors">{lang === 'bn' ? 'অনার্স / বিএসসি' : "Bachelor's Degree"}</option>
-                    <option value="diploma">{lang === 'bn' ? 'ডিপ্লোমা' : 'Diploma'}</option>
-                    <option value="ssc_hsc">{lang === 'bn' ? 'এইচএসসি / এ-লেভেল' : 'HSC / A-Level'}</option>
-                  </select>
-                </div>
+                <>
+                  <div>
+                    <label
+                      htmlFor="elig-edu"
+                      className="mb-1.5 block text-xs font-semibold text-[#334155]"
+                    >
+                      {lang === 'bn' ? 'সর্বোচ্চ শিক্ষাগত যোগ্যতা' : 'Highest Education'}
+                    </label>
+                    <select
+                      id="elig-edu"
+                      value={educationLevel}
+                      onChange={(e) => {
+                        setEducationLevel(e.target.value as EligibilityInput['educationLevel']);
+                        setCalculated(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
+                    >
+                      <option value="masters">{lang === 'bn' ? 'মাস্টার্স / সমমান' : "Master's Degree"}</option>
+                      <option value="bachelors">{lang === 'bn' ? 'অনার্স / বিএসসি' : "Bachelor's Degree"}</option>
+                      <option value="diploma">{lang === 'bn' ? 'ডিপ্লোমা' : 'Diploma'}</option>
+                      <option value="ssc_hsc">{lang === 'bn' ? 'এইচএসসি / এ-লেভেল' : 'HSC / A-Level'}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="elig-lang"
+                      className="mb-1.5 block text-xs font-semibold text-[#334155]"
+                    >
+                      {lang === 'bn' ? 'ভাষা দক্ষতা (IELTS / অন্যান্য)' : 'Language Proficiency'}
+                    </label>
+                    <select
+                      id="elig-lang"
+                      value={languageStatus}
+                      onChange={(e) => {
+                        setLanguageStatus(e.target.value as EligibilityInput['languageStatus']);
+                        setCalculated(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
+                    >
+                      <option value="ielts_high">
+                        {lang === 'bn' ? 'IELTS 6.5+ / TOPIK / JLPT' : 'IELTS 6.5+ / TOPIK / JLPT'}
+                      </option>
+                      <option value="ielts_mid">
+                        {lang === 'bn' ? 'IELTS 5.5–6.0 / সমমান' : 'IELTS 5.5–6.0 / Equivalent'}
+                      </option>
+                      <option value="moi_or_basic">
+                        {lang === 'bn' ? 'MOI / মৌলিক ইংরেজি' : 'MOI / Basic Proficiency'}
+                      </option>
+                      <option value="none">
+                        {lang === 'bn' ? 'এখনো টেস্ট দিইনি' : 'Not Taken Yet'}
+                      </option>
+                    </select>
+                  </div>
+                </>
               )}
-
-              <div>
-                <label
-                  htmlFor="elig-lang"
-                  className="mb-1.5 block text-xs font-semibold text-[#334155]"
-                >
-                  {lang === 'bn' ? 'ভাষা দক্ষতা (IELTS / অন্যান্য)' : 'Language Proficiency'}
-                </label>
-                <select
-                  id="elig-lang"
-                  value={languageStatus}
-                  onChange={(e) => {
-                    setLanguageStatus(e.target.value as EligibilityInput['languageStatus']);
-                    setCalculated(true);
-                  }}
-                  className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#1E293B] focus:border-[#D49B2A] focus:outline-none"
-                >
-                  <option value="ielts_high">
-                    {lang === 'bn' ? 'IELTS 6.5+ / TOPIK / JLPT' : 'IELTS 6.5+ / TOPIK / JLPT'}
-                  </option>
-                  <option value="ielts_mid">
-                    {lang === 'bn' ? 'IELTS 5.5–6.0 / সমমান' : 'IELTS 5.5–6.0 / Equivalent'}
-                  </option>
-                  <option value="moi_or_basic">
-                    {lang === 'bn' ? 'MOI / মৌলিক ইংরেজি' : 'MOI / Basic Proficiency'}
-                  </option>
-                  <option value="none">
-                    {lang === 'bn' ? 'এখনো টেস্ট দিইনি' : 'Not Taken Yet'}
-                  </option>
-                </select>
-              </div>
 
               <div>
                 <label

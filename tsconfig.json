@@ -36,6 +36,7 @@
   ],
   "exclude": [
     "node_modules",
-    "google-apps-script"
+    "google-apps-script",
+    ".next-dev"
   ]
 }

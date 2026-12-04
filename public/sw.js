@@ -1,5 +1,5 @@
 /* Global Visa Consultancy — PWA Service Worker (Offline Support + Web Push Notifications) */
-const CACHE_NAME = 'gvc-pwa-v2';
+const CACHE_NAME = 'gvc-pwa-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -22,7 +22,13 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
+  if (
+    url.pathname.startsWith('/_next/') ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/admin')
+  ) {
+    return;
+  }
 
   if (req.mode === 'navigate') {
     event.respondWith(

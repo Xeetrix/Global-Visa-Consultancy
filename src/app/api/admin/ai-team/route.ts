@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { extractBearerSession } from '@/lib/auth';
+import { authenticateAdminRequest } from '@/lib/adminAuth';
 import {
   deleteAiKnowledgeRecord,
   deleteAiTaskRecord,
   deleteCallingQueueRecord,
   getAdminBundle,
   getAiTeamWorkspaceData,
-  getAllEmployeesForAuth,
   recordAuditLog,
   saveSiteSettings,
   updateAiTaskApproval,
@@ -15,9 +14,18 @@ import {
   upsertCallingQueueRecord,
 } from '@/lib/dataStore';
 import { getSocialIntegrationStatus } from '@/lib/metaPublisher';
-import { hasPermission, resolvePermissionsForEmployee } from '@/lib/permissions';
+import { hasPermission } from '@/lib/permissions';
 import { sanitizeUserFacingError } from '@/lib/security';
 import { buildDepartmentLiveContext } from '@/lib/ai-team/contextBuilder';
+import {
+  buildExecutiveMetricsDigest,
+  DEV_QA_AUDIT_SCOPES,
+  runCeoDailyExecutiveBrief,
+  runDevQaSystemAuditChain,
+  runFinanceOperationalIntelligence,
+  runHrOperationalIntelligence,
+  type DevQaAuditScopeId,
+} from '@/lib/ai-team/executiveOps';
 import { isGeminiConfigured, resolveGeminiModel, runGeminiStructuredAgent } from '@/lib/ai-team/geminiClient';
 import {
   isAutoTriageEnabled,
@@ -55,37 +63,12 @@ async function authenticateAdmin(request: Request): Promise<
     }
   | { ok: false; response: NextResponse }
 > {
-  const session = extractBearerSession(request);
-  if (!session) {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 }),
-    };
-  }
-
-  const employees = await getAllEmployeesForAuth();
-  const matchedEmp = employees.find(
-    (e) => e.email.toLowerCase() === session.email.toLowerCase()
-  );
-
-  if (matchedEmp && matchedEmp.status === 'Inactive') {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: 'Account deactivated.' }, { status: 403 }),
-    };
-  }
-
-  const permissions =
-    session.role === 'Super Admin'
-      ? resolvePermissionsForEmployee({ role: 'Super Admin' })
-      : matchedEmp
-      ? resolvePermissionsForEmployee(matchedEmp)
-      : session.permissions;
-
+  const auth = await authenticateAdminRequest(request);
+  if (!auth.ok) return auth;
   return {
     ok: true,
-    session: { email: session.email, name: session.fullName || session.email, role: session.role },
-    permissions,
+    session: { email: auth.email, name: auth.fullName, role: auth.role },
+    permissions: auth.permissions,
   };
 }
 
@@ -146,6 +129,18 @@ export async function GET(request: Request) {
       10
     ).length;
 
+    const executiveMetrics = buildExecutiveMetricsDigest({
+      countries: bundle.countries,
+      leads: bundle.leads,
+      students: bundle.students,
+      payments: bundle.payments,
+      partnerLedger: bundle.partnerLedger,
+      employees: bundle.employees,
+      attendance: bundle.attendance,
+      aiTasks: workspace.aiTasks,
+      callingQueue: workspace.callingQueue,
+    });
+
     return NextResponse.json(
       {
         ok: true,
@@ -156,6 +151,8 @@ export async function GET(request: Request) {
           autoTriageEnabled,
           autoTriageEnvForced,
           unsyncedCallingLeadsCount,
+          executiveMetrics,
+          devQaScopes: DEV_QA_AUDIT_SCOPES,
           departments: AI_DEPARTMENTS,
           agents: serializeAgentsForClient(),
           aiTasks: workspace.aiTasks,
@@ -621,6 +618,100 @@ export async function POST(request: Request) {
         ok: true,
         autoTriageEnabled: isAutoTriageEnabled(updatedSettings),
         autoTriageEnvForced,
+      });
+    }
+
+    // 1I. EXECUTIVE OPS — AUTOMATED CEO DAILY BRIEFING & ACTION DIGEST
+    if (action === 'executive_ceo_brief') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const focusNote = typeof payload.focusNote === 'string' ? payload.focusNote.trim() : '';
+      const briefRes = await runCeoDailyExecutiveBrief({
+        focusNote: focusNote || undefined,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        task: briefRes.task,
+        parsedOutput: briefRes.output,
+        metrics: briefRes.metrics,
+      });
+    }
+
+    // 1J. EXECUTIVE OPS — FINANCE RECONCILIATION & CASH-FLOW ALERT (NEEDS_APPROVAL)
+    if (action === 'executive_finance_intel') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const focusNote = typeof payload.focusNote === 'string' ? payload.focusNote.trim() : '';
+      const finRes = await runFinanceOperationalIntelligence({
+        focusNote: focusNote || undefined,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        task: finRes.task,
+        parsedOutput: finRes.output,
+        metrics: finRes.metrics,
+      });
+    }
+
+    // 1K. EXECUTIVE OPS — HR ATTENDANCE & HUMAN CALLING TEAM PERFORMANCE NOTE
+    if (action === 'executive_hr_intel') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const focusNote = typeof payload.focusNote === 'string' ? payload.focusNote.trim() : '';
+      const hrRes = await runHrOperationalIntelligence({
+        focusNote: focusNote || undefined,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        task: hrRes.task,
+        parsedOutput: hrRes.output,
+        metrics: hrRes.metrics,
+      });
+    }
+
+    // 1L. EXECUTIVE OPS — DEVELOPER -> QA/TESTER CHAINED SYSTEM AUDIT & FEATURE SPEC
+    if (action === 'executive_dev_qa_chain') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const validScopes = new Set<DevQaAuditScopeId>([
+        'full_health',
+        'public_forms_tracker',
+        'admin_crm_finance',
+        'meta_ai_pipelines',
+        'custom_feature',
+      ]);
+      const rawScope = String(payload.scopeId || 'full_health') as DevQaAuditScopeId;
+      const scopeId: DevQaAuditScopeId = validScopes.has(rawScope) ? rawScope : 'full_health';
+      const focusNote = typeof payload.focusNote === 'string' ? payload.focusNote.trim() : '';
+
+      const chainRes = await runDevQaSystemAuditChain({
+        scopeId,
+        focusNote: focusNote || undefined,
+        actor: { email: auth.session.email, name: auth.session.name },
+      });
+      return NextResponse.json({
+        ok: true,
+        task: chainRes.task,
+        parsedOutput: chainRes.output,
       });
     }
 

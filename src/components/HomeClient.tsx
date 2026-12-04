@@ -164,8 +164,8 @@ export function HomeClient({
       num: '04',
       title: t('Grant & Pre-Departure', 'ভিসা গ্র্যান্ট ও প্রি-ডিপার্চার'),
       desc: t(
-        'Live 10-stage file tracking from passport collection through arrival orientation.',
-        'পাসপোর্ট সংগ্রহ থেকে ফ্লাইট ও প্রি-ডিপার্চার ব্রিফিং পর্যন্ত লাইভ ট্র্যাকিং।'
+        'Live 8-stage adaptive file tracking from passport collection through arrival orientation.',
+        'পাসপোর্ট সংগ্রহ থেকে ফ্লাইট ও প্রি-ডিপার্চার ব্রিফিং পর্যন্ত লাইভ ৮-ধাপের ট্র্যাকিং।'
       ),
     },
   ];
@@ -799,8 +799,8 @@ export function HomeClient({
             </h2>
             <p className="text-sm text-[#F3E5C2]/80 leading-relaxed">
               {t(
-                'Receive an honest eligibility assessment, transparent fee structure, and a live 10-stage file tracking ID.',
-                'সঠিক যোগ্যতা যাচাই, স্বচ্ছ ফি কাঠামো এবং লাইভ ১০-ধাপের ফাইল ট্র্যাকিং আইডি পান।'
+                'Receive an honest eligibility assessment, transparent fee structure, and a live 8-stage file tracking ID.',
+                'সঠিক যোগ্যতা যাচাই, স্বচ্ছ ফি কাঠামো এবং লাইভ ৮-ধাপের ফাইল ট্র্যাকিং আইডি পান।'
               )}
             </p>
           </div>

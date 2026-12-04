@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { extractBearerSession } from '@/lib/auth';
-import { getAllEmployeesForAuth, uploadMediaAsset } from '@/lib/dataStore';
-import { hasPermission, resolvePermissionsForEmployee } from '@/lib/permissions';
+import { authenticateAdminRequest } from '@/lib/adminAuth';
+import { uploadMediaAsset } from '@/lib/dataStore';
 import { sanitizeUserFacingError } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -29,41 +28,20 @@ const ALLOWED_MIME_TYPES = new Set([
 const MAX_BASE64_LENGTH = 5_800_000; // ~4.2 MB decoded
 
 export async function POST(request: Request) {
-  const session = extractBearerSession(request);
-  if (!session) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await authenticateAdminRequest(request, {
+    requiredAnyPermission: [
+      'settings.view_edit',
+      'cms.countries_manage',
+      'cms.notices_manage',
+      'cms.blogs_manage',
+      'cms.stories_manage',
+      'marketing.draft',
+    ],
+    forbiddenMessage: 'You do not have permission to upload media files.',
+  });
+  if (!auth.ok) return auth.response;
 
   try {
-    const permissions =
-      session.role === 'Super Admin'
-        ? resolvePermissionsForEmployee({ role: 'Super Admin' })
-        : (() => {
-            return session.permissions;
-          })();
-
-    if (session.role !== 'Super Admin') {
-      const employees = await getAllEmployeesForAuth();
-      const matched = employees.find((e) => e.email.toLowerCase() === session.email.toLowerCase());
-      if (matched && matched.status === 'Inactive') {
-        return NextResponse.json({ ok: false, error: 'Your staff account is inactive.' }, { status: 403 });
-      }
-      const freshPerms = matched ? resolvePermissionsForEmployee(matched) : permissions;
-      const canUpload = hasPermission(freshPerms, [
-        'settings.view_edit',
-        'cms.countries_manage',
-        'cms.notices_manage',
-        'cms.blogs_manage',
-        'cms.stories_manage',
-        'marketing.draft',
-      ]);
-      if (!canUpload) {
-        return NextResponse.json(
-          { ok: false, error: 'You do not have permission to upload media files.' },
-          { status: 403 }
-        );
-      }
-    }
 
     const body = (await request.json()) as {
       bucket?: string;

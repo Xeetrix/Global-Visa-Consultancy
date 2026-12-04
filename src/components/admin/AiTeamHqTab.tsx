@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Bot,
+  Briefcase,
   Check,
   CheckCircle2,
   ClipboardCopy,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
+  Sparkles,
   Trash2,
   UserCheck,
   Workflow,
@@ -23,12 +25,17 @@ import {
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import type { ConfirmDialogOptions } from '../ConfirmDialog';
+import { AiTeamExecutiveOpsPanel } from './AiTeamExecutiveOpsPanel';
 import {
   AiTeamPipelinesPanel,
   isSocialPublishableTask,
   MetaSocialPublishBox,
   type MetaIntegrationStatusInfo,
 } from './AiTeamPipelinesPanel';
+import type {
+  DevQaScopeDefinition,
+  ExecutiveMetricsDigest,
+} from '@/lib/ai-team/executiveOps';
 import type {
   AiKnowledgeCategory,
   AiKnowledgeEntry,
@@ -72,6 +79,8 @@ interface AiTeamPayload {
   autoTriageEnabled?: boolean;
   autoTriageEnvForced?: boolean;
   unsyncedCallingLeadsCount?: number;
+  executiveMetrics?: ExecutiveMetricsDigest;
+  devQaScopes?: DevQaScopeDefinition[];
   departments: AiDepartmentDefinition[];
   agents: ClientAgentInfo[];
   aiTasks: AiTaskRecord[];
@@ -97,7 +106,14 @@ interface AiTeamHqTabProps {
   onToast: (type: 'ok' | 'err', text: string) => void;
 }
 
-type SubViewId = 'organogram' | 'pipelines' | 'runner' | 'tasks' | 'calling' | 'knowledge';
+type SubViewId =
+  | 'organogram'
+  | 'executive_ops'
+  | 'pipelines'
+  | 'runner'
+  | 'tasks'
+  | 'calling'
+  | 'knowledge';
 
 const HUMAN_CALLING_AGENTS = [
   'Human Calling Agent 1',
@@ -198,6 +214,7 @@ export function AiTeamHqTab({
   const [activeTaskResult, setActiveTaskResult] = useState<AiTaskRecord | null>(null);
   const [lastLiveContextLabel, setLastLiveContextLabel] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string>('');
+  const [runningCeoBrief, setRunningCeoBrief] = useState<boolean>(false);
 
   // Task Log filters & inline Meta Publish toggle
   const [taskFilter, setTaskFilter] = useState<'all' | 'pending' | 'completed' | 'failed'>('all');
@@ -351,6 +368,28 @@ export function AiTeamHqTab({
       body: JSON.stringify({ action, payload }),
     });
     return (await res.json()) as { ok: boolean; error?: string } & T;
+  };
+
+  const handleTriggerCeoBrief = async (focusNote?: string): Promise<AiTaskRecord | null> => {
+    if (!canRun) return null;
+    setRunningCeoBrief(true);
+    try {
+      const json = await postAiTeamAction<{ task?: AiTaskRecord }>('executive_ceo_brief', {
+        focusNote,
+      });
+      if (!json.ok) {
+        onToast('err', json.error || 'CEO Daily Brief তৈরি করা যায়নি।');
+        return null;
+      }
+      onToast('ok', 'আজকের CEO Daily Executive Brief সফলভাবে তৈরি হয়েছে।');
+      await fetchWorkspace();
+      return json.task || null;
+    } catch {
+      onToast('err', 'সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে।');
+      return null;
+    } finally {
+      setRunningCeoBrief(false);
+    }
   };
 
   const handleRunAgent = async (e: FormEvent) => {
@@ -761,14 +800,23 @@ export function AiTeamHqTab({
             {canRun ? (
               <button
                 type="button"
+                disabled={runningCeoBrief}
                 onClick={() => {
-                  const gm = agentMap.get('general_manager');
-                  if (gm) openAgentInRunner(gm);
+                  setSubView('executive_ops');
+                  void handleTriggerCeoBrief();
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D49B2A] hover:bg-[#BC8720] px-4 py-2 text-xs font-semibold text-[#091324] whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D49B2A] hover:bg-[#BC8720] disabled:opacity-60 px-4 py-2 text-xs font-semibold text-[#091324] whitespace-nowrap cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'GM ডেইলি রিপোর্ট রান' : 'Run GM Daily Report'}</span>
+                {runningCeoBrief ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {runningCeoBrief
+                    ? 'CEO ব্রিফ তৈরি হচ্ছে...'
+                    : "Generate Today's CEO Brief"}
+                </span>
               </button>
             ) : null}
           </div>
@@ -826,7 +874,7 @@ export function AiTeamHqTab({
           </div>
         </div>
 
-        {/* 6-View Segmented Command Navigation */}
+        {/* 7-View Segmented Command Navigation */}
         <div
           role="tablist"
           aria-label="AI Team HQ views"
@@ -838,6 +886,11 @@ export function AiTeamHqTab({
                 id: 'organogram',
                 label: 'অর্গানোগ্রাম ও এজেন্ট',
                 icon: Network,
+              },
+              {
+                id: 'executive_ops',
+                label: 'Executive Ops',
+                icon: Briefcase,
               },
               {
                 id: 'pipelines',
@@ -888,6 +941,25 @@ export function AiTeamHqTab({
           })}
         </div>
       </section>
+
+      {/* ==================================================================== */}
+      {/* VIEW 1A: EXECUTIVE OPS (CEO BRIEF, FINANCE & HR INTEL, DEV+QA AUDIT) */}
+      {/* ==================================================================== */}
+      {subView === 'executive_ops' ? (
+        <AiTeamExecutiveOpsPanel
+          executiveMetrics={workspace.executiveMetrics || null}
+          devQaScopes={workspace.devQaScopes || []}
+          aiTasks={workspace.aiTasks}
+          canRun={canRun}
+          canApprove={canApprove}
+          autoRunningCeoBrief={runningCeoBrief}
+          onTriggerCeoBrief={handleTriggerCeoBrief}
+          onPostAction={postAiTeamAction}
+          onApproveTask={handleApprovalDecision}
+          onRefreshWorkspace={fetchWorkspace}
+          onToast={onToast}
+        />
+      ) : null}
 
       {/* ==================================================================== */}
       {/* VIEW 1B: 4 MULTI-AGENT WORKFLOW PIPELINES                            */}
