@@ -952,6 +952,7 @@ export function FinanceHrTechRoomSection({
   aiTasks,
   canRun,
   canApprove,
+  hideTechTab = false,
   onPostAction,
   onApproveTask,
   onRefreshWorkspace,
@@ -961,6 +962,7 @@ export function FinanceHrTechRoomSection({
   aiTasks: AiTaskRecord[];
   canRun: boolean;
   canApprove: boolean;
+  hideTechTab?: boolean;
   onPostAction: <T>(
     action: string,
     payload: Record<string, unknown>
@@ -1095,7 +1097,7 @@ export function FinanceHrTechRoomSection({
             [
               { id: 'finance', label: 'ফিন্যান্স রিকনসিলিয়েশন' },
               { id: 'hr', label: 'HR ও কলিং পারফরম্যান্স' },
-              { id: 'dev_qa', label: 'Developer → QA চেইন' },
+              ...(hideTechTab ? [] : [{ id: 'dev_qa' as const, label: 'Developer → QA চেইন' }]),
             ] as const
           ).map((tab) => (
             <button

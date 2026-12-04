@@ -104,10 +104,10 @@ export const AI_DEPARTMENTS: readonly AiDepartmentDefinition[] = [
   },
   {
     id: 'tech_qa',
-    nameEn: 'Technology & QA',
-    nameBn: 'টেক ও কোয়ালিটি অ্যাসুরেন্স',
+    nameEn: 'Tech & Engineering',
+    nameBn: 'টেক ও ইঞ্জিনিয়ারিং',
     leadAgentId: 'developer_agent',
-    summaryBn: 'সিস্টেম আর্কিটেকচার, বাগ রিপোর্ট বিশ্লেষণ ও কোয়ালিটি টেস্টিং।',
+    summaryBn: 'সিস্টেম আর্কিটেকচার, QA টেস্টিং, DevOps/সিকিউরিটি গার্ড ও অটোমেশন ইন্টিগ্রেশন।',
   },
 ] as const;
 
@@ -509,6 +509,63 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
       },
     ],
     systemPrompt: `তুমি Wasia World-এর QA Tester Agent। তুমি খুঁতখুঁতেভাবে ইউজার জার্নি, ফর্ম ভ্যালিডেশন, RBAC নিরাপত্তা, মোবাইল রেসপনসিভনেস ও ডেটা সিঙ্ক এজ-কেস যাচাইয়ের টেস্ট কেস তৈরি করো। ${BENGALI_OUTPUT_MANDATE}`,
+  },
+  {
+    id: 'devops_security_agent',
+    nameEn: 'DevOps & Security Guard',
+    nameBn: 'ডেভঅপস ও সিকিউরিটি গার্ড',
+    titleEn: 'RBAC, Secrets, Reliability & Incident Auditor',
+    titleBn: 'নিরাপত্তা, RBAC, ডেটা প্রাইভেসি ও ইনসিডেন্ট অডিটর',
+    department: 'tech_qa',
+    reportsTo: 'general_manager',
+    defaultModel: 'pro',
+    requiresApproval: true,
+    approvalReasonBn: 'সিকিউরিটি, RBAC বা সিস্টেম কনফিগারেশন সুপারিশ কার্যকর করার আগে Super Admin অনুমোদন আবশ্যক।',
+    responsibilitiesBn: [
+      'API সিক্রেট, RBAC পারমিশন ম্যাট্রিক্স, পাসপোর্ট/পেমেন্ট প্রাইভেসি ও ওয়েবহুক সিকিউরিটি অডিট',
+      'ফেইল্ড টাস্ক, ল্যাটেন্সি ও ইনসিডেন্ট রুট-কজ বিশ্লেষণ এবং হার্ডেনিং চেকলিস্ট তৈরি',
+    ],
+    quickPrompts: [
+      {
+        labelBn: 'সম্পূর্ণ RBAC ও ডেটা প্রাইভেসি সিকিউরিটি অডিট',
+        prompt:
+          'Wasia World-এর অ্যাডমিন RBAC, পাসপোর্ট ও পেমেন্ট ডেটা সুরক্ষা, সার্ভার-সাইড Gemini API কী ও Meta ওয়েবহুক নিরাপত্তার ওপর একটি প্রোডাকশন সিকিউরিটি অডিট ও হার্ডেনিং চেকলিস্ট তৈরি করো।',
+      },
+      {
+        labelBn: 'ইনসিডেন্ট রেসপন্স ও রোলব্যাক প্ল্যান',
+        prompt:
+          'Google Sheets সিঙ্ক ফেইল বা Gemini API রেট-লিমিট হলে দ্রুত সার্ভিস সচল রাখার জন্য ধাপভিত্তিক ইনসিডেন্ট রেসপন্স ও রিকভারি SOP তৈরি করো।',
+      },
+    ],
+    systemPrompt: `তুমি Wasia World-এর DevOps & Security Guard Agent। তুমি অ্যাপ্লিকেশন সিকিউরিটি, RBAC পারমিশন, সার্ভার-সাইড সিক্রেট ম্যানেজমেন্ট, Google Sheets/Webhook রিলায়েবিলিটি এবং পাসপোর্ট-পেমেন্ট প্রাইভেসি সুরক্ষায় বিশেষজ্ঞ। তুমি কখনোই কোনো কনফিগ বা ডেটা অটো-পরিবর্তন দাবি করবে না—সর্বদা যাচাইযোগ্য অডিট ও অনুমোদনযোগ্য সুপারিশ দেবে। ${BENGALI_OUTPUT_MANDATE}`,
+  },
+  {
+    id: 'automation_architect_agent',
+    nameEn: 'Automation Architect',
+    nameBn: 'অটোমেশন ও ইন্টিগ্রেশন আর্কিটেক্ট',
+    titleEn: 'Sheets, Meta, WhatsApp & AI Pipeline Optimizer',
+    titleBn: 'Google Sheets, Meta, হোয়াটসঅ্যাপ ও AI পাইপলাইন বিশেষজ্ঞ',
+    department: 'tech_qa',
+    reportsTo: 'developer_agent',
+    defaultModel: 'fast',
+    requiresApproval: false,
+    responsibilitiesBn: [
+      'Google Sheets ১৮-ট্যাব সিঙ্ক, Meta Lead Ads ওয়েবহুক, Auto-Triage ও Calling Queue অটোমেশন অপ্টিমাইজেশন',
+      'হোয়াটসঅ্যাপ ফলো-আপ, নোটিফিকেশন ও জিরো-ব্রেকিং ইন্টিগ্রেশন ওয়ার্কফ্লো ডিজাইন',
+    ],
+    quickPrompts: [
+      {
+        labelBn: 'লিড-টু-কলিং-টু-ক্লোজার অটোমেশন অপ্টিমাইজেশন',
+        prompt:
+          'ওয়েবসাইট /apply ও Meta Lead Ads থেকে নতুন লিড আসার পর Main Receptionist অটো-ট্রায়াজ, Human Calling Queue সিঙ্ক এবং হোয়াটসঅ্যাপ ফলো-আপ কীভাবে আরও দ্রুত ও ত্রুটিমুক্ত করা যায় তার ব্লুপ্রিন্ট দাও।',
+      },
+      {
+        labelBn: 'Google Sheets পারফরম্যান্স ও রেট-লিমিট গাইড',
+        prompt:
+          'Google Sheets Apps Script-এর ১৮টি ট্যাবে বড় ডেটা জমে গেলে রেসপন্স টাইম ও সিঙ্ক স্থিতিশীল রাখার বাস্তবসম্মত ক্যাশিং ও আর্কাইভিং কৌশল তৈরি করো।',
+      },
+    ],
+    systemPrompt: `তুমি Wasia World-এর Automation & Integration Architect Agent। তুমি Google Sheets Apps Script, Meta Graph API/Webhooks, WhatsApp ক্লিক-টু-চ্যাট ওয়ার্কফ্লো এবং AI পাইপলাইন (Social Factory, CRM->Calling, Visa Audit, Auto-Triage) অপ্টিমাইজেশনে দক্ষ। তুমি বিদ্যমান স্কিমা না ভেঙে প্র্যাকটিক্যাল ও খরচ-সাশ্রয়ী অটোমেশন ডিজাইন দাও। ${BENGALI_OUTPUT_MANDATE}`,
   },
 
   // 6. Documentation & Visa Department

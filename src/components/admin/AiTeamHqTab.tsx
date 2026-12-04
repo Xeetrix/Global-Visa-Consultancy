@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCopy,
+  Cpu,
   Landmark,
   Megaphone,
   PhoneCall,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Trash2,
   UserCheck,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
@@ -24,6 +26,8 @@ import {
   type ConfiguredGeminiModelsInfo,
   type DrawerAgentInfo,
 } from './AiAgentWorkspaceDrawer';
+import { AiMeetingRoomPanel, type MeetingPresetInfo } from './AiMeetingRoomPanel';
+import { AiTechEngineeringPanel } from './AiTechEngineeringPanel';
 import {
   CeoOverviewRoomSection,
   FinanceHrTechRoomSection,
@@ -41,6 +45,14 @@ import type {
   ExecutiveMetricsDigest,
 } from '@/lib/ai-team/executiveOps';
 import type {
+  HybridMeetingSession,
+  MeetingHumanParticipant,
+} from '@/lib/ai-team/meetingRoom';
+import type {
+  TechDiagnosticsReport,
+  TechScopeDefinition,
+} from '@/lib/ai-team/techOps';
+import type {
   AiKnowledgeCategory,
   AiKnowledgeEntry,
   AiTaskRecord,
@@ -57,6 +69,7 @@ import type {
 } from '@/lib/ai-team/registry';
 
 interface AiTeamPayload {
+  currentUser?: { name: string; email: string; role: string };
   geminiConfigured: boolean;
   geminiModels?: ConfiguredGeminiModelsInfo;
   connected: boolean;
@@ -66,8 +79,13 @@ interface AiTeamPayload {
   unsyncedCallingLeadsCount?: number;
   executiveMetrics?: ExecutiveMetricsDigest;
   devQaScopes?: DevQaScopeDefinition[];
+  techAuditScopes?: TechScopeDefinition[];
+  techDiagnostics?: TechDiagnosticsReport;
   departments: AiDepartmentDefinition[];
   agents: DrawerAgentInfo[];
+  humanStaffDirectory?: MeetingHumanParticipant[];
+  meetings?: HybridMeetingSession[];
+  meetingPresets?: readonly MeetingPresetInfo[];
   aiTasks: AiTaskRecord[];
   callingQueue: CallingQueueItem[];
   aiKnowledgeBase: AiKnowledgeEntry[];
@@ -77,6 +95,7 @@ interface AiTeamPayload {
     pendingApprovals: number;
     callingPending: number;
     activeKbCount: number;
+    activeMeetingsCount?: number;
   };
 }
 
@@ -93,10 +112,12 @@ interface AiTeamHqTabProps {
 
 type OfficeRoomId =
   | 'ceo_gm'
+  | 'meeting_room'
   | 'social_studio'
   | 'calling_sales'
   | 'visa_compliance'
-  | 'finance_hr_tech'
+  | 'finance_hr'
+  | 'tech_engineering'
   | 'kb_logs';
 
 const ROOM_DEFINITIONS: Array<{
@@ -112,6 +133,13 @@ const ROOM_DEFINITIONS: Array<{
     labelBn: 'CEO ও জেনারেল ম্যানেজার',
     subtitleBn: 'দৈনিক এক্সিকিউটিভ ব্রিফ, অপারেশনাল সারসংক্ষেপ ও কৌশলগত সমন্বয়',
     agentIds: ['general_manager', 'sales_marketing_manager'],
+  },
+  {
+    id: 'meeting_room',
+    labelEn: 'Hybrid Meeting Room',
+    labelBn: 'হাইব্রিড AI + হিউম্যান মিটিং রুম',
+    subtitleBn: 'General Manager কো-অর্ডিনেটর, @mention স্পেশালিস্ট রাউটিং, হিউম্যান স্টাফ নোট ও অটোমেটেড Meeting Minutes',
+    agentIds: [],
   },
   {
     id: 'social_studio',
@@ -149,11 +177,23 @@ const ROOM_DEFINITIONS: Array<{
     ],
   },
   {
-    id: 'finance_hr_tech',
-    labelEn: 'Finance, HR & Tech',
-    labelBn: 'ফিন্যান্স, HR ও টেক',
-    subtitleBn: 'ক্যাশ-ফ্রি রিকনসিলিয়েশন, স্টাফ হাজিরা/ইনসেন্টিভ ও Developer → QA অডিট',
-    agentIds: ['finance_manager', 'hr_manager', 'developer_agent', 'qa_tester_agent'],
+    id: 'finance_hr',
+    labelEn: 'Finance & HR',
+    labelBn: 'ফিন্যান্স ও এইচআর',
+    subtitleBn: 'ক্যাশ-ফ্রি bKash/Bank রিকনসিলিয়েশন, বকেয়া অডিট এবং স্টাফ হাজিরা/কলিং ইনসেন্টিভ',
+    agentIds: ['finance_manager', 'hr_manager'],
+  },
+  {
+    id: 'tech_engineering',
+    labelEn: 'Tech & Engineering',
+    labelBn: 'টেক ও ইঞ্জিনিয়ারিং কমান্ড',
+    subtitleBn: 'লাইভ হেলথ ডায়াগনস্টিকস, এরর রুট-কজ বিশ্লেষণ, Automation এবং ৩-ধাপের Dev → QA → Security চেইন',
+    agentIds: [
+      'developer_agent',
+      'qa_tester_agent',
+      'devops_security_agent',
+      'automation_architect_agent',
+    ],
   },
   {
     id: 'kb_logs',
@@ -247,6 +287,7 @@ export function AiTeamHqTab({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [activeRoom, setActiveRoom] = useState<OfficeRoomId>('ceo_gm');
+  const [techHandoverFocus, setTechHandoverFocus] = useState('');
 
   // Slide-over Agent Workspace Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -770,14 +811,18 @@ export function AiTeamHqTab({
     switch (id) {
       case 'ceo_gm':
         return Briefcase;
+      case 'meeting_room':
+        return Users;
       case 'social_studio':
         return Megaphone;
       case 'calling_sales':
         return PhoneCall;
       case 'visa_compliance':
         return ShieldCheck;
-      case 'finance_hr_tech':
+      case 'finance_hr':
         return Landmark;
+      case 'tech_engineering':
+        return Cpu;
       case 'kb_logs':
         return BookOpen;
     }
@@ -847,7 +892,12 @@ export function AiTeamHqTab({
                 ? workspace.summary.pendingApprovals
                 : room.id === 'calling_sales' && workspace.summary.callingPending > 0
                   ? workspace.summary.callingPending
-                  : null;
+                  : room.id === 'meeting_room' && (workspace.summary.activeMeetingsCount || 0) > 0
+                    ? workspace.summary.activeMeetingsCount || 0
+                    : room.id === 'tech_engineering' &&
+                        (workspace.techDiagnostics?.healthSummary.failedAiTasksCount || 0) > 0
+                      ? workspace.techDiagnostics?.healthSummary.failedAiTasksCount || 0
+                      : null;
 
             return (
               <button
@@ -1338,16 +1388,68 @@ export function AiTeamHqTab({
           />
         ) : null}
 
-        {/* ================= ROOM 5: FINANCE, HR & TECH ================= */}
-        {activeRoom === 'finance_hr_tech' ? (
+        {/* ================= ROOM 2: HYBRID AI + HUMAN MEETING ROOM ================= */}
+        {activeRoom === 'meeting_room' ? (
+          <AiMeetingRoomPanel
+            meetings={workspace.meetings || []}
+            meetingPresets={workspace.meetingPresets || []}
+            agents={workspace.agents}
+            humanStaffDirectory={workspace.humanStaffDirectory || []}
+            countries={countries}
+            leads={leads}
+            students={students}
+            aiTasks={workspace.aiTasks}
+            geminiConfigured={workspace.geminiConfigured}
+            geminiModels={configuredModels}
+            canRun={canRun}
+            canApprove={canApprove}
+            currentUser={
+              workspace.currentUser || {
+                name: 'Admin',
+                email: '',
+                role: 'Super Admin',
+              }
+            }
+            onPostAction={postAction}
+            onRefreshWorkspace={fetchWorkspace}
+            onApproveTask={async (taskId) => handleDecisionTask(taskId, 'approve_task')}
+            onOpenAgentDrawer={(agentId) => openAgentDrawer(agentId)}
+            onHandoverToTechChain={(focusText) => {
+              setTechHandoverFocus(focusText);
+              setActiveRoom('tech_engineering');
+            }}
+            onToast={onToast}
+          />
+        ) : null}
+
+        {/* ================= ROOM 6: FINANCE & HR ================= */}
+        {activeRoom === 'finance_hr' ? (
           <FinanceHrTechRoomSection
             devQaScopes={workspace.devQaScopes || []}
             aiTasks={workspace.aiTasks}
             canRun={canRun}
             canApprove={canApprove}
+            hideTechTab
             onPostAction={postAction}
             onApproveTask={handleDecisionTask}
             onRefreshWorkspace={fetchWorkspace}
+            onToast={onToast}
+          />
+        ) : null}
+
+        {/* ================= ROOM 7: TECH & ENGINEERING COMMAND ================= */}
+        {activeRoom === 'tech_engineering' ? (
+          <AiTechEngineeringPanel
+            diagnostics={workspace.techDiagnostics || null}
+            techAuditScopes={workspace.techAuditScopes || []}
+            initialFocusNote={techHandoverFocus}
+            geminiConfigured={workspace.geminiConfigured}
+            canRun={canRun}
+            canApprove={canApprove}
+            onPostAction={postAction}
+            onRefreshWorkspace={fetchWorkspace}
+            onApproveTask={async (taskId) => handleDecisionTask(taskId, 'approve_task')}
+            onClearInitialFocus={() => setTechHandoverFocus('')}
             onToast={onToast}
           />
         ) : null}

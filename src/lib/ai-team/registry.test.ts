@@ -27,6 +27,8 @@ test('AI Team Registry includes every required organogram role with valid report
     'hr_manager',
     'developer_agent',
     'qa_tester_agent',
+    'devops_security_agent',
+    'automation_architect_agent',
     'documentation_visa_manager',
     'visa_counselor',
     'country_experts',
@@ -81,6 +83,7 @@ test('Human-in-the-Loop approval policy enforces needs_approval on Finance, Comp
   const mustRequireApproval = [
     'finance_manager',
     'legal_compliance_agent',
+    'devops_security_agent',
     'social_media_manager',
     'content_planner',
     'writer',

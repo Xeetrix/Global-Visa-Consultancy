@@ -52,6 +52,26 @@ import {
   resolveApprovalPolicy,
   selectRelevantKnowledgeEntries,
 } from '@/lib/ai-team/registry';
+import {
+  buildHumanParticipantDirectory,
+  canStaffAccessMeeting,
+  createHybridMeeting,
+  endMeetingAndGenerateMinutes,
+  extractMeetingsFromTasks,
+  HYBRID_MEETING_PRESETS,
+  isHybridMeetingTask,
+  postHybridMeetingMessage,
+  reopenHybridMeeting,
+  updateHybridMeetingRoster,
+  type MeetingHumanParticipant,
+} from '@/lib/ai-team/meetingRoom';
+import {
+  analyzeTechIncidentWithAi,
+  runDevQaSecurityAuditChain,
+  runLiveTechDiagnostics,
+  TECH_AUDIT_SCOPES,
+  type TechAuditScopeId,
+} from '@/lib/ai-team/techOps';
 import type {
   AiKnowledgeCategory,
   CallingQueueStatus,
@@ -116,8 +136,17 @@ export async function GET(request: Request) {
   }
 
   try {
+    const loadStartedAt = Date.now();
     const [workspace, bundle] = await Promise.all([getAiTeamWorkspaceData(), getAdminBundle()]);
-    const pendingApprovals = workspace.aiTasks.filter(
+    const loadLatencyMs = Date.now() - loadStartedAt;
+
+    const visibleAiTasks = workspace.aiTasks.filter((t) => !isHybridMeetingTask(t));
+    const allMeetings = extractMeetingsFromTasks(workspace.aiTasks);
+    const accessibleMeetings = allMeetings.filter((m) =>
+      canStaffAccessMeeting(m, auth.session.email, auth.session.role, auth.permissions)
+    );
+
+    const pendingApprovals = visibleAiTasks.filter(
       (t) => t.status === 'needs_approval' || t.approval_status === 'pending'
     ).length;
     const callingPending = workspace.callingQueue.filter(
@@ -143,14 +172,28 @@ export async function GET(request: Request) {
       partnerLedger: bundle.partnerLedger,
       employees: bundle.employees,
       attendance: bundle.attendance,
-      aiTasks: workspace.aiTasks,
+      aiTasks: visibleAiTasks,
       callingQueue: workspace.callingQueue,
+    });
+
+    const techDiagnostics = await runLiveTechDiagnostics({
+      runGeminiPing: false,
+      preloaded: {
+        bundle,
+        workspace,
+        latencyMs: loadLatencyMs,
+      },
     });
 
     return NextResponse.json(
       {
         ok: true,
         data: {
+          currentUser: {
+            name: auth.session.name,
+            email: auth.session.email,
+            role: auth.session.role,
+          },
           geminiConfigured: isGeminiConfigured(),
           geminiModels: getConfiguredGeminiModels(),
           connected: workspace.connected,
@@ -160,17 +203,23 @@ export async function GET(request: Request) {
           unsyncedCallingLeadsCount,
           executiveMetrics,
           devQaScopes: DEV_QA_AUDIT_SCOPES,
+          techAuditScopes: TECH_AUDIT_SCOPES,
+          techDiagnostics,
           departments: AI_DEPARTMENTS,
           agents: serializeAgentsForClient(),
-          aiTasks: workspace.aiTasks,
+          humanStaffDirectory: buildHumanParticipantDirectory(bundle.employees),
+          meetings: accessibleMeetings,
+          meetingPresets: HYBRID_MEETING_PRESETS,
+          aiTasks: visibleAiTasks,
           callingQueue: workspace.callingQueue,
           aiKnowledgeBase: workspace.aiKnowledgeBase,
           summary: {
             totalAgents: AI_AGENT_REGISTRY.length,
-            totalTasks: workspace.aiTasks.length,
+            totalTasks: visibleAiTasks.length,
             pendingApprovals,
             callingPending,
             activeKbCount,
+            activeMeetingsCount: accessibleMeetings.filter((m) => m.status === 'active').length,
           },
         },
       },
@@ -965,6 +1014,233 @@ export async function POST(request: Request) {
       }
       await deleteAiKnowledgeRecord(id);
       return NextResponse.json({ ok: true, deleted: true });
+    }
+
+    // 7. HYBRID AI + HUMAN MEETING ROOM ACTIONS
+    if (action === 'create_meeting') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const title = String(payload.title || '').trim();
+      const agenda = String(payload.agenda || '').trim();
+      const aiParticipants = Array.isArray(payload.aiParticipants)
+        ? payload.aiParticipants.map(String)
+        : ['general_manager'];
+      const humanParticipants = Array.isArray(payload.humanParticipants)
+        ? (payload.humanParticipants as MeetingHumanParticipant[]).map((h) => ({
+            id: String(h?.id || ''),
+            name: String(h?.name || '').trim(),
+            email: String(h?.email || '').trim(),
+            role: String(h?.role || 'Staff').trim(),
+            department: String(h?.department || 'Operations').trim(),
+            phone: h?.phone ? String(h.phone).trim() : '',
+            kind: h?.kind === 'calling_agent' ? ('calling_agent' as const) : ('staff' as const),
+          })).filter((h) => Boolean(h.name))
+        : [];
+
+      const created = await createHybridMeeting({
+        title,
+        agenda,
+        aiParticipants,
+        humanParticipants,
+        linkedLeadId: typeof payload.linkedLeadId === 'string' ? payload.linkedLeadId : undefined,
+        linkedStudentId:
+          typeof payload.linkedStudentId === 'string' ? payload.linkedStudentId : undefined,
+        linkedCountry: typeof payload.linkedCountry === 'string' ? payload.linkedCountry : undefined,
+        actor: {
+          name: auth.session.name,
+          email: auth.session.email,
+          role: auth.session.role,
+        },
+      });
+      return NextResponse.json({ ok: true, meeting: created.meeting });
+    }
+
+    if (action === 'update_meeting_roster') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const meetingId = String(payload.meetingId || '').trim();
+      if (!meetingId) {
+        return NextResponse.json({ ok: false, error: 'Meeting ID is required.' }, { status: 400 });
+      }
+      const aiParticipants = Array.isArray(payload.aiParticipants)
+        ? payload.aiParticipants.map(String)
+        : ['general_manager'];
+      const humanParticipants = Array.isArray(payload.humanParticipants)
+        ? (payload.humanParticipants as MeetingHumanParticipant[]).map((h) => ({
+            id: String(h?.id || ''),
+            name: String(h?.name || '').trim(),
+            email: String(h?.email || '').trim(),
+            role: String(h?.role || 'Staff').trim(),
+            department: String(h?.department || 'Operations').trim(),
+            phone: h?.phone ? String(h.phone).trim() : '',
+            kind: h?.kind === 'calling_agent' ? ('calling_agent' as const) : ('staff' as const),
+          })).filter((h) => Boolean(h.name))
+        : [];
+
+      const updated = await updateHybridMeetingRoster({
+        meetingId,
+        aiParticipants,
+        humanParticipants,
+        linkedLeadId: typeof payload.linkedLeadId === 'string' ? payload.linkedLeadId : undefined,
+        linkedStudentId:
+          typeof payload.linkedStudentId === 'string' ? payload.linkedStudentId : undefined,
+        linkedCountry: typeof payload.linkedCountry === 'string' ? payload.linkedCountry : undefined,
+        actor: { name: auth.session.name, email: auth.session.email },
+      });
+      return NextResponse.json({ ok: true, meeting: updated.meeting });
+    }
+
+    if (action === 'post_meeting_message') {
+      const canParticipate = hasPermission(auth.permissions, ['ai_team.view', 'ai_team.run_tasks']);
+      if (!canParticipate) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: AI Team meeting access required.' },
+          { status: 403 }
+        );
+      }
+      const meetingId = String(payload.meetingId || '').trim();
+      const message = String(payload.message || '').trim();
+      const mode = payload.mode === 'human_note' ? 'human_note' : 'ai_assisted';
+      if (!meetingId || !message) {
+        return NextResponse.json(
+          { ok: false, error: 'মিটিং আইডি এবং বার্তা উভয়ই আবশ্যক।' },
+          { status: 400 }
+        );
+      }
+      const res = await postHybridMeetingMessage({
+        meetingId,
+        message,
+        mode,
+        targetAgentId: typeof payload.targetAgentId === 'string' ? payload.targetAgentId : undefined,
+        modelTier: payload.modelTier === 'pro' ? 'pro' : payload.modelTier === 'fast' ? 'fast' : undefined,
+        includeLiveContext: payload.includeLiveContext !== false,
+        actor: {
+          name: auth.session.name,
+          email: auth.session.email,
+          role: auth.session.role,
+        },
+        permissions: auth.permissions,
+      });
+      return NextResponse.json({
+        ok: true,
+        meeting: res.meeting,
+        newMessages: res.newMessages,
+        routedMode: res.routedMode,
+        truncatedMentions: res.truncatedMentions,
+      });
+    }
+
+    if (action === 'end_meeting_generate_minutes') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const meetingId = String(payload.meetingId || '').trim();
+      if (!meetingId) {
+        return NextResponse.json({ ok: false, error: 'Meeting ID is required.' }, { status: 400 });
+      }
+      const res = await endMeetingAndGenerateMinutes({
+        meetingId,
+        actor: {
+          name: auth.session.name,
+          email: auth.session.email,
+          role: auth.session.role,
+        },
+        permissions: auth.permissions,
+      });
+      return NextResponse.json({
+        ok: true,
+        meeting: res.meeting,
+        minutes: res.minutes,
+        minutesTask: res.minutesTask,
+      });
+    }
+
+    if (action === 'reopen_meeting') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const meetingId = String(payload.meetingId || '').trim();
+      if (!meetingId) {
+        return NextResponse.json({ ok: false, error: 'Meeting ID is required.' }, { status: 400 });
+      }
+      const res = await reopenHybridMeeting({
+        meetingId,
+        actor: { name: auth.session.name, email: auth.session.email },
+      });
+      return NextResponse.json({ ok: true, meeting: res.meeting });
+    }
+
+    // 8. UPGRADED TECH & ENGINEERING COMMAND ACTIONS
+    if (action === 'run_tech_diagnostics') {
+      const runGeminiPing = payload.runGeminiPing === true;
+      if (runGeminiPing && !hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required for live Gemini ping.' },
+          { status: 403 }
+        );
+      }
+      if (!hasPermission(auth.permissions, ['ai_team.view', 'ai_team.run_tasks'])) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: AI Team access required.' },
+          { status: 403 }
+        );
+      }
+      const report = await runLiveTechDiagnostics({ runGeminiPing });
+      return NextResponse.json({ ok: true, diagnostics: report });
+    }
+
+    if (action === 'analyze_tech_incident') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const incidentTitle = String(payload.incidentTitle || '').trim();
+      const incidentDetail = String(payload.incidentDetail || '').trim();
+      if (!incidentTitle || !incidentDetail) {
+        return NextResponse.json(
+          { ok: false, error: 'বিশ্লেষণের জন্য এরর শিরোনাম ও বিবরণ আবশ্যক।' },
+          { status: 400 }
+        );
+      }
+      const res = await analyzeTechIncidentWithAi({
+        incidentTitle,
+        incidentDetail,
+        actor: { name: auth.session.name, email: auth.session.email },
+      });
+      return NextResponse.json({ ok: true, task: res.task, output: res.output });
+    }
+
+    if (action === 'run_dev_qa_security_chain') {
+      if (!hasPermission(auth.permissions, 'ai_team.run_tasks')) {
+        return NextResponse.json(
+          { ok: false, error: 'Permission denied: ai_team.run_tasks required.' },
+          { status: 403 }
+        );
+      }
+      const scopeId = String(payload.scopeId || 'full_health').trim() as TechAuditScopeId;
+      const focusNote = String(payload.focusNote || '').trim();
+      const res = await runDevQaSecurityAuditChain({
+        scopeId,
+        focusNote,
+        actor: { name: auth.session.name, email: auth.session.email },
+      });
+      return NextResponse.json({ ok: true, task: res.task, output: res.output });
     }
 
     return NextResponse.json({ ok: false, error: `Unknown AI Team action: ${action}` }, { status: 400 });

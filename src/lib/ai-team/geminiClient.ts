@@ -293,3 +293,59 @@ export async function runGeminiStructuredAgent(params: {
     durationMs,
   };
 }
+
+/**
+ * Lightweight server-side connectivity & latency probe for the Tech Department Diagnostics panel.
+ */
+export async function pingGeminiModel(tier: GeminiModelTier = 'fast'): Promise<{
+  ok: boolean;
+  model: string;
+  durationMs: number;
+  messageBn: string;
+}> {
+  const resolved = resolveGeminiModel(tier, tier);
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      model: resolved.modelId,
+      durationMs: 0,
+      messageBn: 'সার্ভারে GEMINI_API_KEY কনফিগার করা নেই।',
+    };
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+
+  const startedAt = Date.now();
+  try {
+    const res = await ai.models.generateContent({
+      model: resolved.modelId,
+      contents: 'Reply with a single word: OK',
+    });
+    const durationMs = Date.now() - startedAt;
+    const text = (res.text || '').trim();
+    return {
+      ok: Boolean(text),
+      model: resolved.modelId,
+      durationMs,
+      messageBn: text
+        ? `Gemini সংযোগ সচল (${resolved.modelId} · ${durationMs}ms)।`
+        : 'Gemini API থেকে ফাঁকা উত্তর এসেছে।',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      model: resolved.modelId,
+      durationMs: Date.now() - startedAt,
+      messageBn: formatGeminiErrorBn(err, resolved.modelId),
+    };
+  }
+}
+
