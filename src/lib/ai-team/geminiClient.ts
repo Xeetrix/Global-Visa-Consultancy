@@ -1,6 +1,15 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import type { AiStructuredAgentOutput, GeminiModelTier } from './registry';
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+
+const DEPRECATED_MODEL_PATTERNS = [
+  /^gemini-1\.5-/i,
+  /^gemini-2\.0-/i,
+  /^gemini-2\.5-/i,
+  /^gemini-pro$/i,
+];
+
 const STRUCTURED_AGENT_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
@@ -50,26 +59,149 @@ const STRUCTURED_AGENT_RESPONSE_SCHEMA = {
   ],
 };
 
-export function isGeminiConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+function sanitizeModelId(candidate: string | undefined): string {
+  const cleaned = (candidate || '').trim();
+  if (!cleaned) return DEFAULT_GEMINI_MODEL;
+  if (DEPRECATED_MODEL_PATTERNS.some((pattern) => pattern.test(cleaned))) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return cleaned;
+}
+
+export function isGeminiConfigured(
+  env: Record<string, string | undefined> = process.env
+): boolean {
   return Boolean(env.GEMINI_API_KEY?.trim());
 }
 
-export function resolveGeminiModel(requested?: string, fallback: GeminiModelTier = 'gemini-2.5-flash'): GeminiModelTier {
-  if (requested === 'gemini-2.5-pro') return 'gemini-2.5-pro';
-  if (requested === 'gemini-2.5-flash') return 'gemini-2.5-flash';
-  return fallback;
+export function getConfiguredGeminiModels(
+  env: Record<string, string | undefined> = process.env
+): {
+  fastModel: string;
+  proModel: string;
+  defaultModel: string;
+} {
+  return {
+    fastModel: sanitizeModelId(env.GEMINI_MODEL_FAST),
+    proModel: sanitizeModelId(env.GEMINI_MODEL_PRO),
+    defaultModel: DEFAULT_GEMINI_MODEL,
+  };
+}
+
+/**
+ * Resolves a semantic tier ('fast' | 'pro') or explicit model ID using
+ * server environment overrides (GEMINI_MODEL_FAST, GEMINI_MODEL_PRO),
+ * always falling back to active model `gemini-4-hydrogen` and stripping deprecated IDs.
+ */
+export function resolveGeminiModel(
+  requested?: string,
+  fallbackTier: GeminiModelTier = 'fast',
+  env: Record<string, string | undefined> = process.env
+): { tier: GeminiModelTier; modelId: string } {
+  const configured = getConfiguredGeminiModels(env);
+  const raw = (requested || '').trim();
+
+  if (raw === 'pro') {
+    return { tier: 'pro', modelId: configured.proModel };
+  }
+  if (raw === 'fast') {
+    return { tier: 'fast', modelId: configured.fastModel };
+  }
+  if (raw && !DEPRECATED_MODEL_PATTERNS.some((p) => p.test(raw))) {
+    return { tier: fallbackTier, modelId: raw };
+  }
+
+  return fallbackTier === 'pro'
+    ? { tier: 'pro', modelId: configured.proModel }
+    : { tier: 'fast', modelId: configured.fastModel };
+}
+
+/**
+ * Translates raw Gemini SDK / HTTP / JSON errors into clean, human-readable Bengali messages.
+ * Never returns raw JSON payloads to the admin UI.
+ */
+export function formatGeminiErrorBn(err: unknown, modelId?: string): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const trimmed = raw.trim();
+
+  // Preserve already-clean Bengali domain errors we explicitly created
+  if (/[\u0980-\u09FF]/.test(trimmed) && !trimmed.startsWith('{') && !trimmed.includes('"error"')) {
+    return trimmed;
+  }
+
+  const lower = trimmed.toLowerCase();
+  const activeModelLabel = modelId || DEFAULT_GEMINI_MODEL;
+
+  if (
+    lower.includes('404') ||
+    lower.includes('not_found') ||
+    lower.includes('not found') ||
+    lower.includes('is not found for api version')
+  ) {
+    return `AI মডেল (${activeModelLabel}) বর্তমানে পাওয়া যায়নি (404)। সার্ভারে GEMINI_MODEL_FAST / GEMINI_MODEL_PRO সচল মডেল (যেমন: ${DEFAULT_GEMINI_MODEL}) দিয়ে সেট আছে কি না যাচাই করুন।`;
+  }
+
+  if (
+    lower.includes('403') ||
+    lower.includes('401') ||
+    lower.includes('permission_denied') ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('unauthorized')
+  ) {
+    return 'সার্ভারের GEMINI_API_KEY সঠিক নয় বা এই মডেলের জন্য অনুমোদিত নয়। Settings → Secrets প্যানেলে API কী যাচাই করুন।';
+  }
+
+  if (
+    lower.includes('429') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('rate limit')
+  ) {
+    return 'Gemini API-এর বর্তমান ব্যবহার সীমা (Quota / Rate Limit) পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা আপনার API কী-র কোটা যাচাই করুন।';
+  }
+
+  if (lower.includes('400') || lower.includes('invalid_argument')) {
+    return 'AI রিকোয়েস্টের ইনপুট বা মডেল কনফিগারেশন গ্রহণযোগ্য হয়নি। অনুগ্রহ করে নির্দেশনাটি সংক্ষিপ্ত করে পুনরায় চেষ্টা করুন।';
+  }
+
+  if (
+    lower.includes('503') ||
+    lower.includes('500') ||
+    lower.includes('unavailable') ||
+    lower.includes('deadline_exceeded') ||
+    lower.includes('timeout') ||
+    lower.includes('fetch failed') ||
+    lower.includes('econnreset')
+  ) {
+    return 'Gemini সার্ভার সাময়িকভাবে ব্যস্ত বা নেটওয়ার্ক সংযোগ বিচ্ছিন্ন হয়েছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।';
+  }
+
+  return 'AI এজেন্টের রেসপন্স তৈরি করতে সাময়িক ত্রুটি হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।';
 }
 
 export interface GeminiAgentRunResult {
-  model: GeminiModelTier;
+  model: string;
+  tier: GeminiModelTier;
   output: AiStructuredAgentOutput;
   rawJson: string;
   tokensOrCostNote: string;
   durationMs: number;
 }
 
+function isTransientGeminiError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('unavailable') ||
+    msg.includes('deadline_exceeded') ||
+    msg.includes('fetch failed') ||
+    msg.includes('econnreset')
+  );
+}
+
 export async function runGeminiStructuredAgent(params: {
-  model: GeminiModelTier;
+  model: GeminiModelTier | string;
   systemInstruction: string;
   userPrompt: string;
 }): Promise<GeminiAgentRunResult> {
@@ -79,6 +211,9 @@ export async function runGeminiStructuredAgent(params: {
       'সার্ভারে GEMINI_API_KEY কনফিগার করা নেই। AI এজেন্ট চালানোর জন্য এনভায়রনমেন্ট ভেরিয়েবলে GEMINI_API_KEY সেট করুন।'
     );
   }
+
+  const fallbackTier: GeminiModelTier = params.model === 'pro' ? 'pro' : 'fast';
+  const resolved = resolveGeminiModel(params.model, fallbackTier);
 
   const ai = new GoogleGenAI({
     apiKey,
@@ -90,19 +225,31 @@ export async function runGeminiStructuredAgent(params: {
   });
 
   const startedAt = Date.now();
-  const response = await ai.models.generateContent({
-    model: params.model,
-    contents: params.userPrompt,
-    config: {
-      systemInstruction: params.systemInstruction,
-      responseMimeType: 'application/json',
-      responseSchema: STRUCTURED_AGENT_RESPONSE_SCHEMA,
-      temperature: params.model === 'gemini-2.5-pro' ? 0.35 : 0.45,
-    },
-  });
+  let response;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await ai.models.generateContent({
+        model: resolved.modelId,
+        contents: params.userPrompt,
+        config: {
+          systemInstruction: params.systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: STRUCTURED_AGENT_RESPONSE_SCHEMA,
+        },
+      });
+      break;
+    } catch (err) {
+      if (attempt === 0 && isTransientGeminiError(err)) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+      throw new Error(formatGeminiErrorBn(err, resolved.modelId));
+    }
+  }
 
   const durationMs = Date.now() - startedAt;
-  const rawText = (response.text || '').trim();
+  const rawText = (response?.text || '').trim();
   if (!rawText) {
     throw new Error('Gemini API থেকে কোনো টেক্সট আউটপুট পাওয়া যায়নি। অনুগ্রহ করে পুনরায় চেষ্টা করুন।');
   }
@@ -128,17 +275,18 @@ export async function runGeminiStructuredAgent(params: {
     confidence_note: String(parsed.confidence_note || ''),
   };
 
-  const usage = response.usageMetadata;
+  const usage = response?.usageMetadata;
   const promptTokens = usage?.promptTokenCount ?? 0;
   const outputTokens = usage?.candidatesTokenCount ?? 0;
   const totalTokens = usage?.totalTokenCount ?? promptTokens + outputTokens;
 
-  const tokensOrCostNote = `${params.model} | in:${promptTokens} out:${outputTokens} total:${totalTokens} tokens | ${(
+  const tokensOrCostNote = `${resolved.modelId} | in:${promptTokens} out:${outputTokens} total:${totalTokens} tokens | ${(
     durationMs / 1000
   ).toFixed(1)}s`;
 
   return {
-    model: params.model,
+    model: resolved.modelId,
+    tier: resolved.tier,
     output,
     rawJson: JSON.stringify(output),
     tokensOrCostNote,

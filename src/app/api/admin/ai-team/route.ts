@@ -26,7 +26,13 @@ import {
   runHrOperationalIntelligence,
   type DevQaAuditScopeId,
 } from '@/lib/ai-team/executiveOps';
-import { isGeminiConfigured, resolveGeminiModel, runGeminiStructuredAgent } from '@/lib/ai-team/geminiClient';
+import {
+  formatGeminiErrorBn,
+  getConfiguredGeminiModels,
+  isGeminiConfigured,
+  resolveGeminiModel,
+  runGeminiStructuredAgent,
+} from '@/lib/ai-team/geminiClient';
 import {
   isAutoTriageEnabled,
   loadOperationalSnapshot,
@@ -146,6 +152,7 @@ export async function GET(request: Request) {
         ok: true,
         data: {
           geminiConfigured: isGeminiConfigured(),
+          geminiModels: getConfiguredGeminiModels(),
           connected: workspace.connected,
           metaStatus: getSocialIntegrationStatus(),
           autoTriageEnabled,
@@ -222,10 +229,24 @@ export async function POST(request: Request) {
         );
       }
 
-      const selectedModel = resolveGeminiModel(
+      const selected = resolveGeminiModel(
         typeof payload.modelOverride === 'string' ? payload.modelOverride : undefined,
         agent.defaultModel
       );
+
+      const rawHistory = Array.isArray(payload.conversationHistory)
+        ? payload.conversationHistory
+        : [];
+      const historyLines = rawHistory
+        .slice(-8)
+        .map((entry) => {
+          if (!entry || typeof entry !== 'object') return '';
+          const rec = entry as { role?: unknown; text?: unknown };
+          const roleLabel = rec.role === 'assistant' ? `${agent.nameBn} (আগের উত্তর)` : 'অ্যাডমিন (আগের প্রশ্ন)';
+          const text = String(rec.text || '').trim().slice(0, 1200);
+          return text ? `${roleLabel}: ${text}` : '';
+        })
+        .filter(Boolean);
 
       const workspace = await getAiTeamWorkspaceData();
 
@@ -280,7 +301,10 @@ export async function POST(request: Request) {
 
       const fullPrompt = [
         contextLines.length > 0 ? `প্রাসঙ্গিক লাইভ অপারেশনাল কনটেক্সট:\n${contextLines.join('\n\n')}` : '',
-        `অ্যাডমিনের নির্দেশনা:\n${promptText}`,
+        historyLines.length > 0
+          ? `এই সেশনের আগের কথোপকথনের ধারাবাহিকতা:\n${historyLines.join('\n\n')}`
+          : '',
+        `অ্যাডমিনের বর্তমান নির্দেশনা:\n${promptText}`,
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -297,7 +321,7 @@ export async function POST(request: Request) {
 
       try {
         const result = await runGeminiStructuredAgent({
-          model: selectedModel,
+          model: selected.modelId,
           systemInstruction,
           userPrompt: fullPrompt,
         });
@@ -330,8 +354,7 @@ export async function POST(request: Request) {
           liveContextLabel,
         });
       } catch (geminiErr) {
-        const errMessage =
-          geminiErr instanceof Error ? geminiErr.message : 'Gemini API call failed.';
+        const errMessage = formatGeminiErrorBn(geminiErr, selected.modelId);
         const failedTask = await upsertAiTaskRecord({
           assigned_agent: agent.id,
           department: agent.department,
@@ -340,7 +363,7 @@ export async function POST(request: Request) {
           output_json: JSON.stringify({ error: errMessage }),
           status: 'failed',
           approval_status: 'auto',
-          tokens_or_cost_note: `${selectedModel} | failed`,
+          tokens_or_cost_note: `${selected.modelId} | failed`,
         });
 
         return NextResponse.json(
@@ -858,7 +881,7 @@ export async function POST(request: Request) {
 এই ক্লায়েন্টকে ফোন করার জন্য একটি আন্তরিক, স্বচ্ছ ও সংক্ষিপ্ত বাংলা কলিং স্ক্রিপ্ট তৈরি করো (শুভেচ্ছা, ৩টি যাচাই প্রশ্ন, সম্ভাব্য আপত্তির উত্তর ও অফিস ভিজিট/কাউন্সেলিং বুকিং ক্লোজিং সহ)।`;
 
       const result = await runGeminiStructuredAgent({
-        model: 'gemini-2.5-flash',
+        model: 'fast',
         systemInstruction,
         userPrompt,
       });
@@ -947,9 +970,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: `Unknown AI Team action: ${action}` }, { status: 400 });
   } catch (err) {
     console.error('[AI Team POST error]', action, err);
-    return NextResponse.json(
-      { ok: false, error: sanitizeUserFacingError(err, 'AI Team action failed.') },
-      { status: 500 }
-    );
+    const rawMsg = err instanceof Error ? err.message : '';
+    const friendly =
+      rawMsg.includes('{') ||
+      /404|403|429|NOT_FOUND|PERMISSION_DENIED|RESOURCE_EXHAUSTED|gemini/i.test(rawMsg)
+        ? formatGeminiErrorBn(err)
+        : sanitizeUserFacingError(err, 'AI Team অ্যাকশন সম্পন্ন করতে সমস্যা হয়েছে।');
+    return NextResponse.json({ ok: false, error: friendly }, { status: 500 });
   }
 }

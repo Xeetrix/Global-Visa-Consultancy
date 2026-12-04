@@ -69,7 +69,7 @@ export const SYSTEM_ARCHITECTURE_INVENTORY_BN = `=== Wasia World সিস্ট
    - Admin (Bearer + RBAC): /api/admin/auth, /api/admin/bootstrap, /api/admin/action, /api/admin/meta, /api/admin/media, /api/admin/ai-team
 ৪. ডেটা লেয়ার: Google Sheets + Apps Script (১৮টি ট্যাব: Countries, Leads, Students, Payments, Notices, Blogs, Employees, Attendance, Marketing, Stories, Settings, AuditLogs, Partners, PartnerLedger, PushSubscribers, AiTasks, CallingQueue, AiKnowledgeBase)।
 ৫. AI + Human Hybrid Team (২০ AI এজেন্ট + ৩ হিউম্যান কলিং এজেন্ট):
-   - সার্ভার-সাইড @google/genai (gemini-2.5-flash ও gemini-2.5-pro)
+   - সার্ভার-সাইড @google/genai (gemini-4-hydrogen ডিফল্ট; GEMINI_MODEL_FAST ও GEMINI_MODEL_PRO কনফিগারযোগ্য)
    - ৪টি লাইভ পাইপলাইন: Pipeline A (Social Factory -> Meta Publish), Pipeline B (CRM -> Calling Queue -> Sales Closer), Pipeline C (Visa & Fraud/Compliance Audit), Pipeline D (Lead Auto-Triage)
    - Human-in-the-Loop নীতি: ফিন্যান্স, কমপ্লায়েন্স ও পাবলিক সোশ্যাল কনটেন্ট অ্যাডমিন অ্যাপ্রুভাল বাধ্যতামূলক।`;
 
@@ -301,7 +301,7 @@ deliverable_text-এ নিচের ৫টি স্পষ্ট শিরো�
 ৫) CEO-এর জন্য আজকের শীর্ষ অগ্রাধিকার ও তাৎক্ষণিক সিদ্ধান্ত তালিকা`;
 
   const result = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-pro',
+    model: 'pro',
     systemInstruction: buildAgentSystemInstruction(gmAgent, { knowledgeEntries: kbEntries }),
     userPrompt,
   });
@@ -371,7 +371,7 @@ Wasia World-এর কঠোর ক্যাশ-ফ্রি নীতিমা�
 ৪) ক্যাশ-ফ্রি নীতিমালা ও অ্যাকাউন্টিং কমপ্লায়েন্স সতর্কতা (যদি কোনো অসংগতি থাকে)।`;
 
   const result = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-pro',
+    model: 'pro',
     systemInstruction: buildAgentSystemInstruction(financeAgent, { knowledgeEntries: kbEntries }),
     userPrompt,
   });
@@ -430,7 +430,7 @@ ${params.focusNote ? `অতিরিক্ত HR ফোকাস:\n${params.foc
 ৩) মাসিক স্যালারি সমন্বয়, পারফরম্যান্স ইনসেন্টিভ ও কোচিং সুপারিশ নোট।`;
 
   const result = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-flash',
+    model: 'fast',
     systemInstruction: buildAgentSystemInstruction(hrAgent, { knowledgeEntries: kbEntries }),
     userPrompt,
   });
@@ -485,7 +485,7 @@ export async function runDevQaSystemAuditChain(params: {
 
   // Step 1: Developer Agent (Technical Spec, Architecture & Edge-Case Bug Audit)
   const devRes = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-pro',
+    model: 'pro',
     systemInstruction: buildAgentSystemInstruction(devAgent, { knowledgeEntries: kbEntries }),
     userPrompt: `${SYSTEM_ARCHITECTURE_INVENTORY_BN}
 
@@ -502,7 +502,7 @@ Wasia World-এর উপরের বাস্তব রাউট, ফর্ম
 
   // Step 2: QA / Tester Agent (Regression & Edge-Case Verification Checklist chained from Dev Spec)
   const qaRes = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-flash',
+    model: 'fast',
     systemInstruction: buildAgentSystemInstruction(qaAgent, { knowledgeEntries: kbEntries }),
     userPrompt: `${SYSTEM_ARCHITECTURE_INVENTORY_BN}
 

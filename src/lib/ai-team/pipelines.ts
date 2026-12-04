@@ -189,21 +189,21 @@ export async function runSocialContentFactoryPipeline(params: {
 
   // Step 1: Researcher
   const researchRes = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-flash',
+    model: 'fast',
     systemInstruction: buildAgentSystemInstruction(researcher, { knowledgeEntries: kbEntries }),
     userPrompt: `${liveMarketingCtx}\n\nবিষয়/টপিক: ${params.topic}\nটার্গেট প্ল্যাটফর্ম: ${params.platformFocus || 'Facebook & Instagram'}\n\nএই বিষয়ে বাংলাদেশি ভিসা প্রত্যাশীদের প্রধান প্রশ্ন, ট্রেন্ডিং হুক এবং ৩টি কার্যকর কনটেন্ট অ্যাঙ্গেল তৈরি করো।`,
   });
 
   // Step 2: Content Planner
   const planRes = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-flash',
+    model: 'fast',
     systemInstruction: buildAgentSystemInstruction(planner, { knowledgeEntries: kbEntries }),
     userPrompt: `রিসার্চারের ব্রিফ:\n${researchRes.output.executive_summary}\n${researchRes.output.deliverable_text}\n\nউপরের রিসার্চের ভিত্তিতে Facebook ও Instagram-এর জন্য একটি কনভার্সন-ফোকাসড পোস্ট প্ল্যান, পোস্টের সেরা সময়, CTA এবং হ্যাশট্যাগ কৌশল তৈরি করো।`,
   });
 
   // Step 3: Writer (Facebook + Instagram ready copy)
   const writerRes = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-flash',
+    model: 'fast',
     systemInstruction: buildAgentSystemInstruction(writer, { knowledgeEntries: kbEntries }),
     userPrompt: `কনটেন্ট প্ল্যান:\n${planRes.output.executive_summary}\n${planRes.output.deliverable_text}\n\nWasia World-এর জন্য সরাসরি Facebook ও Instagram-এ প্রকাশ করার উপযোগী একটি সম্পূর্ণ, বিশ্বাসযোগ্য ও আকর্ষণীয় বাংলা/বাইলিঙ্গুয়াল ক্যাপশন (হুক, মূল তথ্য, স্বচ্ছতার বার্তা, CTA ও হ্যাশট্যাগসহ) লিখে দাও। কোনো ভুয়া ভিসা গ্যারান্টি লিখবে না।`,
   });
@@ -211,12 +211,12 @@ export async function runSocialContentFactoryPipeline(params: {
   // Step 4: Designer + Video Editor in parallel for speed
   const [designRes, videoRes] = await Promise.all([
     runGeminiStructuredAgent({
-      model: 'gemini-2.5-flash',
+      model: 'fast',
       systemInstruction: buildAgentSystemInstruction(designer, { knowledgeEntries: kbEntries }),
       userPrompt: `পোস্ট ক্যাপশন:\n${writerRes.output.deliverable_text}\n\nএই পোস্টের জন্য Midnight Navy (#0F1E36) ও Warm Gold (#D49B2A) ব্র্যান্ড প্যালেটে পোস্টার/ক্যারোসেল ভিজ্যুয়াল ডিজাইন ব্রিফ ও হেডলাইন টেক্সট তৈরি করো।`,
     }),
     runGeminiStructuredAgent({
-      model: 'gemini-2.5-flash',
+      model: 'fast',
       systemInstruction: buildAgentSystemInstruction(videoEditor, {
         subRoleId: 'reels_editor',
         knowledgeEntries: kbEntries,
@@ -542,7 +542,7 @@ export async function runCrmToCallingQueuePipeline(params: {
     });
 
     const scriptResult = await runGeminiStructuredAgent({
-      model: 'gemini-2.5-flash',
+      model: 'fast',
       systemInstruction,
       userPrompt: `নতুন CRM লিড তথ্য:
 নাম: ${lead.full_name}
@@ -594,7 +594,7 @@ export async function runCrmToCallingQueuePipeline(params: {
     output_json: JSON.stringify(consolidated),
     status: 'completed',
     approval_status: 'auto',
-    tokens_or_cost_note: `${syncedItems.length} leads · gemini-2.5-flash`,
+    tokens_or_cost_note: `${syncedItems.length} leads · fast tier`,
   });
 
   await recordAuditLog({
@@ -782,12 +782,12 @@ export async function runVisaAuditCompliancePipeline(params: {
   // Step 1 + Step 2: Visa Counselor + Regional Country Expert in parallel
   const [counselorRes, expertRes] = await Promise.all([
     runGeminiStructuredAgent({
-      model: 'gemini-2.5-flash',
+      model: 'fast',
       systemInstruction: buildAgentSystemInstruction(counselor, { knowledgeEntries: kbEntries }),
       userPrompt: `${dossierBlock}\n\nএই আবেদনকারীর ফাইল, বর্তমান স্টেজ ও চেকলিস্টের ঘাটতি মূল্যায়ন করে পরবর্তী করণীয় সুপারিশ তৈরি করো।`,
     }),
     runGeminiStructuredAgent({
-      model: 'gemini-2.5-flash',
+      model: 'fast',
       systemInstruction: buildAgentSystemInstruction(countryExpert, {
         subRoleId: regionSubRole,
         knowledgeEntries: kbEntries,
@@ -798,7 +798,7 @@ export async function runVisaAuditCompliancePipeline(params: {
 
   // Step 3: Legal & Compliance Agent (Pro model for strict fraud & consistency screening)
   const complianceRes = await runGeminiStructuredAgent({
-    model: 'gemini-2.5-pro',
+    model: 'pro',
     systemInstruction: buildAgentSystemInstruction(complianceAgent, {
       knowledgeEntries: kbEntries,
     }),
@@ -917,7 +917,7 @@ export async function runFrontDeskAutoTriage(params: {
   );
 
   const result = await runGeminiStructuredAgent({
-    model: params.model || 'gemini-2.5-flash',
+    model: params.model || 'fast',
     systemInstruction: buildAgentSystemInstruction(receptionist, { knowledgeEntries: kbEntries }),
     userPrompt: `নতুন লিড ইনটেক তথ্য:
 লিড আইডি: ${params.lead.lead_id}

@@ -1,6 +1,6 @@
 import type { AiApprovalStatus, AiKnowledgeEntry, AiTaskStatus } from '../types';
 
-export type GeminiModelTier = 'gemini-2.5-flash' | 'gemini-2.5-pro';
+export type GeminiModelTier = 'fast' | 'pro';
 
 export type AiDepartmentId =
   | 'executive'
@@ -124,7 +124,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'সেন্ট্রাল কো-অর্ডিনেটর ও সিইও ডেইলি রিপোর্টার',
     department: 'executive',
     reportsTo: null,
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: false,
     responsibilitiesBn: [
       'সব ৬টি ডিপার্টমেন্টের কাজের সমন্বয় ও অগ্রাধিকার নির্ধারণ',
@@ -155,7 +155,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'গ্রোথ, ক্যাম্পেইন ও লিড ফানেল প্রধান',
     department: 'sales_marketing',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: false,
     responsibilitiesBn: [
       'সোশ্যাল মিডিয়া ম্যানেজার ও কলিং টিম লিডের লক্ষ্য নির্ধারণ',
@@ -184,7 +184,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'কনটেন্ট অপারেশন ও পাবলিশিং প্রধান',
     department: 'sales_marketing',
     reportsTo: 'sales_marketing_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: true,
     approvalReasonBn: 'পাবলিক সোশ্যাল মিডিয়া কনটেন্ট ও ক্যাম্পেইন পাবলিশ করার আগে অ্যাডমিন অ্যাপ্রুভাল বাধ্যতামূলক।',
     responsibilitiesBn: [
@@ -209,7 +209,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'অডিয়েন্স ইনসাইট ও ট্রেন্ড বিশ্লেষক',
     department: 'sales_marketing',
     reportsTo: 'social_media_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     responsibilitiesBn: [
       'বাংলাদেশি আবেদনকারীদের সাম্প্রতিক ভিসা সার্চ ট্রেন্ড ও প্রশ্ন বিশ্লেষণ',
@@ -232,7 +232,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'কনটেন্ট ক্যালেন্ডার ও এডিটোরিয়াল স্ট্র্যাটেজিস্ট',
     department: 'sales_marketing',
     reportsTo: 'social_media_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: true,
     approvalReasonBn: 'পাবলিক কনটেন্ট ক্যালেন্ডার ও ক্যাম্পেইন মেসেজিং অ্যাডমিন অ্যাপ্রুভালের অধীন।',
     responsibilitiesBn: [
@@ -256,7 +256,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'অ্যাড কপি, ক্যাপশন ও ব্লগ লেখক',
     department: 'sales_marketing',
     reportsTo: 'social_media_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: true,
     approvalReasonBn: 'পাবলিক ফেসবুক পোস্ট, অ্যাড কপি ও ব্লগ প্রকাশের আগে অ্যাডমিন রিভিউ প্রয়োজন।',
     responsibilitiesBn: [
@@ -280,7 +280,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'পোস্টার, ক্যারোসেল ও ব্র্যান্ড ভিজ্যুয়াল ডিজাইনার',
     department: 'sales_marketing',
     reportsTo: 'social_media_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: true,
     approvalReasonBn: 'পাবলিক ব্র্যান্ড ভিজ্যুয়াল ও ক্রিয়েটিভ ব্রিফ অ্যাডমিন অনুমোদনসাপেক্ষ।',
     responsibilitiesBn: [
@@ -304,7 +304,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'রিলস, লং ভিডিও ও সাবটাইটেল প্রোডাকশন লিড',
     department: 'sales_marketing',
     reportsTo: 'social_media_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: true,
     approvalReasonBn: 'পাবলিক ভিডিও স্ক্রিপ্ট, রিলস স্টোরিবোর্ড ও সাবটাইটেল প্রকাশের আগে অ্যাডমিন অনুমোদন প্রয়োজন।',
     subRoles: [
@@ -354,7 +354,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'কমেন্ট, ইনবক্স ও রিপুটেশন ম্যানেজার',
     department: 'sales_marketing',
     reportsTo: 'social_media_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: true,
     approvalReasonBn: 'পাবলিক কমেন্ট ও ইনবক্স রিপ্লাই টেমপ্লেট প্রকাশের আগে অ্যাডমিন রিভিউ প্রয়োজন।',
     responsibilitiesBn: [
@@ -378,7 +378,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'AI কল স্ক্রিপ্ট ও হিউম্যান কলিং সুপারভাইজার',
     department: 'sales_marketing',
     reportsTo: 'sales_marketing_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     humanDirectReports: [
       'Human Calling Agent 1',
@@ -414,7 +414,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'আয়, বকেয়া ও পার্টনার সেটেলমেন্ট বিশ্লেষক',
     department: 'finance',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: true,
     approvalReasonBn: 'সকল আর্থিক বিশ্লেষণ, পেমেন্ট রিমাইন্ডার ও সেটেলমেন্ট প্রস্তাব অ্যাডমিন অনুমোদন ছাড়া কার্যকর হবে না।',
     responsibilitiesBn: [
@@ -441,7 +441,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'AI পারফরম্যান্স এবং হিউম্যান স্টাফ নিয়োগ, হাজিরা ও বেতন',
     department: 'hr',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     responsibilitiesBn: [
       'Human Calling Agent 1, 2, 3 ও অন্যান্য স্টাফের নিয়োগ, হাজিরা, KPI ও বেতন কাঠামো পর্যালোচনা',
@@ -472,7 +472,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'প্ল্যাটফর্ম আর্কিটেকচার ও অটোমেশন ইঞ্জিনিয়ার',
     department: 'tech_qa',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: false,
     responsibilitiesBn: [
       'Next.js, Google Sheets Apps Script ও অটোমেশন ওয়েবহুকের টেকনিক্যাল পরিকল্পনা',
@@ -495,7 +495,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'কোয়ালিটি অ্যাসুরেন্স ও বাগ অডিটর',
     department: 'tech_qa',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     responsibilitiesBn: [
       'পাবলিক ওয়েবসাইট ও অ্যাডমিন ড্যাশবোর্ডের ফর্ম, ভিসা ফ্লো ও এজ-কেস টেস্ট চেকলিস্ট তৈরি',
@@ -520,7 +520,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'ভিসা ডসিয়ার ও ফাইল অপারেশন প্রধান',
     department: 'documentation_visa',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: false,
     responsibilitiesBn: [
       'Visa Counselor, Country Experts ও Legal Compliance Agent-এর সমন্বয়',
@@ -543,7 +543,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'প্রোফাইল মূল্যায়ন ও যোগ্যতা পরামর্শদাতা',
     department: 'documentation_visa',
     reportsTo: 'documentation_visa_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     responsibilitiesBn: [
       'আবেদনকারীর বয়স, শিক্ষা, অভিজ্ঞতা ও বাজেট অনুযায়ী সেরা দেশ ও ভিসা রোডম্যাপ সাজানো',
@@ -566,7 +566,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'ইউরোপ, গালফ, কানাডা, ইউকে, ইউএসএ ও এশিয়া বিশেষজ্ঞ',
     department: 'documentation_visa',
     reportsTo: 'documentation_visa_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: false,
     subRoles: [
       {
@@ -632,7 +632,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'ভুয়া পাসপোর্ট/ডকুমেন্ট ও প্রতারণা প্রতিরোধ বিশেষজ্ঞ',
     department: 'documentation_visa',
     reportsTo: 'documentation_visa_manager',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: true,
     approvalReasonBn: 'আইনি ঝুঁকি, ভুয়া ডকুমেন্ট ফ্ল্যাগ ও কমপ্লায়েন্স সিদ্ধান্তে অ্যাডমিন অ্যাপ্রুভাল বাধ্যতামূলক।',
     responsibilitiesBn: [
@@ -659,7 +659,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'প্রাথমিক অভ্যর্থনা ও স্মার্ট ডিপার্টমেন্ট রাউটিং',
     department: 'front_desk',
     reportsTo: 'general_manager',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     responsibilitiesBn: [
       'নতুন ক্লায়েন্ট ইনকোয়ারি গ্রহণ করে সঠিক ডিপার্টমেন্টে (Counselor, Closer বা File Tracker) রাউট করা',
@@ -682,7 +682,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'কনসালটেটিভ প্রপোজাল ও ফাইল ওপেনিং বিশেষজ্ঞ',
     department: 'front_desk',
     reportsTo: 'main_receptionist',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'pro',
     requiresApproval: false,
     responsibilitiesBn: [
       'Calling Team থেকে আসা আগ্রহী লিডকে স্বচ্ছ ফি রোডম্যাপ দিয়ে ফাইল ওপেনিংয়ে রূপান্তর করা',
@@ -705,7 +705,7 @@ export const AI_AGENT_REGISTRY: readonly AiAgentDefinition[] = [
     titleBn: 'ক্লায়েন্ট ফাইল স্ট্যাটাস ও মাইলস্টোন আপডেট ডেস্ক',
     department: 'front_desk',
     reportsTo: 'main_receptionist',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'fast',
     requiresApproval: false,
     responsibilitiesBn: [
       'প্রতিটি ভিসা স্টেজের (Offer Letter / Work Permit / Embassy / Visa Approved / Flown) স্পষ্ট বাংলা পাবলিক নোট তৈরি',

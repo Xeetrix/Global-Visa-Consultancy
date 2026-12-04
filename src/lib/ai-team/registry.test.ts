@@ -141,3 +141,44 @@ test('Knowledge Base selector prioritizes active matching country/visa rules and
   assert.match(instruction, /Germany Opportunity Card/);
   assert.match(instruction, /বাংলায়/);
 });
+
+test('Gemini model resolver defaults to gemini-4-hydrogen, honors env overrides, and rejects deprecated models', async () => {
+  const {
+    DEFAULT_GEMINI_MODEL,
+    formatGeminiErrorBn,
+    getConfiguredGeminiModels,
+    resolveGeminiModel,
+  } = await import('./geminiClient');
+
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-4-hydrogen');
+  assert.deepEqual(getConfiguredGeminiModels({}), {
+    fastModel: 'gemini-4-hydrogen',
+    proModel: 'gemini-4-hydrogen',
+    defaultModel: 'gemini-4-hydrogen',
+  });
+
+  // Honors custom active overrides
+  const custom = resolveGeminiModel('pro', 'fast', {
+    GEMINI_MODEL_FAST: 'gemini-3.1-flash-lite',
+    GEMINI_MODEL_PRO: 'gemini-4-neon',
+  });
+  assert.equal(custom.modelId, 'gemini-4-neon');
+
+  // Automatically neutralizes deprecated 2.5/2.0/1.5 IDs to prevent 404 NOT_FOUND
+  const safeFromDeprecated = resolveGeminiModel('gemini-2.5-pro', 'pro', {
+    GEMINI_MODEL_PRO: 'gemini-2.5-pro',
+  });
+  assert.equal(safeFromDeprecated.modelId, 'gemini-4-hydrogen');
+
+  // Translates raw 404 / 429 JSON payloads into clean Bengali errors
+  const bn404 = formatGeminiErrorBn(
+    new Error('{"error":{"code":404,"message":"models/gemini-2.5-pro is not found","status":"NOT_FOUND"}}'),
+    'gemini-4-hydrogen'
+  );
+  assert.match(bn404, /404/);
+  assert.equal(bn404.includes('{"error"'), false);
+
+  const bn429 = formatGeminiErrorBn(new Error('429 RESOURCE_EXHAUSTED quota exceeded'));
+  assert.match(bn429, /কোটা|সীমা/);
+});
+
