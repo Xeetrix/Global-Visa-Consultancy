@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * Wasia World Master Backend — Google Apps Script (v2.4 — Superfast & Drive Fix)
+ * Wasia World Master Backend — Google Apps Script (v2.5 — 18 Tabs + AI Team HQ)
  * ============================================================================
  * নতুন Google অ্যাকাউন্টে সম্পূর্ণ ফ্রেশ সেটআপ (১ ক্লিকেই সব রেডি!):
  * ধাপ ১: নতুন Google অ্যাকাউন্টে একটি নতুন Google Sheet তৈরি করুন -> নাম দিন: WasiaWorld_MasterDB
@@ -9,7 +9,7 @@
  *        Property: APPS_SCRIPT_SECRET
  *        Value: আপনার পছন্দমতো একটি শক্তিশালী গোপন কী (যেমন: WasiaWorld#2026!Secret99)
  * ধাপ ৪: উপরের ফাংশন ড্রপডাউন থেকে `setupWasiaWorldFreshBackend` সিলেক্ট করে Run করুন।
- *        (প্রথমবার Permission চাইলে Allow দিন — এটি সব ১৫টি ট্যাব ও ৯টি Drive ফোল্ডার তৈরি করবে!)
+ *        (প্রথমবার Permission চাইলে Allow দিন — এটি সব ১৮টি ট্যাব ও ৯টি Drive ফোল্ডার তৈরি করবে!)
  * ধাপ ৫: Deploy -> New deployment -> Web app -> Execute as: Me | Who has access: Anyone -> Deploy
  *        পাওয়া /exec URL এবং APPS_SCRIPT_SECRET আপনার Vercel Environment Variables-এ বসিয়ে Redeploy দিন।
  *

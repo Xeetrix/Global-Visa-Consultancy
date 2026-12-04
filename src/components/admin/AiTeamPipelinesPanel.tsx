@@ -16,6 +16,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { AiTaskRecord, CountryProgram, Lead, StudentFile } from '@/lib/types';
+import { sanitizeExternalUrl } from '@/lib/security';
 
 export interface MetaIntegrationStatusInfo {
   facebookConfigured: boolean;
@@ -309,24 +310,27 @@ export function MetaSocialPublishBox({
 
       {lastResults && lastResults.length > 0 ? (
         <div className="pt-2 border-t border-slate-100 space-y-1 text-xs">
-          {lastResults.map((r, i) => (
-            <div key={i} className="flex items-center justify-between gap-2">
-              <span className={r.ok ? 'text-[#16A34A] font-medium' : 'text-red-700 font-medium'}>
-                {r.platform}: {r.message}
-              </span>
-              {r.publishedLink ? (
-                <a
-                  href={r.publishedLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#0F1E36] underline"
-                >
-                  <span>পোস্ট দেখুন</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              ) : null}
-            </div>
-          ))}
+          {lastResults.map((r, i) => {
+            const safeLink = sanitizeExternalUrl(r.publishedLink || '');
+            return (
+              <div key={i} className="flex items-center justify-between gap-2">
+                <span className={r.ok ? 'text-[#16A34A] font-medium' : 'text-red-700 font-medium'}>
+                  {r.platform}: {r.message}
+                </span>
+                {safeLink ? (
+                  <a
+                    href={safeLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#0F1E36] underline"
+                  >
+                    <span>পোস্ট দেখুন</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
