@@ -81,6 +81,11 @@ import type {
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+function extractTaskId(payload: Record<string, unknown>): string {
+  const candidate = payload.taskId ?? payload.id ?? payload.task_id ?? '';
+  return String(candidate).trim();
+}
+
 async function authenticateAdmin(request: Request): Promise<
   | {
       ok: true;
@@ -470,8 +475,13 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const taskId = String(payload.taskId || '').trim();
+      const taskId = extractTaskId(payload);
       if (!taskId) {
+        console.warn('[AI Team API] Task ID is required', {
+          action,
+          payloadKeys: Object.keys(payload),
+          actor: auth.session.email,
+        });
         return NextResponse.json({ ok: false, error: 'Task ID is required.' }, { status: 400 });
       }
       const rawPlatforms = Array.isArray(payload.platforms) ? payload.platforms : [];
@@ -795,8 +805,13 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const taskId = String(payload.taskId || '').trim();
+      const taskId = extractTaskId(payload);
       if (!taskId) {
+        console.warn('[AI Team API] Task ID is required', {
+          action,
+          payloadKeys: Object.keys(payload),
+          actor: auth.session.email,
+        });
         return NextResponse.json({ ok: false, error: 'Task ID is required.' }, { status: 400 });
       }
       const decision = action === 'approve_task' ? 'approved' : 'rejected';
@@ -822,11 +837,23 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const taskId = String(payload.taskId || '').trim();
+      const taskId = extractTaskId(payload);
       if (!taskId) {
+        console.warn('[AI Team API] Task ID is required', {
+          action,
+          payloadKeys: Object.keys(payload),
+          actor: auth.session.email,
+        });
         return NextResponse.json({ ok: false, error: 'Task ID is required.' }, { status: 400 });
       }
       await deleteAiTaskRecord(taskId);
+      await recordAuditLog({
+        actor_email: auth.session.email,
+        actor_name: auth.session.name,
+        action: 'ai_team.delete_task',
+        target: taskId,
+        summary: `Deleted AI task ${taskId}.`,
+      });
       return NextResponse.json({ ok: true, deleted: true });
     }
 

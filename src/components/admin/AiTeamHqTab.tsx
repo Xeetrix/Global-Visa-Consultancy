@@ -489,10 +489,28 @@ export function AiTeamHqTab({
     decision: 'approve_task' | 'reject_task'
   ) => {
     if (!canApprove) return;
-    setProcessingTaskId(taskId);
+    const cleanTaskId = String(taskId || '').trim();
+    if (!cleanTaskId) {
+      console.warn('[AI Team HQ] Task ID is missing before decision request:', {
+        decision,
+        taskId,
+      });
+      onToast('err', 'Task ID is required.');
+      return;
+    }
+    setProcessingTaskId(cleanTaskId);
     try {
-      const res = await postAction<{ task?: AiTaskRecord }>(decision, { id: taskId });
+      const res = await postAction<{ task?: AiTaskRecord }>(decision, {
+        taskId: cleanTaskId,
+        id: cleanTaskId,
+      });
       if (!res.ok) {
+        if (res.error === 'Task ID is required.') {
+          console.warn('[AI Team HQ] Server returned Task ID is required:', {
+            decision,
+            taskId: cleanTaskId,
+          });
+        }
         onToast('err', res.error || 'টাস্ক আপডেট করা যায়নি।');
         return;
       }
@@ -508,17 +526,31 @@ export function AiTeamHqTab({
 
   const handleDeleteTask = async (task: AiTaskRecord) => {
     if (!canApprove) return;
+    const cleanTaskId = String(task?.id || '').trim();
+    if (!cleanTaskId) {
+      console.warn('[AI Team HQ] Task ID is missing before delete_task request:', { task });
+      onToast('err', 'Task ID is required.');
+      return;
+    }
     const confirmed = await onRequestConfirm({
       variant: 'danger',
       title: 'AI টাস্ক লগ মুছবেন?',
-      description: `টাস্ক ${task.id} স্থায়ীভাবে মুছে ফেলা হবে।`,
+      description: `টাস্ক ${cleanTaskId} স্থায়ীভাবে মুছে ফেলা হবে।`,
       confirmLabel: 'হ্যাঁ, মুছুন',
     });
     if (!confirmed) return;
-    setProcessingTaskId(task.id);
+    setProcessingTaskId(cleanTaskId);
     try {
-      const res = await postAction('delete_task', { id: task.id });
+      const res = await postAction('delete_task', {
+        taskId: cleanTaskId,
+        id: cleanTaskId,
+      });
       if (!res.ok) {
+        if (res.error === 'Task ID is required.') {
+          console.warn('[AI Team HQ] Server returned Task ID is required on delete_task:', {
+            taskId: cleanTaskId,
+          });
+        }
         onToast('err', res.error || 'টাস্ক মোছা যায়নি।');
         return;
       }

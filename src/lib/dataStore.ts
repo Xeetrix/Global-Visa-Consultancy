@@ -714,7 +714,7 @@ function normalizeAiTask(raw: Record<string, unknown>): AiTaskRecord {
       ? JSON.stringify(raw.output_json)
       : '{}';
   return {
-    id: String(raw.id || ''),
+    id: String(raw.id || raw.taskId || raw.task_id || '').trim(),
     created_at: String(raw.created_at || new Date().toISOString()),
     assigned_agent: String(raw.assigned_agent || ''),
     department: String(raw.department || ''),
@@ -2228,8 +2228,10 @@ export async function updateAiTaskApproval(
   taskId: string,
   decision: 'approved' | 'rejected'
 ): Promise<AiTaskRecord | null> {
+  const cleanTaskId = String(taskId || '').trim();
+  if (!cleanTaskId) return null;
   const workspace = await getAiTeamWorkspaceData();
-  const target = workspace.aiTasks.find((t) => t.id === taskId);
+  const target = workspace.aiTasks.find((t) => t.id.trim() === cleanTaskId);
   if (!target) return null;
 
   const updated: AiTaskRecord = {
@@ -2242,9 +2244,11 @@ export async function updateAiTaskApproval(
 }
 
 export async function deleteAiTaskRecord(taskId: string): Promise<boolean> {
+  const cleanTaskId = String(taskId || '').trim();
+  if (!cleanTaskId) return false;
   const db = loadLocalDb();
-  await callAppsScriptPost('delete_row', { tab: 'AiTasks', id_key: 'id', id_value: taskId });
-  db.aiTasks = db.aiTasks.filter((t) => t.id !== taskId);
+  await callAppsScriptPost('delete_row', { tab: 'AiTasks', id_key: 'id', id_value: cleanTaskId });
+  db.aiTasks = db.aiTasks.filter((t) => t.id.trim() !== cleanTaskId);
   persistLocalDb(db);
   return true;
 }

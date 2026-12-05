@@ -1223,7 +1223,7 @@ function doPost(e) {
     }
 
     if (action === 'upsert_ai_task') {
-      data.id = data.id || 'AIT-' + Date.now();
+      data.id = String(data.id || data.taskId || data.task_id || '').trim() || 'AIT-' + Date.now();
       data.created_at = data.created_at || now;
       upsertRow_('AiTasks', 'id', data);
       return jsonResponse_({ ok: true, data: data });
@@ -1248,7 +1248,16 @@ function doPost(e) {
       if (allowedTabs.indexOf(data.tab) === -1) {
         return jsonResponse_({ ok: false, error: 'Invalid tab for delete_row' });
       }
-      var deleted = deleteRow_(data.tab, data.id_key, data.id_value);
+      var idKey = String(data.id_key || 'id').trim();
+      var idValue = String(
+        data.id_value !== undefined && data.id_value !== null && data.id_value !== ''
+          ? data.id_value
+          : data.taskId || data.id || data.task_id || ''
+      ).trim();
+      if (!idValue) {
+        return jsonResponse_({ ok: false, error: 'Task ID is required.' });
+      }
+      var deleted = deleteRow_(data.tab, idKey, idValue);
       return jsonResponse_({ ok: true, deleted: deleted });
     }
 
